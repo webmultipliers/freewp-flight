@@ -67,7 +67,7 @@ foreach ( is_array( $freewp_flight_terms ) ? $freewp_flight_terms : [] as $freew
 	wp_delete_term( (int) $freewp_flight_term, 'flight_brand' );
 }
 
-foreach ( [ 'freewp_flight_counting', 'freewp_flight_counting_history', 'freewp_flight_ceiling', 'freewp_flight_label', 'freewp_flight_manifest', 'freewp_flight_manifest_lock', 'freewp_flight_data_version', 'freewp_flight_remove_data' ] as $freewp_flight_option ) {
+foreach ( [ 'freewp_flight_counting', 'freewp_flight_counting_history', 'freewp_flight_ceiling', 'freewp_flight_label', 'freewp_flight_preview_days', 'freewp_flight_manifest', 'freewp_flight_manifest_lock', 'freewp_flight_data_version', 'freewp_flight_remove_data' ] as $freewp_flight_option ) {
 	delete_option( $freewp_flight_option );
 }
 wp_clear_scheduled_hook( 'blockstudio_cron_freewp_flight_zone_manifest' );

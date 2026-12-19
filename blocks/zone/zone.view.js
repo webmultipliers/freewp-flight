@@ -165,26 +165,77 @@ export const SEEN_SHARE = 0.5;
 export const CLICK_GAP = 10000;
 
 /**
- * The counting address, worked out from the manifest's: both sit under the
- * site's REST root, whichever form its addresses take.
+ * One of the zone block's open functions' addresses, worked out from the
+ * manifest's: both sit under the site's REST root, whichever form its
+ * addresses take.
  *
  * @param {string} source The manifest's address.
- * @return {string} The counting address, or '' when the source isn't the manifest's.
+ * @param {string} name   The function: count or read.
+ * @return {string} Its address, or '' when the source isn't the manifest's.
  */
-export function countAddress( source ) {
+export function fnAddress( source, name ) {
 	const route = 'freewp-flight/v1/manifest';
+	const fn = `blockstudio/v1/fn/freewp-flight/zone/${ name }`;
 	const url = new URL( source );
 	const query = url.searchParams.get( 'rest_route' );
 	if ( query && query.replace( /^\/|\/$/g, '' ) === route ) {
-		url.searchParams.set( 'rest_route', '/blockstudio/v1/fn/freewp-flight/zone/count' );
+		url.searchParams.set( 'rest_route', `/${ fn }` );
 		return url.toString();
 	}
 	const path = url.pathname.replace( /\/$/, '' );
 	if ( ! path.endsWith( `/${ route }` ) ) {
 		return '';
 	}
-	url.pathname = `${ path.slice( 0, -route.length ) }blockstudio/v1/fn/freewp-flight/zone/count`;
+	url.pathname = `${ path.slice( 0, -route.length ) }${ fn }`;
 	return url.toString();
+}
+
+/**
+ * The counting address.
+ *
+ * @param {string} source The manifest's address.
+ * @return {string} The counting address, or '' when the source isn't the manifest's.
+ */
+export function countAddress( source ) {
+	return fnAddress( source, 'count' );
+}
+
+/** What a preview link's token sits under in the address's fragment. */
+export const PREVIEW = 'flight-preview';
+
+/**
+ * A preview link's token, from the address's fragment.
+ *
+ * @param {string} hash The fragment, with its `#`.
+ * @return {string} The token, or '' when there is none.
+ */
+export function previewToken( hash ) {
+	const found = new RegExp( `(?:^#|&)${ PREVIEW }=([1-9][0-9]{0,19}-[A-Za-z0-9_-]{43})(?:&|$)` ).exec( hash || '' );
+	return found ? found[ 1 ] : '';
+}
+
+/**
+ * What a zone shows in a preview: the creative with a banner, or nothing.
+ * The creative shows in every zone on the page where it has a flight,
+ * whatever the dates; with no flight yet, or none on this page, it shows
+ * in every zone and the banner says so.
+ *
+ * @param {Array}         flights Where the creative's flights are aimed: {zone, target}.
+ * @param {string}        zone    The zone's slug.
+ * @param {string|number} target  What the zone asks for.
+ * @param {Array}         here    Every zone on the page: [slug, target].
+ * @return {string} The banner's case: scheduled, unscheduled or elsewhere; '' to close the zone.
+ */
+export function previewCase( flights, zone, target, here ) {
+	const aimed = ( slug, asks ) =>
+		flights.some( ( one ) => one.zone === slug && ( one.target === 'any' || String( one.target ) === String( asks ) ) );
+	if ( ! flights.length ) {
+		return 'unscheduled';
+	}
+	if ( aimed( zone, target ) ) {
+		return 'scheduled';
+	}
+	return here.some( ( [ slug, asks ] ) => aimed( slug, asks ) ) ? '' : 'elsewhere';
 }
 
 /**
@@ -254,6 +305,7 @@ const page = {
 	shown: new Set(),
 	view: '',
 	sent: new Map(),
+	preview: null,
 };
 
 /**
@@ -433,11 +485,15 @@ function close( zone ) {
 /**
  * Write a flight into a zone's style for its format, as text.
  *
- * @param {Element} zone   The zone.
- * @param {Object}  flight The flight.
+ * In a preview nothing is counted or announced, and following the link
+ * sends no referrer.
+ *
+ * @param {Element} zone    The zone.
+ * @param {Object}  flight  The flight, or in a preview the creative.
+ * @param {boolean} preview Whether this is a preview.
  * @return {boolean} Whether the zone has a style for the flight's format.
  */
-function draw( zone, flight ) {
+function draw( zone, flight, preview = false ) {
 	const style = zone.querySelector( `template[data-flight-format="${ CSS.escape( flight.format ) }"]` );
 	if ( ! style ) {
 		return false;
@@ -457,6 +513,11 @@ function draw( zone, flight ) {
 		if ( isWebAddress( fields.url ) ) {
 			link.href = fields.url;
 			link.rel = 'sponsored nofollow noopener';
+			if ( preview ) {
+				link.rel += ' noreferrer';
+				link.referrerPolicy = 'no-referrer';
+				continue;
+			}
 			const followed = ( event ) => {
 				// A click, the keyboard, or the middle button: the ways a link is followed.
 				if ( event.type === 'auxclick' && event.button !== 1 ) {
@@ -474,8 +535,98 @@ function draw( zone, flight ) {
 
 	zone.append( content );
 	zone.dataset.flightState = 'filled';
-	zone.dataset.flightId = String( flight.id );
+	if ( ! preview ) {
+		zone.dataset.flightId = String( flight.id );
+	}
 	return true;
+}
+
+/**
+ * Ask for a preview: post the token to the preview address, which answers
+ * with the one creative it opens, or a note saying why not.
+ *
+ * @param {string} source The manifest's address, from a zone.
+ * @param {string} token  The preview link's token.
+ * @return {Promise<Object>} The answer: {ok, ...} or {ok: false, note}.
+ */
+async function askPreview( source, token ) {
+	const stop = new AbortController();
+	const timer = setTimeout( () => stop.abort(), TIME_LIMIT );
+	try {
+		const response = await fetch( fnAddress( source, 'read' ), {
+			method: 'POST',
+			credentials: 'omit',
+			cache: 'no-store',
+			referrerPolicy: 'no-referrer',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify( { params: { token } } ),
+			signal: stop.signal,
+		} );
+		const answer = response.ok ? await response.json() : null;
+		return answer && typeof answer === 'object' ? answer : { ok: false, note: '' };
+	} catch {
+		return { ok: false, note: '' };
+	} finally {
+		clearTimeout( timer );
+	}
+}
+
+/**
+ * Put the Preview banner at the top of a zone. Styled here, so it reads as
+ * a preview whatever the theme's zone style.
+ *
+ * @param {Element} zone The zone.
+ * @param {string}  note The banner's words.
+ */
+function banner( zone, note ) {
+	const line = document.createElement( 'p' );
+	line.dataset.flightPreview = '';
+	line.setAttribute( 'role', 'note' );
+	line.textContent = note;
+	Object.assign( line.style, {
+		margin: '0 0 0.5em',
+		padding: '0.25em 0.5em',
+		border: '2px dashed currentColor',
+		fontSize: '0.875em',
+		fontWeight: '600',
+		// A line of its own, whether the zone's style lays out in a row or a grid.
+		flexBasis: '100%',
+		gridColumn: '1 / -1',
+		width: '100%',
+		boxSizing: 'border-box',
+	} );
+	zone.prepend( line );
+}
+
+/**
+ * Fill a zone in a preview: the creative under a banner, or nothing. The
+ * first zone on the page carries the note when the link doesn't open.
+ *
+ * @param {Element} zone   The zone.
+ * @param {Object}  answer The preview address's answer.
+ */
+function fillPreview( zone, answer ) {
+	const zones = Array.from( document.querySelectorAll( '[data-flight-zone]' ) );
+	if ( answer.ok !== true ) {
+		if ( zones[ 0 ] === zone && answer.note ) {
+			zone.dataset.flightState = 'preview';
+			banner( zone, answer.note );
+			return;
+		}
+		close( zone );
+		return;
+	}
+
+	const here = zones.map( ( one ) => [ one.dataset.flightZone, one.dataset.flightTarget ] );
+	const flights = Array.isArray( answer.flights ) ? answer.flights : [];
+	const which = previewCase( flights, zone.dataset.flightZone, zone.dataset.flightTarget, here );
+	const creative = { format: answer.format, fields: answer.fields, sponsor: answer.sponsor };
+	if ( ! which || ! draw( zone, creative, true ) ) {
+		close( zone );
+		return;
+	}
+	zone.dataset.flightState = 'preview';
+	banner( zone, ( answer.notes && answer.notes[ which ] ) || '' );
 }
 
 /**
@@ -490,6 +641,16 @@ async function fill( zone ) {
 	zone.dataset.flightState = 'pending';
 
 	const source = zone.dataset.flightSource;
+	if ( page.preview ) {
+		if ( ! source ) {
+			close( zone );
+			return;
+		}
+		page.preview.answer = page.preview.answer || askPreview( source, page.preview.token );
+		fillPreview( zone, await page.preview.answer );
+		return;
+	}
+
 	const list = source ? await manifest( source ) : null;
 	if ( ! list ) {
 		close( zone );
@@ -520,8 +681,17 @@ function fillWithin( node ) {
 	node.querySelectorAll( '[data-flight-zone]' ).forEach( fill );
 }
 
-/** Fill what is on the page, and whatever arrives later. */
+/**
+ * Fill what is on the page, and whatever arrives later. A preview link's
+ * token is read from the address and removed from it first, so it is never
+ * kept in the history, a bookmark or a shared address.
+ */
 function start() {
+	const token = previewToken( window.location.hash );
+	if ( token ) {
+		page.preview = { token, answer: null };
+		history.replaceState( history.state, '', window.location.pathname + window.location.search );
+	}
 	fillWithin( document.documentElement );
 	new MutationObserver( ( changes ) => {
 		for ( const change of changes ) {

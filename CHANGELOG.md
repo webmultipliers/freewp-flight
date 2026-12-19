@@ -3,6 +3,46 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.11.0
+
+Sponsor previews: a link a sponsor can open to see their creative in place
+on the site before it goes live (build plan, step 9).
+
+- **On the creative's edit screen**, a Preview link panel makes the link,
+  shows it once with a Copy button, says until when it works, and turns it
+  off. Making a new link turns the old one off. The Creatives list gains a
+  Preview link column (None, Works until a date, Expired).
+- **Opening the link** shows the normal page, cached like any other. The
+  script reads the token from after the `#` (never sent to the server, the
+  CDN or Fathom), removes it from the address bar, and asks for that one
+  creative with a POST answered `no-store`. The creative shows under a
+  Preview banner in every zone on the page where it has a flight, whatever
+  its dates or state, drafts included; the page's other zones stay empty.
+  A creative with no flight yet, or none on this page, shows in every zone
+  and the banner says so. Following its link sends no referrer. Nothing is
+  counted and no event reaches the page or Fathom.
+- **The token** is the creative's ID and 43 random characters. Only a hash
+  is stored (creative meta `flight_preview_hash`, with
+  `flight_preview_expires`). A link that is turned off, expired, made up or
+  posted from another site opens nothing, and the page says the link has
+  expired or was turned off. The preview address answers one sender at most
+  30 times in five minutes.
+- **Settings › Previews** sets how long a new link works: 14 days unless
+  changed, 1 to 90 (option `freewp_flight_preview_days`).
+- **Abilities** `freewp-flight/create-preview-link` and
+  `freewp-flight/revoke-preview-link`, so a link can be made from a program
+  or the MCP connector too. Switch them on in Easy MCP AI to use them there.
+
+Checked: `composer check` (PHPUnit adds `PreviewTest`: the token, the hash,
+the link's state, the lifetime, the answer), `npm run test:unit` (adds
+`preview.test.mjs`: reading the token, the preview address, which zones
+show the creative), and the browser checks (adds `preview.spec.js`: the
+panel and the list, a signed-out preview with no counting and the token
+gone from the address, a creative with no flight, a link turned off,
+expired, made up and cross-site, the lifetime setting, the rate limit).
+
+After it deploys: `wp flight deploy`.
+
 ## 0.10.0
 
 The Overview, Zones and Settings screens, so the whole Flight menu now

@@ -96,6 +96,7 @@ function register_abilities(): void {
 	Flights\register_abilities();
 	Orders\register_abilities();
 	Report\register_abilities();
+	Previews\register_abilities();
 }
 
 /**
