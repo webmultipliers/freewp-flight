@@ -17,7 +17,7 @@ final class StatusTest extends TestCase {
 	/**
 	 * A healthy production site.
 	 *
-	 * @return array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool}
+	 * @return array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int}
 	 */
 	private function facts(): array {
 		return [
@@ -27,14 +27,17 @@ final class StatusTest extends TestCase {
 			'blockstudio'   => '7.7.15',
 			'meta_box'      => '5.10.0',
 			'environment'   => 'production',
-			'object_cache'  => false,
+			'object_cache'    => false,
+			'zones'           => 2,
+			'flights'         => 3,
+			'flight_problems' => 0,
 		];
 	}
 
 	/**
 	 * Items by key.
 	 *
-	 * @param array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool} $facts Facts.
+	 * @param array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int} $facts Facts.
 	 * @return array<string, array{key: string, label: string, state: string, text: string}>
 	 */
 	private function by_key( array $facts ): array {
@@ -47,7 +50,7 @@ final class StatusTest extends TestCase {
 
 	public function test_lines_come_in_a_fixed_order(): void {
 		$this->assertSame(
-			[ 'version', 'data', 'blockstudio', 'meta_box', 'running', 'environment', 'object_cache' ],
+			[ 'version', 'data', 'blockstudio', 'meta_box', 'running', 'zones', 'flights', 'environment', 'object_cache' ],
 			array_column( Status\items( $this->facts() ), 'key' )
 		);
 	}
@@ -132,5 +135,21 @@ final class StatusTest extends TestCase {
 
 		$this->assertSame( 'warning', $item['state'] );
 		$this->assertStringContainsString( 'Table could not be created.', $item['text'] );
+	}
+
+	public function test_no_zones_is_a_warning(): void {
+		$facts          = $this->facts();
+		$facts['zones'] = 0;
+		$this->assertSame( 'warning', $this->by_key( $facts )['zones']['state'] );
+	}
+
+	public function test_flights_with_problems_are_counted(): void {
+		$this->assertSame( '3 flights, no problems', $this->by_key( $this->facts() )['flights']['text'] );
+
+		$facts                    = $this->facts();
+		$facts['flight_problems'] = 1;
+		$item                     = $this->by_key( $facts )['flights'];
+		$this->assertSame( 'warning', $item['state'] );
+		$this->assertStringStartsWith( '3 flights, 1 with problems', $item['text'] );
 	}
 }

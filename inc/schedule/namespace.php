@@ -1,0 +1,286 @@
+<?php
+/**
+ * The schedule: what each flight's state is, and what is wrong with it.
+ *
+ * A flight's state (draft, scheduled, live, ended) is worked out from its
+ * record and today's date in the site's time zone, never stored. Problems
+ * are warnings: they never stop a save, and each one is shown on the
+ * flight's edit screen, in the Flights list and on the status line.
+ *
+ * The functions that decide are pure; load() is the only one that reads
+ * WordPress.
+ *
+ * @package freewp-flight
+ */
+
+namespace Freewp\Flight\Schedule;
+
+use Freewp\Flight\Records;
+use Freewp\Flight\Zones;
+
+/**
+ * The meta keys of a flight's fields. Permanent: stored in the database.
+ */
+const KEYS = [
+	'zone'   => 'flight_zone',
+	'target' => 'flight_target',
+	'starts' => 'flight_starts',
+	'ends'   => 'flight_ends',
+	'tier'   => 'flight_tier',
+	'weight' => 'flight_weight',
+	'cap'    => 'flight_cap',
+	'goal'   => 'flight_goal',
+];
+
+/**
+ * Tiers, from the one that wins first.
+ */
+const TIERS = [ 'exclusive', 'paid', 'house' ];
+
+/**
+ * The most flights read at once for the Flights list's checks.
+ */
+const LIMIT = 500;
+
+/**
+ * The names of the tiers, for screens.
+ *
+ * @return array<string, string>
+ */
+function tier_labels(): array {
+	return [
+		'exclusive' => __( 'Exclusive', 'freewp-flight' ),
+		'paid'      => __( 'Paid', 'freewp-flight' ),
+		'house'     => __( 'House', 'freewp-flight' ),
+	];
+}
+
+/**
+ * A flight's state on a day. Pure.
+ *
+ * @param array{status: string, parent: int, parent_status: string, starts: string, ends: string} $flight The flight.
+ * @param string                                                                                    $today  Y-m-d in the site's time zone.
+ * @return string draft, paused, scheduled, live or ended.
+ */
+function state( array $flight, string $today ): string {
+	if ( 'publish' !== $flight['status'] ) {
+		return 'draft';
+	}
+	if ( 0 === $flight['parent'] || 'publish' !== $flight['parent_status'] || '' === $flight['starts'] ) {
+		return 'paused';
+	}
+	if ( $today < $flight['starts'] ) {
+		return 'scheduled';
+	}
+	if ( '' !== $flight['ends'] && $today > $flight['ends'] ) {
+		return 'ended';
+	}
+	return 'live';
+}
+
+/**
+ * The names of the states, for screens.
+ *
+ * @return array<string, string>
+ */
+function state_labels(): array {
+	return [
+		'draft'     => __( 'Draft', 'freewp-flight' ),
+		'paused'    => __( 'Can\'t run', 'freewp-flight' ),
+		'scheduled' => __( 'Scheduled', 'freewp-flight' ),
+		'live'      => __( 'Live', 'freewp-flight' ),
+		'ended'     => __( 'Ended', 'freewp-flight' ),
+	];
+}
+
+/**
+ * Whether two flights' dates share a day. An empty end runs on. Pure.
+ *
+ * @param array{starts: string, ends: string} $a A flight.
+ * @param array{starts: string, ends: string} $b Another.
+ */
+function overlap( array $a, array $b ): bool {
+	if ( '' === $a['starts'] || '' === $b['starts'] ) {
+		return false;
+	}
+	$a_ends = '' === $a['ends'] ? '9999-12-31' : $a['ends'];
+	$b_ends = '' === $b['ends'] ? '9999-12-31' : $b['ends'];
+
+	return $a['starts'] <= $b_ends && $b['starts'] <= $a_ends;
+}
+
+/**
+ * What is wrong with a flight: one sentence per problem. Pure.
+ *
+ * @param array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string} $flight  The flight.
+ * @param list<array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string}> $others Every other flight.
+ * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones Registered zones by slug.
+ * @param array<int, string> $targets Taxonomy of each term a flight may name, by term ID.
+ * @return list<string>
+ */
+function problems( array $flight, array $others, array $zones, array $targets ): array {
+	$problems = [];
+
+	if ( 0 === $flight['parent'] ) {
+		$problems[] = __( 'No sponsorship is chosen.', 'freewp-flight' );
+	} elseif ( 'trash' === $flight['parent_status'] ) {
+		$problems[] = __( 'Its sponsorship is in the trash, so it never shows.', 'freewp-flight' );
+	} elseif ( 'publish' !== $flight['parent_status'] ) {
+		$problems[] = __( 'Its sponsorship is not published, so it doesn\'t show yet.', 'freewp-flight' );
+	}
+
+	$zone = null;
+	if ( '' === $flight['zone'] ) {
+		$problems[] = __( 'No zone is chosen.', 'freewp-flight' );
+	} elseif ( ! isset( $zones[ $flight['zone'] ] ) ) {
+		/* translators: %s: zone slug. */
+		$problems[] = sprintf( __( 'Zone "%s" is not registered by the active theme, so it never shows.', 'freewp-flight' ), $flight['zone'] );
+	} else {
+		$zone = $zones[ $flight['zone'] ];
+	}
+
+	if ( '' === $flight['target'] ) {
+		$problems[] = __( 'No target is chosen.', 'freewp-flight' );
+	} elseif ( 'any' !== $flight['target'] ) {
+		$term_id = (int) $flight['target'];
+		if ( ! isset( $targets[ $term_id ] ) ) {
+			$problems[] = __( 'Its target category no longer exists, so it never shows. Choose another target.', 'freewp-flight' );
+		} elseif ( null !== $zone && Zones\taxonomy( $zone['target'] ) !== $targets[ $term_id ] ) {
+			$problems[] = __( 'Its target is not something this zone can aim at.', 'freewp-flight' );
+		}
+	}
+
+	if ( '' === $flight['starts'] ) {
+		$problems[] = __( 'No start date is set.', 'freewp-flight' );
+	} elseif ( '' !== $flight['ends'] && $flight['ends'] < $flight['starts'] ) {
+		$problems[] = __( 'It ends before it starts.', 'freewp-flight' );
+	}
+	if ( '' === $flight['ends'] && 'house' !== $flight['tier'] && '' !== $flight['tier'] ) {
+		$problems[] = __( 'It has no end date. Only House flights usually run without one.', 'freewp-flight' );
+	}
+
+	if ( ! in_array( $flight['tier'], TIERS, true ) ) {
+		$problems[] = __( 'No tier is chosen.', 'freewp-flight' );
+	}
+	if ( ! ctype_digit( $flight['weight'] ) || (int) $flight['weight'] < 1 ) {
+		$problems[] = __( 'Its weight must be a whole number of 1 or more.', 'freewp-flight' );
+	}
+
+	if ( 'exclusive' === $flight['tier'] && 'publish' === $flight['status'] ) {
+		foreach ( $others as $other ) {
+			if ( $other['id'] !== $flight['id'] && 'publish' === $other['status'] && 'exclusive' === $other['tier'] && $other['zone'] === $flight['zone'] && $other['target'] === $flight['target'] && overlap( $flight, $other ) ) {
+				/* translators: 1: other flight's title, 2: its ID. */
+				$problems[] = sprintf( __( 'Two Exclusive flights share this zone, target and dates: this one and "%1$s" (#%2$d). Only one can show at a time.', 'freewp-flight' ), $other['title'], $other['id'] );
+			}
+		}
+	}
+
+	return $problems;
+}
+
+/**
+ * A meta value as a string, empty when missing.
+ *
+ * @param int    $post_id The post.
+ * @param string $key     The meta key.
+ */
+function meta( int $post_id, string $key ): string {
+	$value = get_post_meta( $post_id, $key, true );
+
+	return is_scalar( $value ) ? trim( (string) $value ) : '';
+}
+
+/**
+ * One flight record as the deciding functions see it.
+ *
+ * @param \WP_Post $post The flight.
+ * @return array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string}
+ */
+function from_post( \WP_Post $post ): array {
+	$parent_status = $post->post_parent > 0 ? get_post_status( $post->post_parent ) : false;
+
+	return [
+		'id'            => $post->ID,
+		'title'         => $post->post_title,
+		'status'        => $post->post_status,
+		'parent'        => $post->post_parent,
+		'parent_status' => is_string( $parent_status ) ? $parent_status : '',
+		'zone'          => meta( $post->ID, KEYS['zone'] ),
+		'target'        => meta( $post->ID, KEYS['target'] ),
+		'starts'        => meta( $post->ID, KEYS['starts'] ),
+		'ends'          => meta( $post->ID, KEYS['ends'] ),
+		'tier'          => meta( $post->ID, KEYS['tier'] ),
+		'weight'        => meta( $post->ID, KEYS['weight'] ),
+	];
+}
+
+/**
+ * Every flight not in the trash, up to LIMIT, for checks in wp-admin.
+ *
+ * @return list<array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string}>
+ */
+function load(): array {
+	$posts = get_posts(
+		[
+			'post_type'        => Records\PLACEMENT,
+			'post_status'      => [ 'publish', 'future', 'draft', 'pending', 'private' ],
+			'posts_per_page'   => LIMIT,
+			'no_found_rows'    => true,
+			'suppress_filters' => false,
+		]
+	);
+
+	$flights = [];
+	foreach ( $posts as $post ) {
+		if ( $post instanceof \WP_Post ) {
+			$flights[] = from_post( $post );
+		}
+	}
+
+	return $flights;
+}
+
+/**
+ * Every term a flight may target, by ID: the terms of each taxonomy a
+ * registered zone aims at.
+ *
+ * @return array<int, string> Taxonomy name by term ID.
+ */
+function targets(): array {
+	$taxonomies = [];
+	foreach ( Zones\all() as $zone ) {
+		$taxonomy = Zones\taxonomy( $zone['target'] );
+		if ( '' !== $taxonomy && taxonomy_exists( $taxonomy ) ) {
+			$taxonomies[] = $taxonomy;
+		}
+	}
+	if ( [] === $taxonomies ) {
+		return [];
+	}
+
+	$terms = get_terms(
+		[
+			'taxonomy'   => array_values( array_unique( $taxonomies ) ),
+			'hide_empty' => false,
+			'number'     => LIMIT,
+		]
+	);
+
+	$targets = [];
+	if ( is_array( $terms ) ) {
+		foreach ( $terms as $term ) {
+			if ( $term instanceof \WP_Term ) {
+				$targets[ $term->term_id ] = $term->taxonomy;
+			}
+		}
+	}
+
+	return $targets;
+}
+
+/**
+ * Today in the site's time zone, as Y-m-d.
+ */
+function today(): string {
+	return wp_date( 'Y-m-d' ) ?: gmdate( 'Y-m-d' );
+}

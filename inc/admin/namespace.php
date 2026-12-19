@@ -11,6 +11,7 @@
 
 namespace Freewp\Flight\Admin;
 
+use Freewp\Flight\Records;
 use Freewp\Flight\Status;
 
 /**
@@ -27,7 +28,49 @@ const CAPABILITY = 'manage_options';
  * Hook in.
  */
 function bootstrap(): void {
-	add_action( 'admin_menu', __NAMESPACE__ . '\\register_menu' );
+	// Before WordPress adds the record types' own entries at 10, so Overview comes first.
+	add_action( 'admin_menu', __NAMESPACE__ . '\\register_menu', 9 );
+	add_action( 'admin_menu', __NAMESPACE__ . '\\register_sponsors', 11 );
+	add_filter( 'parent_file', __NAMESPACE__ . '\\sponsors_parent' );
+}
+
+/**
+ * The address of the Sponsors screen.
+ *
+ * @return non-falsy-string
+ */
+function sponsors_slug(): string {
+	return 'edit-tags.php?taxonomy=' . Records\BRAND . '&post_type=' . Records\MESSAGE;
+}
+
+/**
+ * Add Sponsors after Flights and Sponsorships.
+ */
+function register_sponsors(): void {
+	add_submenu_page(
+		SLUG,
+		__( 'Sponsors', 'freewp-flight' ),
+		__( 'Sponsors', 'freewp-flight' ),
+		CAPABILITY,
+		sponsors_slug()
+	);
+}
+
+/**
+ * Keep the Flight menu open on the Sponsors screens.
+ *
+ * @param string $parent_file The menu WordPress would open.
+ */
+function sponsors_parent( string $parent_file ): string {
+	global $submenu_file;
+
+	$screen = get_current_screen();
+	if ( null !== $screen && Records\BRAND === $screen->taxonomy ) {
+		$submenu_file = sponsors_slug(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress reads it to highlight the submenu.
+		return SLUG;
+	}
+
+	return $parent_file;
 }
 
 /**

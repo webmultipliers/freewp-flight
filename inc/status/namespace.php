@@ -14,15 +14,26 @@ namespace Freewp\Flight\Status;
 
 use Freewp\Flight;
 use Freewp\Flight\Dependencies;
+use Freewp\Flight\Schedule;
 use Freewp\Flight\Upgrade;
+use Freewp\Flight\Zones;
 
 /**
  * The facts the status line is built from, read now.
  *
- * @return array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool}
+ * @return array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int}
  */
 function facts(): array {
-	$found = Dependencies\found();
+	$found   = Dependencies\found();
+	$flights = Schedule\load();
+	$targets = Schedule\targets();
+	$zones   = Zones\all();
+	$broken  = 0;
+	foreach ( $flights as $flight ) {
+		if ( [] !== Schedule\problems( $flight, $flights, $zones, $targets ) ) {
+			++$broken;
+		}
+	}
 
 	return [
 		'version'       => Flight\VERSION,
@@ -31,14 +42,17 @@ function facts(): array {
 		'blockstudio'   => $found['blockstudio'],
 		'meta_box'      => $found['meta_box'],
 		'environment'   => wp_get_environment_type(),
-		'object_cache'  => (bool) wp_using_ext_object_cache(),
+		'object_cache'    => (bool) wp_using_ext_object_cache(),
+		'zones'           => count( $zones ),
+		'flights'         => count( $flights ),
+		'flight_problems' => $broken,
 	];
 }
 
 /**
  * The status line, one item per fact. `state` is `ok`, `warning` or `info`.
  *
- * @param array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool} $facts Facts from facts().
+ * @param array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int} $facts Facts from facts().
  * @return list<array{key: string, label: string, state: string, text: string}>
  */
 function items( array $facts ): array {
@@ -78,6 +92,27 @@ function items( array $facts ): array {
 		'label' => __( 'Running', 'freewp-flight' ),
 		'state' => [] === $problems ? 'ok' : 'warning',
 		'text'  => [] === $problems ? __( 'Yes', 'freewp-flight' ) : __( 'No: Flight shows nothing until the dependencies above are in place.', 'freewp-flight' ),
+	];
+
+	$items[] = [
+		'key'   => 'zones',
+		'label' => __( 'Zones', 'freewp-flight' ),
+		'state' => $facts['zones'] > 0 ? 'ok' : 'warning',
+		'text'  => $facts['zones'] > 0
+			/* translators: %d: number of zones. */
+			? sprintf( _n( '%d registered by the active theme', '%d registered by the active theme', $facts['zones'], 'freewp-flight' ), $facts['zones'] )
+			: __( 'None: the active theme registers no zones, so nothing can show.', 'freewp-flight' ),
+	];
+
+	$items[] = [
+		'key'   => 'flights',
+		'label' => __( 'Flights', 'freewp-flight' ),
+		'state' => 0 === $facts['flight_problems'] ? 'ok' : 'warning',
+		'text'  => 0 === $facts['flight_problems']
+			/* translators: %d: number of flights. */
+			? sprintf( _n( '%d flight, no problems', '%d flights, no problems', $facts['flights'], 'freewp-flight' ), $facts['flights'] )
+			/* translators: 1: number of flights, 2: number with problems. */
+			: sprintf( _n( '%1$d flight, %2$d with problems: see the Problems column under Flights', '%1$d flights, %2$d with problems: see the Problems column under Flights', $facts['flights'], 'freewp-flight' ), $facts['flights'], $facts['flight_problems'] ),
 	];
 
 	$items[] = [
