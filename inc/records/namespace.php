@@ -225,10 +225,25 @@ function register(): void {
 /**
  * Whether a REST route belongs to Flight's records. Pure.
  *
+ * Whatever its letter case: WordPress matches a route to its handler
+ * without regard to case, so `/wp/v2/Flight-Creatives` reaches the same
+ * records and must meet the same guard.
+ *
  * @param string $route A REST route, such as /wp/v2/flight-creatives/12/autosaves.
  */
 function is_record_route( string $route ): bool {
-	return 1 === preg_match( '#^/wp/v2/(' . implode( '|', array_map( 'preg_quote', REST_BASES ) ) . ')(/|$)#', $route );
+	return 1 === preg_match( '#^/wp/v2/(' . implode( '|', array_map( 'preg_quote', REST_BASES ) ) . ')(/|$)#i', $route );
+}
+
+/**
+ * Whether two REST routes are the same one, as WordPress matches them:
+ * without regard to letter case. Pure.
+ *
+ * @param string $route  A request's route.
+ * @param string $wanted The route it is compared with.
+ */
+function same_route( string $route, string $wanted ): bool {
+	return 0 === strcasecmp( $route, $wanted );
 }
 
 /**

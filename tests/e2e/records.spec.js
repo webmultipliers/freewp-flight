@@ -158,6 +158,11 @@ test( 'signed-out visitors can not read the records, from any door', async ( { r
 		`/wp/v2/flight-creatives/${ message }/autosaves`,
 		'/wp/v2/flight-brands',
 		`/wp/v2/flight-brands/${ sponsor }`,
+		// WordPress matches routes without regard to case: so must the guard.
+		'/wp/v2/Flight-Creatives',
+		`/WP/V2/FLIGHT-CREATIVES/${ message }`,
+		'/wp/v2/Flight-Brands',
+		`/wp/v2/FLIGHT-BRANDS/${ sponsor }`,
 	] ) {
 		const response = await request.get( `/?rest_route=${ encodeURIComponent( route ) }` );
 		expect( response.status(), route ).toBe( 401 );

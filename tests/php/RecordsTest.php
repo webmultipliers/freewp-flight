@@ -17,7 +17,7 @@ use Freewp\Flight\Records;
 final class RecordsTest extends TestCase {
 
 	public function test_every_door_to_the_records_is_a_record_route(): void {
-		foreach ( [ '/wp/v2/flight-creatives', '/wp/v2/flight-creatives/12', '/wp/v2/flight-creatives/12/revisions/3', '/wp/v2/flight-creatives/12/autosaves', '/wp/v2/flight-brands', '/wp/v2/flight-brands/4' ] as $route ) {
+		foreach ( [ '/wp/v2/flight-creatives', '/wp/v2/flight-creatives/12', '/wp/v2/flight-creatives/12/revisions/3', '/wp/v2/flight-creatives/12/autosaves', '/wp/v2/flight-brands', '/wp/v2/flight-brands/4', '/wp/v2/Flight-Creatives', '/WP/V2/FLIGHT-BRANDS/4', '/wp/v2/flight-Creatives/12/Revisions' ] as $route ) {
 			$this->assertTrue( Records\is_record_route( $route ), $route );
 		}
 	}
