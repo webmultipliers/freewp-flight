@@ -122,6 +122,11 @@ final class OrdersTest extends TestCase {
 		$this->assertStringContainsString( 'start and an end', $first( [ 'ends' => '' ] ) );
 		$this->assertStringContainsString( 'ends before it starts', $first( [ 'ends' => '2027-01-01' ] ) );
 		$this->assertStringContainsString( 'not published', $first( [ 'status' => 'draft' ] ) );
+		$this->assertStringContainsString( 'amount is 0', $first( [ 'amount' => '0' ] ) );
+		$this->assertSame( [], Orders\problems( $this->order( [ 'kind' => 'comp', 'amount' => '0', 'payment' => '' ] ), [], self::TODAY ), 'Comp can be nothing.' );
+		$this->assertStringContainsString( 'due date must be a real day', $first( [ 'due' => '2027-02-30' ] ) );
+		$this->assertStringContainsString( 'past due', $first( [ 'due' => '2000-01-01' ] ) );
+		$this->assertSame( [], Orders\problems( $this->order( [ 'due' => '2000-01-01', 'payment' => 'overdue' ] ), [], self::TODAY ) );
 	}
 
 	public function test_an_authorized_order_past_its_term_is_flagged(): void {
@@ -170,5 +175,10 @@ final class OrdersTest extends TestCase {
 		$this->assertSame( '', Orders\reference( 'https://drive.example.com/agreement.pdf' ) );
 		$this->assertSame( '', Orders\reference( 'www.example.com/invoice/9' ) );
 		$this->assertSame( '', Orders\reference( [ 'x' ] ) );
+		$this->assertSame( '', Orders\reference( '//drive.example.com/agreement.pdf' ) );
+		$this->assertSame( '', Orders\reference( 'mailto:billing@example.com' ) );
+		$this->assertSame( '', Orders\reference( 'JavaScript:alert(1)' ) );
+		$this->assertSame( 'INV-1 line two', Orders\reference( "INV-1\nline two" ), 'One line.' );
+		$this->assertSame( 'Ref: 42', Orders\reference( 'Ref: 42' ) );
 	}
 }

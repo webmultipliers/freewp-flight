@@ -3,6 +3,19 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.18.10
+
+The Overview lists every open problem, and orders warn about more. From the outside code review of 0.17.1 (items 28 and 29, and two smaller ones).
+
+- **Overview's Problems tab lists creatives' problems and unexplained status changes.** It said it listed every open problem, but a creative's problems (no sponsor, a missing field, a link that isn't a web address, blocks left out) showed only on the Creatives list, and an order status changed without a reason only on the Orders list. Both are on the Problems tab now, and the status line counts an order with an unexplained change among orders with problems.
+- **More order warnings.** A Paid order whose amount is 0 (Comp or barter is the kind for nothing charged), a due date that isn't a real day, and a payment past its due date still marked Unpaid are now listed as problems. As always they are warnings: the payment state never stops a flight.
+- **A reference is one line and never a link in any form.** It already refused `https://` and `www.` addresses. It now also refuses `//host` addresses and `mailto:`, `javascript:`, `data:` and similar, and keeps a reference on one line.
+- **Stored values stay as entered.** The review suggested cleaning every field as it is saved. Flight keeps what an administrator or a program writes, as this site's rule is that code never overwrites a chosen value, and instead names every value it can't use as a problem and never acts on it. The checks above close the gaps the review found.
+
+Checked: `composer check` (the new order problems and references), and the Overview browser check lists a creative filed under no sponsor.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.18.9
 
 Custom creatives that run only their own blocks, can't call other sites or borrow the theme's look, and never go stale. From the outside code review of 0.17.1 (items 13, 14, 15 and 16).
