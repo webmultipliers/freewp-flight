@@ -1,7 +1,7 @@
 # FreeWP Flight
 
-FreeWP's own sponsorship engine for WordPress: sponsors, sponsorships, zones
-and flights, decided in the browser so every page stays cached, counted
+FreeWP's own sponsorship engine for WordPress: sponsors, sponsorships, orders,
+zones and flights, decided in the browser so every page stays cached, counted
 first-party, with no ad network, outside script or cookies.
 
 What it does and why: [`docs/spec.md`](docs/spec.md). How to change it:

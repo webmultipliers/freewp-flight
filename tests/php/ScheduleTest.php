@@ -52,7 +52,7 @@ final class ScheduleTest extends TestCase {
 	 * A healthy live Paid flight, with changes.
 	 *
 	 * @param array<string, int|string> $changes Fields to change.
-	 * @return array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string}
+	 * @return flight_array
 	 */
 	private function flight( array $changes = [] ): array {
 		$flight = [
@@ -67,6 +67,10 @@ final class ScheduleTest extends TestCase {
 			'ends'          => '2027-02-28',
 			'tier'          => 'paid',
 			'weight'        => '1',
+			'order'         => 77,
+			'gate'          => '',
+			'order_starts'  => '2027-02-01',
+			'order_ends'    => '2027-02-28',
 		];
 
 		foreach ( $changes as $key => $value ) {
@@ -96,6 +100,7 @@ final class ScheduleTest extends TestCase {
 		$this->assertSame( 'draft', Schedule\state( $this->flight( [ 'status' => 'draft' ] ), self::TODAY ) );
 		$this->assertSame( 'paused', Schedule\state( $this->flight( [ 'parent_status' => 'trash' ] ), self::TODAY ) );
 		$this->assertSame( 'paused', Schedule\state( $this->flight( [ 'parent' => 0 ] ), self::TODAY ) );
+		$this->assertSame( 'paused', Schedule\state( $this->flight( [ 'gate' => 'unauthorized' ] ), self::TODAY ) );
 	}
 
 	public function test_overlap(): void {
@@ -109,7 +114,7 @@ final class ScheduleTest extends TestCase {
 	public function test_a_healthy_flight_has_no_problems(): void {
 		$this->assertSame( [], $this->problems() );
 		$this->assertSame( [], $this->problems( [ 'target' => 'any' ] ) );
-		$this->assertSame( [], $this->problems( [ 'tier' => 'house', 'ends' => '' ] ) );
+		$this->assertSame( [], $this->problems( [ 'tier' => 'house', 'ends' => '', 'order' => 0, 'order_starts' => '', 'order_ends' => '' ] ) );
 		$this->assertSame( [], $this->problems( [ 'zone' => 'footer', 'target' => 'any' ] ) );
 	}
 
@@ -134,6 +139,19 @@ final class ScheduleTest extends TestCase {
 		$this->assertStringContainsString( 'No tier', $this->problems( [ 'tier' => '' ] )[0] );
 		$this->assertStringContainsString( 'weight', $this->problems( [ 'weight' => '0' ] )[0] );
 		$this->assertStringContainsString( 'weight', $this->problems( [ 'weight' => '1.5' ] )[0] );
+	}
+
+	public function test_order_problems(): void {
+		$this->assertStringContainsString( 'No order is chosen', $this->problems( [ 'order' => 0, 'gate' => 'missing', 'order_starts' => '', 'order_ends' => '' ] )[0] );
+		$this->assertStringContainsString( 'not Authorized', $this->problems( [ 'gate' => 'unauthorized' ] )[0] );
+		$this->assertStringContainsString( 'different sponsor', $this->problems( [ 'gate' => 'sponsor' ] )[0] );
+		$this->assertStringContainsString( 'in the trash', $this->problems( [ 'gate' => 'trash' ] )[0] );
+
+		// Dates outside the order's term are a warning; the flight still shows.
+		$late = $this->flight( [ 'ends' => '2027-03-05' ] );
+		$this->assertSame( [ 'Its dates run outside its order\'s term, 2027-02-01 to 2027-02-28.' ], Schedule\problems( $late, [], self::ZONES, self::TARGETS ) );
+		$this->assertSame( 'live', Schedule\state( $late, self::TODAY ) );
+		$this->assertCount( 1, $this->problems( [ 'starts' => '2027-01-20' ] ) );
 	}
 
 	public function test_two_exclusive_flights_sharing_zone_target_and_dates_conflict(): void {

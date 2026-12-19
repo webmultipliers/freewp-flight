@@ -1,12 +1,16 @@
 <?php
 /**
- * The fields on flights (Meta Box) and on sponsors.
+ * The fields on flights and orders (Meta Box) and on sponsors.
  *
  * A flight's schedule is entered in Meta Box field panels and stored as
  * plain post meta under Schedule\KEYS, so it reads with get_post_meta() and
  * survives Meta Box being switched off. The sponsorship is the flight's
  * parent. Nothing is filled in: every field starts empty, and what is saved
  * is what was chosen.
+ *
+ * An order's terms are a second panel, stored under Orders\KEYS; its
+ * sponsor is the sponsor term it is filed under. A flight names its order
+ * in Orders\LINK.
  *
  * A sponsor's website is a plain term field. Meta Box needs a separate
  * extension for term fields, and one field doesn't justify a second
@@ -17,6 +21,7 @@
 
 namespace Freewp\Flight\Fields;
 
+use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Zones;
@@ -66,6 +71,30 @@ function register_meta(): void {
 				'auth_callback' => __NAMESPACE__ . '\\can_edit',
 			]
 		);
+	}
+
+	register_post_meta(
+		Records\PLACEMENT,
+		Orders\LINK,
+		[
+			'type'          => 'string',
+			'single'        => true,
+			'show_in_rest'  => false,
+			'auth_callback' => __NAMESPACE__ . '\\can_edit',
+		]
+	);
+
+	foreach ( Orders\KEYS as $name => $key ) {
+		$args = [
+			'type'          => 'string',
+			'single'        => true,
+			'show_in_rest'  => false,
+			'auth_callback' => __NAMESPACE__ . '\\can_edit',
+		];
+		if ( 'reference' === $name ) {
+			$args['sanitize_callback'] = 'Freewp\\Flight\\Orders\\reference';
+		}
+		register_post_meta( Records\ORDER, $key, $args );
 	}
 
 	register_term_meta(
@@ -134,7 +163,7 @@ function zone_options(): array {
 }
 
 /**
- * The flight's field panel.
+ * The flight's and the order's field panels.
  *
  * @param mixed[] $boxes Meta boxes so far.
  * @return mixed[]
@@ -162,6 +191,21 @@ function meta_boxes( array $boxes ): array {
 					'order'          => 'ASC',
 				],
 				'desc'        => __( 'The creative this flight places. It is saved as the flight\'s parent.', 'freewp-flight' ),
+			],
+			[
+				'id'          => Orders\LINK,
+				'name'        => __( 'Order', 'freewp-flight' ),
+				'type'        => 'post',
+				'post_type'   => [ Records\ORDER ],
+				'field_type'  => 'select',
+				'placeholder' => __( 'Choose an order', 'freewp-flight' ),
+				'query_args'  => [
+					'post_status'    => [ 'publish', 'future', 'draft', 'pending', 'private' ],
+					'posts_per_page' => LIMIT,
+					'orderby'        => 'title',
+					'order'          => 'ASC',
+				],
+				'desc'        => __( 'The order that authorizes and funds this flight. A Paid or Exclusive flight shows only under an Authorized Paid or Comp order of the same sponsor. A House flight can run without one.', 'freewp-flight' ),
 			],
 			[
 				'id'          => Schedule\KEYS['zone'],
@@ -222,6 +266,90 @@ function meta_boxes( array $boxes ): array {
 				'min'  => 1,
 				'step' => 1,
 				'desc' => __( 'Impressions to deliver. Stored now, used once pacing is built.', 'freewp-flight' ),
+			],
+		],
+	];
+
+	$boxes[] = [
+		'id'         => 'flight-order',
+		'title'      => __( 'Order', 'freewp-flight' ),
+		'post_types' => [ Records\ORDER ],
+		'context'    => 'normal',
+		'priority'   => 'high',
+		'fields'     => [
+			[
+				'id'          => 'flight_order_sponsor',
+				'name'        => __( 'Sponsor', 'freewp-flight' ),
+				'type'        => 'taxonomy',
+				'taxonomy'    => Records\BRAND,
+				'field_type'  => 'select',
+				'placeholder' => __( 'Choose a sponsor', 'freewp-flight' ),
+				'add_new'     => false,
+				'desc'        => __( 'The sponsor this order is with. Every flight linked to the order must be for this sponsor.', 'freewp-flight' ),
+			],
+			[
+				'id'          => Orders\KEYS['kind'],
+				'name'        => __( 'Kind', 'freewp-flight' ),
+				'type'        => 'select',
+				'options'     => Orders\kind_labels(),
+				'placeholder' => __( 'Choose a kind', 'freewp-flight' ),
+				'desc'        => __( 'Paid is cash. House puts an assigned value on our own inventory. Comp or barter is nothing charged, or value given up. A make-good is not a kind: link its flights to the original Paid order.', 'freewp-flight' ),
+			],
+			[
+				'id'   => Orders\KEYS['amount'],
+				'name' => __( 'Amount', 'freewp-flight' ),
+				'type' => 'number',
+				'min'  => 0,
+				'step' => 1,
+				'desc' => __( 'One whole number in the currency\'s smallest unit: 75000 for 750.00. The kind says whether it is cash or assigned value.', 'freewp-flight' ),
+			],
+			[
+				'id'         => Orders\KEYS['currency'],
+				'name'       => __( 'Currency', 'freewp-flight' ),
+				'type'       => 'text',
+				'size'       => 4,
+				'attributes' => [ 'maxlength' => 3 ],
+				'desc'       => __( 'Three-letter ISO code in capitals, such as USD.', 'freewp-flight' ),
+			],
+			[
+				'id'          => Orders\KEYS['state'],
+				'name'        => __( 'Status', 'freewp-flight' ),
+				'type'        => 'select',
+				'options'     => Orders\state_labels(),
+				'placeholder' => __( 'Choose a status', 'freewp-flight' ),
+				'desc'        => __( 'Only an Authorized order lets its flights show. For a make-good, set a Completed order back to Authorized and extend its term.', 'freewp-flight' ),
+			],
+			[
+				'id'          => Orders\KEYS['payment'],
+				'name'        => __( 'Payment state', 'freewp-flight' ),
+				'type'        => 'select',
+				'options'     => Orders\payment_labels(),
+				'placeholder' => __( 'Choose a payment state', 'freewp-flight' ),
+				'desc'        => __( 'For your records. It never stops or starts a flight.', 'freewp-flight' ),
+			],
+			[
+				'id'   => Orders\KEYS['due'],
+				'name' => __( 'Payment due', 'freewp-flight' ),
+				'type' => 'date',
+				'desc' => __( 'Optional.', 'freewp-flight' ),
+			],
+			[
+				'id'   => Orders\KEYS['starts'],
+				'name' => __( 'Term starts', 'freewp-flight' ),
+				'type' => 'date',
+				'desc' => __( 'In the site\'s time zone. The start day is included.', 'freewp-flight' ),
+			],
+			[
+				'id'   => Orders\KEYS['ends'],
+				'name' => __( 'Term ends', 'freewp-flight' ),
+				'type' => 'date',
+				'desc' => __( 'The end day is included.', 'freewp-flight' ),
+			],
+			[
+				'id'   => Orders\KEYS['reference'],
+				'name' => __( 'External reference', 'freewp-flight' ),
+				'type' => 'text',
+				'desc' => __( 'A plain ID, such as a payment or invoice number. A web address is never kept.', 'freewp-flight' ),
 			],
 		],
 	];

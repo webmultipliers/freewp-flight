@@ -7,7 +7,7 @@ code wins: fix this file in the same pull request.
 ## What this is
 
 Flight is FreeWP's own sponsorship engine: a WordPress plugin that keeps
-sponsors, sponsorships and flights, decides in the browser what fills each
+sponsors, sponsorships, orders and flights, decides in the browser what fills each
 zone the theme places, counts served and viewable impressions and clicks
 first-party, and reports on them. No ad network, no outside script, no
 cookies. The theme (`webmultipliers/freewp-theme`) places zones and styles
@@ -41,7 +41,8 @@ them; Flight owns everything else.
 | Change a flight's or sponsor's fields | `inc/fields/namespace.php` (Meta Box panel, sponsor website) | `Schedule\KEYS` names the meta keys |
 | Change a creative format (the text ad) or its limits | `blocks/<format>/block.json`, `inc/creative/namespace.php` (`FORMATS`, `problems()`) | `assets/creative-panel.js` mirrors `read()` and `problems()`: change both; `tests/php/CreativeTest.php`, `tests/e2e/creative.spec.js` |
 | Change a flight's state or problems | `inc/schedule/namespace.php` (pure) | `tests/php/ScheduleTest.php` |
-| Change the Flights, Sponsorships or Sponsors lists | `inc/lists/namespace.php` | `tests/e2e/records.spec.js` |
+| Change an order's fields, problems, or what a flight needs from its order | `inc/orders/namespace.php` (`gate()` and `problems()` are pure; `KEYS` names the meta keys), `inc/fields/namespace.php` (the Order panel) | `tests/php/OrdersTest.php`, `tests/e2e/orders.spec.js`; the spec's Orders section |
+| Change the Flights, Sponsorships, Orders or Sponsors lists | `inc/lists/namespace.php` | `tests/e2e/records.spec.js` |
 | Change how a theme registers zones | `inc/zones/namespace.php`, `inc/functions.php` | the spec's appendix; it is the contract with the theme |
 | Change the status line (wp-admin and `wp flight status`) | `inc/status/namespace.php` | `tests/php/StatusTest.php` |
 | Change what Flight needs | `inc/dependencies/namespace.php` | the versions in `.github/workflows/ci.yml` |
@@ -70,12 +71,19 @@ them; Flight owns everything else.
 8. One version everywhere: the plugin header, `Freewp\Flight\VERSION` and
    the top entry of `CHANGELOG.md`. The check fails when they differ.
 9. Names stored in the database never change: post types
-   `flight_message` (sponsorships) and `flight_placement` (flights),
-   taxonomy `flight_brand` (sponsors), the meta keys in `Schedule\KEYS`
-   and `Fields\WEBSITE`, and zone slugs.
+   `flight_message` (sponsorships), `flight_placement` (flights) and
+   `flight_order` (orders), taxonomy `flight_brand` (sponsors), the meta
+   keys in `Schedule\KEYS`, `Orders\KEYS`, `Orders\LINK` and
+   `Fields\WEBSITE`, the values in `Orders\KINDS`, `STATES` and
+   `PAYMENTS`, and zone slugs.
 10. Problems are warnings, never blocks: no field is required in a way that
     stops a save. `Schedule\problems()` names what is wrong.
-11. Never loosen a check to get green. A `phpcs:ignore` names the sniff and
+11. An order holds terms, not paperwork: no checkout, payment details,
+    invoices, billing addresses, contact emails, notes or links (the
+    reference is a plain ID; `Orders\reference()` drops a link). Nothing
+    about an order ever reaches the manifest, a page, an event or Fathom,
+    and the payment state never decides whether a flight shows.
+12. Never loosen a check to get green. A `phpcs:ignore` names the sniff and
    says why. PHPStan has no baseline.
 
 ## PHP

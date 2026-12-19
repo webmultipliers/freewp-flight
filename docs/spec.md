@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 231, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 251, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -6,7 +6,7 @@ Dec 18, 2026 · @Vinny
 
 ## Summary
 
-**FreeWP Flight** is FreeWP’s own sponsorship engine: a WordPress plugin, built in its own repository (`webmultipliers/freewp-flight`), that manages sponsors and their sponsorships, decides what shows in each zone, counts served and viewable impressions and clicks, and reports on them. It is first-party from end to end, with no ad network, no outside script and no cookies.
+**FreeWP Flight** is FreeWP’s own sponsorship engine: a WordPress plugin, built in its own repository (`webmultipliers/freewp-flight`), that manages sponsors, their sponsorships and their orders, decides what shows in each zone, counts served and viewable impressions and clicks, and reports on them. It is first-party from end to end, with no ad network, no outside script and no cookies.
 
 A page only knows that a zone is there. Flight’s script does the rest in the browser, so every visitor still gets the same cached page.
 
@@ -27,7 +27,7 @@ A page only knows that a zone is there. Flight’s script does the rest in the b
 
 ### Never in scope
 
-Auctions, ad networks, targeting by person, cookies or anything else stored on a reader’s device, self-serve checkout, payments, invoices, and contact or price details stored on the site.
+Auctions, ad networks, targeting by person, cookies or anything else stored on a reader’s device, self-serve checkout, payment processing, payment credentials, invoices, billing addresses, sponsor contact emails, free-text notes and links to signed agreements. An order’s amount and terms are stored, for administrators only.
 
 ## Dependencies
 
@@ -78,13 +78,14 @@ Composer, PHPCS, Blockstudio’s PHPStan preset, PHPUnit, Playwright with axe, a
 
 ## The model
 
-Four things, each with one job. A **flight** puts a **sponsorship** from a **sponsor** into a **zone**, for a target and a set of dates.
+Five things, each with one job. A **flight** puts a **sponsorship** from a **sponsor** into a **zone**, for a target and a set of dates, and an **order** authorizes it.
 
 | Thing | What it is | How it is stored | Ad-server word |
 | --- | --- | --- | --- |
 | **Sponsor** | The organization: its name, its permanent slug and its website | A term that sponsorships are filed under, with its details as term meta fields | Advertiser |
 | **Sponsorship** | The creative. Its block editor content is what gets served | Its own post type | Campaign + creative |
 | **Zone** | A named place on the site where a sponsorship can show | Registered with Flight by the theme, in the theme’s files | Zone |
+| **Order** | The commercial agreement: it authorizes delivery and holds the budget or assigned value for one or more flights | Its own post type, filed under its sponsor, with its terms as meta box fields | Insertion order |
 | **Flight** | One placing: this sponsorship, in this zone, for this target, from this date to that date, at this tier and weight | Its own post type. A flight is the child of its sponsorship, and its schedule is meta box fields | Flight |
 
 One sponsor can return for a second term or run two messages without being entered twice. One sponsorship can fly in several zones with different dates. A new place for sponsors is a new zone, not a new feature. A zone is a single spot: one creative fills it at a time, and it is never partly sold.
@@ -95,6 +96,7 @@ One sponsor can return for a second term or run two messages without being enter
 | --- | --- |
 | ID | The flight’s own WordPress number. It never changes and is never reused. Counts attach to it |
 | Sponsorship | The one it places: the flight’s parent |
+| Order | The order that authorizes and funds it. Required for Paid and Exclusive flights, optional for House |
 | Zone | One of the registered zones |
 | Target | What the zone asks for. On FreeWP, an offer category, stored by its term so a renamed category keeps its flights. Or **Any**, chosen on purpose, which matches only where no flight of the same tier names the exact target. The rule runs one way: an Any flight can show in any category, but a flight that names a category never shows where the zone asks for Any |
 | Start and end | Dates in the site’s time zone, both days included. A House flight can run with no end |
@@ -103,10 +105,38 @@ One sponsor can return for a second term or run two messages without being enter
 | Frequency cap | Stored on the flight and not enforced. It is on hold, because enforcing it beyond one page view needs storage on the reader’s device, which needs consent |
 | Goal | A number of impressions to deliver. Stored now, used when pacing is built |
 
+### Orders
+
+An order is the commercial agreement behind delivery: it authorizes one or more flights and holds their budget or assigned value. A sponsor owns its sponsorships (what to show) and its orders (what authorizes and funds showing it). A flight keeps its sponsorship as its parent and links to one order. Orders link to flights, not sponsorships, so a creative swapped mid-term or a make-good extension rolls up into the same order, and a returning sponsor can reuse a creative under a new order.
+
+An order is a private record under the Flight menu, with its fields in a Meta Box panel, saved as ordinary post meta.
+
+| Field | Meaning |
+| --- | --- |
+| ID | The order’s own WordPress number. It never changes, and each day’s totals record it |
+| Sponsor | An existing sponsor. It must be the sponsor of every flight linked to the order |
+| Kind | Paid (cash), House (an assigned value for our own inventory) or Comp (barter: nothing charged, or value given up). A make-good is not a kind: its flights link to the original Paid order |
+| Amount and currency | One whole number in the currency’s smallest unit (75000 is $750.00) and an ISO currency code. The kind says whether it is cash or assigned value |
+| Status | Draft, Authorized, Paused, Completed or Cancelled. Only Authorized delivers |
+| Payment state | Unpaid, paid or overdue, with an optional due date. It never affects delivery, so a slow payment never pulls a live sponsor by itself |
+| Term | Start and end dates in the site’s time zone, both days included |
+| External reference | A plain ID, such as a payment or invoice number. Never a web address |
+
+- **What an order never holds:** checkout or payment details, invoices, billing addresses, contact emails, free-text notes, or links to signed agreements.
+- **Nothing public.** Orders sit behind the same administrator-only check as every other record, and nothing about an order is ever in the manifest, a page event or Fathom.
+- **A make-good** reopens the Completed order to Authorized and extends its term.
+- **Trashing an order** takes its flights out of the manifest and flags them. An order with flights can’t be deleted for good.
+- **Every status change is logged:** who, when, from and to, and a required short reason such as “Paused: creative update”. There is no notes field.
+- **Abilities over orders** come later, read-only and off by default.
+
 ### When a flight is eligible
 
-A flight can show only when all of these hold: the flight is published, its sponsorship is published, its zone is registered, the zone has a style for the creative’s format, its target exists, and its dates include now. Scheduled, Live and Ended are worked out from those and never stored. The Flights list is the schedule.
+A flight can show only when all of these hold: the flight is published, its sponsorship is published, its zone is registered, the zone has a style for the creative’s format, its target exists, its dates include now, and its order allows it. Scheduled, Live and Ended are worked out from those and never stored. The Flights list is the schedule.
 
+- **Paid and Exclusive flights need an order.** They show only while linked to an Authorized order of kind Paid or Comp. One with no order is flagged and never shows, so nothing is delivered free by accident.
+- **House flights can run without one.** A House flight may link to an Authorized House order, to put a value on that inventory. With no order it still shows, as unvalued cover.
+- **A linked order must be Authorized,** whatever the tier. Draft, Paused, Completed and Cancelled orders deliver nothing, so pausing or cancelling an order stops every flight linked to it, in every zone, at the next manifest.
+- **The order’s sponsor must be the flight’s sponsor.** A mismatch is flagged and never shows, so money and reports can’t cross sponsors.
 - **A sponsorship with flights can be trashed,** which takes its flights out of the manifest and flags them. It can’t be deleted for good while flights point to it.
 - **A sponsor term in use can’t be deleted.**
 - **A flight whose target category was deleted is flagged,** never moved to another target.
@@ -114,12 +144,12 @@ A flight can show only when all of these hold: the flight is published, its spon
 
 ### Rules for records
 
-- **Problems are warnings, never blocks:** two Exclusive flights for the same zone and target, an end before a start, a creative with no link, link words that say nothing (“click here”), a placed zone with no live House flight, a flight whose zone has no style for its format, and an edit to a flight or sponsorship that is live or already has counts. Conflicts are also shown on the Flights list and the status line, not only on the edit screen.
+- **Problems are warnings, never blocks:** two Exclusive flights for the same zone and target, an end before a start, a creative with no link, link words that say nothing (“click here”), a placed zone with no live House flight, a flight whose zone has no style for its format, an edit to a flight or sponsorship that is live or already has counts, a flight whose dates run outside its order’s term, and a change to a flight’s order once it has counts. Conflicts are also shown on the Flights list and the status line, not only on the edit screen.
 - **One creative per sponsorship.** Different words for another zone are a second sponsorship, so nothing ever rewrites or shortens your work. A changed message is a new sponsorship, so each message keeps its own numbers.
 - **Flight doesn’t dictate links.** A web link is served exactly as entered, tracking tags and affiliate links included. The one safety rule: a link that isn’t a web address, such as a script address, is left out of what is served, your saved content is not changed, and the edit screen shows a warning naming it.
 - **House messages are sponsorships too,** filed under FreeWP itself at the House tier. One House flight with target Any covers every category, so a new category needs no upkeep.
-- **Records are private.** Sponsors, sponsorships and flights have no public pages or archives and stay out of search, the sitemap and REST search. The block editor needs the record types switched on in the REST API, and WordPress would then let anyone read the published ones. So Flight puts its own administrator-only check on every door: the records, their revisions and autosaves, their stored fields, and the sponsor terms route. Only administrators manage them.
-- **Nothing private is stored:** no contacts, prices or invoices.
+- **Records are private.** Sponsors, sponsorships, flights and orders have no public pages or archives and stay out of search, the sitemap and REST search. The block editor needs the record types switched on in the REST API, and WordPress would then let anyone read the published ones. So Flight puts its own administrator-only check on every door: the records, their revisions and autosaves, their stored fields, and the sponsor terms route. Only administrators manage them.
+- **Commercial details are kept to a minimum:** an order’s kind, amount, currency, status, payment state, term and reference, for administrators only. No contacts, invoices or notes.
 
 ### Names that never change
 
@@ -131,7 +161,7 @@ These are written into stored data or outside systems on first use, so they are 
 | A zone’s slug | Locked the same way. Totals rows, flights and Fathom event names carry it, and Fathom can’t rename an event |
 | A flight’s number | It is the permanent ID. Totals move between sites only with a full database copy, not an export and import |
 | Format names (text, image) and field names (sponsored, title, desc, ctatext, url, main image, icon), from IAB OpenRTB Native 1.2 | Stored creatives, the manifest and every theme style read them |
-| Record type, meta key and table names | A rename needs a migration |
+| Record type (the order’s too), meta key, table and column names (the totals table’s `order_id` too) | A rename needs a migration |
 | Ability names | Whatever calls them over MCP would break silently |
 | The manifest’s version number | Changed only together with a script that reads both versions |
 
@@ -175,10 +205,10 @@ Sources: Google Ad Manager’s [custom native ad formats](https://support.google
 
 ### The manifest
 
-- **When it is rebuilt:** when a sponsorship or flight is saved, trashed, restored or deleted; when a sponsor term is edited; when a target category is deleted; when the site time zone changes; when Flight is upgraded; every hour; and when it is asked for and found to be more than 90 minutes old. Only one rebuild runs at a time, behind a short lock, and other requests get the stored manifest.
+- **When it is rebuilt:** when a sponsorship, flight or order is saved, trashed, restored or deleted, or an order’s status changes; when a sponsor term is edited; when a target category is deleted; when the site time zone changes; when Flight is upgraded; every hour; and when it is asked for and found to be more than 90 minutes old. Only one rebuild runs at a time, behind a short lock, and other requests get the stored manifest.
 - **Fresh without purging.** The manifest is served from one fixed address that tells the CDN to keep it for a minute. If the CDN doesn’t honour that, the script adds the current minute to the path of the address, never as a query, which the CDN ignores.
 - **Times, not dates.** Flight turns “both days included, site time zone” into exact times. The script reads the server’s time from the manifest response each time it fetches it, works out how far the visitor’s clock is off, and checks every start and end with that. The time the manifest was built is only a health signal. Without a usable server time the script falls back to the visitor’s own clock. Sponsors are promised the day, not the minute.
-- **Public by design.** Anyone can read which sponsors are live or about to start, in which zone, and when their flights end. It never holds drafts or flights more than three hours away. Three hours, so a late hourly rebuild can’t leave a starting flight out.
+- **Public by design.** Anyone can read which sponsors are live or about to start, in which zone, and when their flights end. It never holds drafts or flights more than three hours away, and never anything about an order. Three hours, so a late hourly rebuild can’t leave a starting flight out.
 - **A page left open** fetches the manifest again before filling a zone when its copy is more than five minutes old. A manifest request has a time limit of a few seconds, after which the zone closes. A creative already on screen stays until the page is left.
 - **An unknown version is ignored.** The script closes its zones when the manifest’s version number is one it doesn’t know, so the theme, Flight and cached pages can be deployed in any order.
 
@@ -235,7 +265,7 @@ The browser’s name isn’t used, because it isn’t reliably there behind the 
 
 - **One row per day, flight, zone and target shown,** in Flight’s own table. Every count is one atomic statement, written straight through, never batched.
 - **The day** is the site-time day in which the server received the message. Changing the site time zone doesn’t rewrite past rows.
-- **Each row records the sponsor, sponsorship and target as they were** at the first count of that day, so a report still reads true after a flight is edited or removed.
+- **Each row records the sponsor, sponsorship, target and order as they were** at the first count of that day, so a report still reads true after a flight is edited or removed.
 - **Filtered counts** are kept by day and reason, with the flight added only when the message named a real one. A refusal never creates a row from a value the sender made up.
 - **No visitor is identified,** nothing is stored about a person, and no cookie is set.
 - **Counting runs only in production.** On staging and local copies the inspector still works, nothing is counted, no Fathom event fires, and the status line says counting is off.
@@ -246,6 +276,17 @@ The browser’s name isn’t used, because it isn’t reliably there behind the 
 - **Sponsors have no access of their own yet.** Later, a sponsor gets a user account with access to one or more sponsors’ numbers.
 - **The status line** in wp-admin shows whether the manifest is healthy and when it was last built, whether counting is on, whether a persistent object cache is in use and which limits are off without it.
 - **Fathom is a second count.** Flight announces each click as a page event; the theme’s Fathom listener turns it into one event named `Sponsor: <sponsor> <zone>`, for example `Sponsor: kinsta category-header`. An event can never be renamed once it fires.
+
+### Order reporting
+
+Flights and zones report delivery; orders report money. Every figure is worked out on read at the order, and no budget is split between flights.
+
+- **Three totals, never blended:** Cash (Paid orders), Assigned House Value (House orders) and Foregone Value (Comp orders). No rate is shown across kinds, and totals never add across currencies.
+- **Per order:** cost per thousand served (eCPM), cost per thousand viewable (vCPM), cost per click (eCPC), and progress through the term and delivery.
+- **Prorated or final, and labelled as such.** While an order is in flight its amount is prorated by the days of its term that have passed. A Completed or ended order shows final figures on the full amount. Before the term starts, or where there is nothing to divide by, the figure is a dash.
+- **House value.** Valued House campaigns are separate orders per zone and category; the evergreen Any House flight stays unvalued. A House vCPM is always labelled “Implied vCPM at assigned value”, so it is never read as a market rate.
+- **Category sell-through** compares paid delivery with valued House delivery in each category, to inform pricing.
+- **Internal only.** Amounts, rates and assigned values never appear in a CSV meant for a sponsor. Financial exports stay in wp-admin.
 
 ## Sponsor previews
 
@@ -278,10 +319,11 @@ Everything sits under one top-level **Flight** menu, not scattered across the de
 
 | Screen | What it holds |
 | --- | --- |
-| Overview | The status line, what is live now in each zone, what starts or ends in the next 14 days, and every open problem: Exclusive conflicts, a zone with no House cover, a stale manifest, a flight that can never be eligible |
+| Overview | The status line, what is live now in each zone, what starts or ends in the next 14 days, and every open problem: Exclusive conflicts, a zone with no House cover, a stale manifest, a flight that can never be eligible, a Paid or Exclusive flight with no order, an order whose sponsor differs from its flight’s |
 | Flights | The schedule |
 | Sponsorships | The creatives |
 | Sponsors | The organizations |
+| Orders | The commercial agreements |
 | Zones | Every registered zone: its label, where the theme places it, the formats it has a style for, its live flights, its House cover, its inventory (viewable impressions over the last 30 days for each target, counted from House messages too), what is unsold in the coming months, and a link that opens the inspector on a page that has it |
 | Report | Totals and the CSV |
 | Settings | The label’s wording, the counting switch, the daily counting ceiling, preview link lifetime, which abilities are switched on, and whether removing Flight removes its data |
@@ -292,9 +334,10 @@ The lists have a sortable, filterable column for every key field, so the whole s
 | --- | --- |
 | Flights | Sponsor, sponsorship, zone, target, tier, weight, starts, ends, status, impressions, clicks, last changed by and when |
 | Sponsorships | Sponsor, a preview of the creative, standard or custom, flights (live, scheduled, ended), preview link state, last changed by and when |
+| Orders | Sponsor, kind, amount and currency, status, payment state and due date, term, flights, reference, last changed by and when |
 | Sponsors | Slug and whether it is locked, sponsorships, live flights, impressions and clicks to date |
 
-**Change history:** sponsorships keep WordPress revisions, so every version of a creative can be read and restored, and each flight keeps a change log of who changed what, when, from which value to which, including changes made over MCP.
+**Change history:** sponsorships keep WordPress revisions, so every version of a creative can be read and restored, and each flight keeps a change log of who changed what, when, from which value to which, including changes made over MCP. Each order keeps a log of its status changes, each with its required reason.
 
 ### Abilities, for MCP
 
@@ -366,10 +409,10 @@ Checked against Blockstudio 7.7.15’s docs and source.
 
 | Part | Built with | Note |
 | --- | --- | --- |
-| Record types | Registered by Flight’s own bootstrap on `init`: the sponsor term, the sponsorship post type and the flight post type, all private | Not in Blockstudio’s `init.php` files, which run too late |
+| Record types | Registered by Flight’s own bootstrap on `init`: the sponsor term and the sponsorship, flight and order post types, all private | Not in Blockstudio’s `init.php` files, which run too late |
 | Blocks | `Blockstudio\Build::init()` pointing at Flight’s own folder, called on a hook once Blockstudio exists | Block and ability names start `freewp-flight/` |
 | Sponsorship edit screen | The block editor canvas, started from a block template, limited to the format blocks and the custom canvas blocks | The content is the creative |
-| Flight and sponsor fields | Meta Box field panels: zone, target, dates, tier, weight, cap and goal on a flight; website on a sponsor | Stored as ordinary post and term meta. Zone and target choices are filled from the registered zones and the site’s categories. A flight is linked to its sponsorship as its parent |
+| Flight and sponsor fields | Meta Box field panels: zone, target, dates, tier, weight, cap and goal on a flight; website on a sponsor; kind, amount, currency, status, payment state, due date, term and reference on an order | Stored as ordinary post and term meta. Zone and target choices are filled from the registered zones and the site’s categories. A flight is linked to its sponsorship as its parent |
 | Lists in wp-admin | WordPress’s own list screens under one Flight menu, with a sortable column for every key field | DataViews where a screen clearly gains from it |
 | Zone block | `freewp-flight/zone`, with its script beside it | Blockstudio adds a block’s assets only to pages that render it |
 | Counting and preview addresses | Blockstudio `rpc.php`, two open functions: `count`, which takes the kind, and `read`, which answers a preview link | Open functions need no token, so a beacon works from a cached page. The script posts straight to the address and never uses Blockstudio’s own helper, which a browser can drop when a click leaves the page. Blockstudio adds a very small inline script to every page once any block has such a function |
@@ -454,16 +497,17 @@ Flight is built as a series of small pull requests. Each one is a changelog entr
 | --- | --- | --- | --- |
 | 1 | Foundation: plugin skeleton, standards and checks, `AGENTS.md`, the test theme, dependency notices, the upgrade routine, the status line | Flight | A plugin that activates cleanly and does nothing |
 | 2 | Records: sponsor term, sponsorship and flight post types, Meta Box fields, the Flight menu, list columns, the privacy checks, warnings | Flight | A schedule you can enter and audit |
+| 2b | Orders: the order record and its fields, the flight’s order link, the Orders list, their warnings | Flight | Orders you can enter and link to flights |
 | 3 | Standard creative: the text ad format block, the block template, the standard-or-custom rule, field limits | Flight | Creatives you can write and preview in the editor |
-| 4 | Delivery: the deciding function, the manifest, the zone block and its script | Flight | A zone filled on the test theme |
+| 4 | Delivery: the deciding function, the manifest, the zone block and its script, the order gates | Flight | A zone filled on the test theme |
 | 5 | The `category-header` zone, its style, the Perfmatters handling, `freewp-flight/*` allowed | Theme | A House message live on a category page |
-| 6 | Counting: the totals table, the counting address and its checks, the counting switch, production-only counting | Flight | Served, viewable and click totals landing |
+| 6 | Counting: the totals table, the counting address and its checks, the counting switch, production-only counting, the order recorded with each day’s totals | Flight | Served, viewable and click totals landing |
 | 7 | Inspector and the read abilities | Flight | Every decision explained on the page and over MCP |
-| 8 | Report with CSV, and the Overview, Zones and Settings screens | Flight | Numbers you can read and send |
+| 8 | Report with CSV, the order report, and the Overview, Zones and Settings screens | Flight | Numbers you can read and send |
 | 9 | Sponsor previews | Flight | A link a sponsor can open before going live |
 | 10 | Custom creatives, images and the image ad format | Flight | Creatives beyond the text ad |
 | 11 | The `home-list` zone, the header on filtered `/offers/`, the Fathom event, the retired row label, the copy, the vendor line, `/sponsors/` | Theme | Sponsorship visible and explained across the site |
-| 12 | Change log, and the writing and destructive abilities | Flight | Full management over MCP with an audit trail |
+| 12 | Change log, the order status log, and the writing and destructive abilities | Flight | Full management over MCP with an audit trail |
 | 13 | The `category-list` zone | Theme | The third zone |
 
 The open theme issues map across: #62 and #72 become Flight’s; #63 to #69 stay in the theme. Flight’s own issues are filed in its repository as the build starts.

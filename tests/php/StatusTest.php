@@ -17,7 +17,7 @@ final class StatusTest extends TestCase {
 	/**
 	 * A healthy production site.
 	 *
-	 * @return array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int}
+	 * @return array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int, orders: int, order_problems: int}
 	 */
 	private function facts(): array {
 		return [
@@ -31,13 +31,15 @@ final class StatusTest extends TestCase {
 			'zones'           => 2,
 			'flights'         => 3,
 			'flight_problems' => 0,
+			'orders'          => 2,
+			'order_problems'  => 0,
 		];
 	}
 
 	/**
 	 * Items by key.
 	 *
-	 * @param array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int} $facts Facts.
+	 * @param array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int, orders: int, order_problems: int} $facts Facts.
 	 * @return array<string, array{key: string, label: string, state: string, text: string}>
 	 */
 	private function by_key( array $facts ): array {
@@ -50,7 +52,7 @@ final class StatusTest extends TestCase {
 
 	public function test_lines_come_in_a_fixed_order(): void {
 		$this->assertSame(
-			[ 'version', 'data', 'blockstudio', 'meta_box', 'running', 'zones', 'flights', 'environment', 'object_cache' ],
+			[ 'version', 'data', 'blockstudio', 'meta_box', 'running', 'zones', 'flights', 'orders', 'environment', 'object_cache' ],
 			array_column( Status\items( $this->facts() ), 'key' )
 		);
 	}
@@ -151,5 +153,15 @@ final class StatusTest extends TestCase {
 		$item                     = $this->by_key( $facts )['flights'];
 		$this->assertSame( 'warning', $item['state'] );
 		$this->assertStringStartsWith( '3 flights, 1 with problems', $item['text'] );
+	}
+
+	public function test_orders_with_problems_are_counted(): void {
+		$this->assertSame( '2 orders, no problems', $this->by_key( $this->facts() )['orders']['text'] );
+
+		$facts                   = $this->facts();
+		$facts['order_problems'] = 1;
+		$item                    = $this->by_key( $facts )['orders'];
+		$this->assertSame( 'warning', $item['state'] );
+		$this->assertStringStartsWith( '2 orders, 1 with problems', $item['text'] );
 	}
 }
