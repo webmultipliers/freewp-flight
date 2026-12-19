@@ -244,8 +244,15 @@ function counting_item( array $facts ): array {
 		return $item;
 	}
 
-	/* translators: 1: served impressions, 2: viewable impressions, 3: clicks, 4: refused messages. */
-	$item['text'] = sprintf( __( 'On. Today: %1$d served, %2$d viewable, %3$d clicks, %4$d refused.', 'freewp-flight' ), $facts['today']['served'], $facts['today']['seen'], $facts['today']['clicks'], $facts['today']['refused'] );
+	$item['text'] = sprintf(
+		/* translators: 1: served impressions, 2: viewable impressions, 3: clicks (already counted, "1 click" or "3 clicks"), 4: refused messages. */
+		__( 'On. Today: %1$d served, %2$d viewable, %3$s, %4$d refused.', 'freewp-flight' ),
+		$facts['today']['served'],
+		$facts['today']['seen'],
+		/* translators: %d: clicks today. */
+		sprintf( _n( '%d click', '%d clicks', $facts['today']['clicks'], 'freewp-flight' ), $facts['today']['clicks'] ),
+		$facts['today']['refused']
+	);
 
 	return $item;
 }
