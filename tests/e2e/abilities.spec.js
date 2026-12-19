@@ -2,7 +2,7 @@
 // as an administrator, and refused to anyone else. A flight made through
 // them fills its zone.
 const { test, expect } = require( '@playwright/test' );
-const { wp, logIn } = require( './helpers' );
+const { wp, logIn, closeAdmins } = require( './helpers' );
 
 test.describe.configure( { mode: 'serial' } );
 
@@ -52,7 +52,8 @@ test.beforeAll( async ( { browser } ) => {
 	await admin.waitForFunction( () => window.wp?.apiFetch?.nonceMiddleware?.nonce );
 } );
 
-test.afterAll( () => {
+test.afterAll( async () => {
+	await closeAdmins();
 	for ( const flight of made.flights ) {
 		wp( `post delete ${ flight } --force` );
 	}

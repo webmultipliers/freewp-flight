@@ -2,7 +2,7 @@
 // text ad; its fields stop at their limits; the Format panel and the
 // Creatives list say the same thing about what is wrong.
 const { test, expect } = require( '@playwright/test' );
-const { wp, logIn } = require( './helpers' );
+const { wp, logIn, closeAdmins } = require( './helpers' );
 
 test.describe.configure( { mode: 'serial' } );
 
@@ -16,6 +16,8 @@ test.beforeAll( () => {
 	sponsor = id( wp( 'term create flight_brand "Text ad sponsor e2e" --porcelain' ) );
 	made.terms.push( [ 'flight_brand', sponsor ] );
 } );
+
+test.afterEach( closeAdmins );
 
 test.afterAll( () => {
 	for ( const postId of made.posts ) {

@@ -1,9 +1,11 @@
 // 0.1.0: Flight installs, says whether it can run, upgrades its data from
 // the post-deploy command, and changes nothing a visitor sees.
 const { test, expect } = require( '@playwright/test' );
-const { wp, logIn } = require( './helpers' );
+const { wp, logIn, closeAdmins } = require( './helpers' );
 
 test.describe.configure( { mode: 'serial' } );
+
+test.afterEach( closeAdmins );
 
 test.afterAll( () => {
 	// Leave the site as the next file expects it: everything on.
@@ -68,9 +70,6 @@ test( 'signed-out visitors can not open the Flight screen', async ( { page } ) =
 } );
 
 test( 'with Flight off the page still works: no zone, no script, no scheduled job', async ( { page } ) => {
-	// Counting isn't checked here: a count sent from the first page could
-	// arrive while Flight is being switched off.
-	await page.route( /blockstudio(\/|%2F)v1(\/|%2F)fn(\/|%2F)freewp-flight/, ( route ) => route.abort() );
 	await page.goto( '/' );
 	await expect( page.locator( '[data-flight-zone]' ) ).toHaveCount( 2 );
 
