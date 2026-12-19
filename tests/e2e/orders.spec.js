@@ -1,7 +1,7 @@
 // 0.4.0: orders. What a sponsor committed to, entered in wp-admin, what a
 // Paid or Exclusive flight needs before it shows, and private everywhere.
 const { test, expect } = require( '@playwright/test' );
-const { wp, logIn } = require( './helpers' );
+const { wp, logIn, closeAdmins } = require( './helpers' );
 
 test.describe.configure( { mode: 'serial' } );
 
@@ -85,6 +85,8 @@ test.beforeAll( () => {
 	made.messages.push( message );
 	wp( `post term set ${ message } flight_brand ${ sponsor } --by=id` );
 } );
+
+test.afterEach( closeAdmins );
 
 test.afterAll( () => {
 	for ( const flightId of made.flights ) {

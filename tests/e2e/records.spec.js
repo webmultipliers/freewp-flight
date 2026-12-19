@@ -1,7 +1,7 @@
 // 0.2.0: sponsors, creatives and flights. Entered in wp-admin, audited
 // from the lists, warned about, and private everywhere else.
 const { test, expect } = require( '@playwright/test' );
-const { wp, logIn } = require( './helpers' );
+const { wp, logIn, closeAdmins } = require( './helpers' );
 
 test.describe.configure( { mode: 'serial' } );
 
@@ -44,6 +44,8 @@ test.beforeAll( () => {
 	made.orders.push( order );
 	wp( `post term set ${ order } flight_brand ${ sponsor } --by=id` );
 } );
+
+test.afterEach( closeAdmins );
 
 test.afterAll( () => {
 	for ( const flightId of made.flights ) {

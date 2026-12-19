@@ -3,6 +3,44 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.7.0
+
+Flight can now be run by a program, not only from wp-admin. Its actions are
+registered with WordPress's Abilities API, so the site's MCP connector, the
+REST API and PHP all reach the same actions, and an assistant can schedule
+and check flights on its own.
+
+- **Eleven abilities**, named `freewp-flight/...`, in a `flight` category.
+  Reading: `list-zones`, `list-sponsors`, `list-creatives`, `get-creative`
+  (what it holds as served, its block content and problems), `list-flights`
+  (with its state today and problems; filter by zone, target or state),
+  `get-status` (the status line). Writing: `create-flight` (saved as a
+  draft), `update-flight`, `publish-flight`, `end-flight` (back to draft at
+  once, dates and totals kept) and `deploy` (what `wp flight deploy` does).
+- **Administrators only.** Every ability checks for one, says whether it
+  only reads, and is shown in REST at
+  `/wp-json/wp-abilities/v1/abilities/freewp-flight/<name>/run` (GET for
+  reading, POST for writing).
+- **The same path as wp-admin.** A flight is saved through WordPress, so the
+  manifest rebuilds as it does from the screen, and the answer carries the
+  same problems the Flights list shows, as warnings. Only the fields sent
+  are saved: nothing is filled in. A flight can only point at a creative and
+  an order that exist.
+- Orders and sponsors have no abilities yet: orders stay as the spec has
+  them (later, read-only), and sponsors and creatives already have their
+  admin-only REST routes.
+
+To list them as tools in the site's MCP connector, an administrator ticks
+them once under Easy MCP AI > Tools > Abilities. Over REST they work at once.
+
+Checked with the repository check, PHPCS, PHPStan, PHPUnit (89), and the
+browser checks with a new abilities set: registered and shown in REST, the
+reading ones, a flight made, changed and published through them filling its
+zone and closing when ended, wrong IDs refused, deploy, and a 401 for anyone
+not signed in; with an empty PHP log.
+
+After it deploys: `wp flight deploy`
+
 ## 0.6.0
 
 Flight now counts. Every zone that fills sends what happened to it back to

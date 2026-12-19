@@ -13,7 +13,7 @@ namespace Freewp\Flight;
 /**
  * The code's version. Stored data is brought up to it by the upgrade routine.
  */
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 
 /**
  * Start every feature. Called once, from the main plugin file.
@@ -31,6 +31,7 @@ function bootstrap(): void {
 	Counting\bootstrap();
 	Fields\bootstrap();
 	Lists\bootstrap();
+	Abilities\bootstrap();
 	Admin\bootstrap();
 	CLI\bootstrap();
 }
