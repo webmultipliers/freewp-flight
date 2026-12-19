@@ -45,22 +45,95 @@ export const KEPT_TOO_LONG = 120;
  * @return {Array} The flights that match.
  */
 export function eligible( flights, zone, target, now ) {
-	return flights.filter(
-		( flight ) =>
-			flight.zone === zone &&
-			( flight.target === 'any' || String( flight.target ) === String( target ) ) &&
-			flight.from <= now &&
-			( flight.to === 0 || now <= flight.to ) &&
-			TIERS.includes( flight.tier ) &&
-			Number.isInteger( flight.weight ) &&
-			flight.weight > 0
-	);
+	return flights.filter( ( flight ) => outBy( flight, zone, target, now ) === '' );
 }
 
 /**
- * The flights the draw is made from: the highest tier that has any; within
- * it, those naming the exact target when there are any, otherwise the Any
- * ones; and creatives not yet shown on this page while any remain.
+ * Why one flight is out before tiers are weighed, or '' when it can show
+ * in this zone right now. In the order the checks run.
+ *
+ * @param {Object}        flight A manifest flight.
+ * @param {string}        zone   The zone's slug.
+ * @param {string|number} target What the zone asks for.
+ * @param {number}        now    Unix time, in seconds.
+ * @return {string} zone, target, invalid, not-started, ended, or ''.
+ */
+export function outBy( flight, zone, target, now ) {
+	if ( flight.zone !== zone ) {
+		return 'zone';
+	}
+	if ( ! ( flight.target === 'any' || String( flight.target ) === String( target ) ) ) {
+		return 'target';
+	}
+	if ( ! TIERS.includes( flight.tier ) || ! Number.isInteger( flight.weight ) || flight.weight <= 0 ) {
+		return 'invalid';
+	}
+	if ( flight.from > now ) {
+		return 'not-started';
+	}
+	if ( flight.to !== 0 && now > flight.to ) {
+		return 'ended';
+	}
+	return '';
+}
+
+/**
+ * Explain a zone's decision: every flight considered and why it is in or
+ * out, the winning tier, and the pool the draw is made from with each
+ * one's share. decide() draws from this pool, so the inspector and the
+ * explain-decision ability show the answer visitors get. Inc\Inspector\explain()
+ * in PHP is the same rules, checked against the same cases
+ * (tests/fixtures/explain.json).
+ *
+ * The pool: the highest tier that has any; within it, those naming the
+ * exact target when there are any, otherwise the Any ones; and creatives
+ * not yet shown on this page while any remain.
+ *
+ * @param {Array}         flights The manifest's flights.
+ * @param {string}        zone    The zone's slug.
+ * @param {string|number} target  What the zone asks for.
+ * @param {number}        now     Unix time, in seconds.
+ * @param {Set}           shown   Creatives already shown on this page.
+ * @return {{considered: Array<{id: number, reason: string}>, tier: string, pool: Array, shares: Object<number, number>}}
+ *         reason: in, zone, target, invalid, not-started, ended, lower-tier, any-target or shown.
+ */
+export function explain( flights, zone, target, now, shown ) {
+	const reasons = new Map( flights.map( ( flight ) => [ flight, outBy( flight, zone, target, now ) ] ) );
+	const live = flights.filter( ( flight ) => reasons.get( flight ) === '' );
+
+	const tier = TIERS.find( ( one ) => live.some( ( flight ) => flight.tier === one ) ) || '';
+	let picked = live.filter( ( flight ) => flight.tier === tier );
+	live.filter( ( flight ) => flight.tier !== tier ).forEach( ( flight ) => reasons.set( flight, 'lower-tier' ) );
+
+	const exact = picked.filter( ( flight ) => flight.target !== 'any' );
+	if ( exact.length ) {
+		picked.filter( ( flight ) => flight.target === 'any' ).forEach( ( flight ) => reasons.set( flight, 'any-target' ) );
+		picked = exact;
+	}
+
+	const unseen = picked.filter( ( flight ) => ! shown.has( flight.creative ) );
+	if ( unseen.length ) {
+		picked.filter( ( flight ) => shown.has( flight.creative ) ).forEach( ( flight ) => reasons.set( flight, 'shown' ) );
+		picked = unseen;
+	}
+	picked.forEach( ( flight ) => reasons.set( flight, 'in' ) );
+
+	const total = picked.reduce( ( sum, flight ) => sum + flight.weight, 0 );
+	const shares = {};
+	picked.forEach( ( flight ) => {
+		shares[ flight.id ] = Math.round( ( flight.weight / total ) * 1000 ) / 10;
+	} );
+
+	return {
+		considered: flights.map( ( flight ) => ( { id: flight.id, reason: reasons.get( flight ) } ) ),
+		tier: picked.length ? tier : '',
+		pool: picked,
+		shares,
+	};
+}
+
+/**
+ * The flights the draw is made from (see explain()).
  *
  * @param {Array}         flights The manifest's flights.
  * @param {string}        zone    The zone's slug.
@@ -70,37 +143,17 @@ export function eligible( flights, zone, target, now ) {
  * @return {Array} The pool, empty when nothing can show.
  */
 export function pool( flights, zone, target, now, shown ) {
-	const live = eligible( flights, zone, target, now );
-	let picked = [];
-	for ( const tier of TIERS ) {
-		picked = live.filter( ( flight ) => flight.tier === tier );
-		if ( picked.length ) {
-			break;
-		}
-	}
-
-	const exact = picked.filter( ( flight ) => flight.target !== 'any' );
-	if ( exact.length ) {
-		picked = exact;
-	}
-
-	const unseen = picked.filter( ( flight ) => ! shown.has( flight.creative ) );
-	return unseen.length ? unseen : picked;
+	return explain( flights, zone, target, now, shown ).pool;
 }
 
 /**
- * Decide what a zone shows: one weighted random draw from the pool.
+ * One weighted random draw from a pool.
  *
- * @param {Array}         flights The manifest's flights.
- * @param {string}        zone    The zone's slug.
- * @param {string|number} target  What the zone asks for.
- * @param {number}        now     Unix time, in seconds.
- * @param {Set}           shown   Creatives already shown on this page.
- * @param {Function}      random  Returns a number from 0 up to, not including, 1.
- * @return {Object|null} The flight, or null when nothing can show.
+ * @param {Array}    from   The pool.
+ * @param {Function} random Returns a number from 0 up to, not including, 1.
+ * @return {Object|null} The flight, or null for an empty pool.
  */
-export function decide( flights, zone, target, now, shown, random ) {
-	const from = pool( flights, zone, target, now, shown );
+export function pick( from, random ) {
 	if ( ! from.length ) {
 		return null;
 	}
@@ -115,6 +168,38 @@ export function decide( flights, zone, target, now, shown, random ) {
 	}
 
 	return from[ from.length - 1 ];
+}
+
+/**
+ * Decide what a zone shows, with the reasons: the explanation and one
+ * weighted random draw from its pool.
+ *
+ * @param {Array}         flights The manifest's flights.
+ * @param {string}        zone    The zone's slug.
+ * @param {string|number} target  What the zone asks for.
+ * @param {number}        now     Unix time, in seconds.
+ * @param {Set}           shown   Creatives already shown on this page.
+ * @param {Function}      random  Returns a number from 0 up to, not including, 1.
+ * @return {{flight: Object|null, explanation: Object}} The pick, null when nothing can show.
+ */
+export function choose( flights, zone, target, now, shown, random ) {
+	const explanation = explain( flights, zone, target, now, shown );
+	return { flight: pick( explanation.pool, random ), explanation };
+}
+
+/**
+ * Decide what a zone shows: one weighted random draw from the pool.
+ *
+ * @param {Array}         flights The manifest's flights.
+ * @param {string}        zone    The zone's slug.
+ * @param {string|number} target  What the zone asks for.
+ * @param {number}        now     Unix time, in seconds.
+ * @param {Set}           shown   Creatives already shown on this page.
+ * @param {Function}      random  Returns a number from 0 up to, not including, 1.
+ * @return {Object|null} The flight, or null when nothing can show.
+ */
+export function decide( flights, zone, target, now, shown, random ) {
+	return choose( flights, zone, target, now, shown, random ).flight;
 }
 
 /**
@@ -296,6 +381,13 @@ export function isWebAddress( address ) {
 	return typeof address === 'string' && /^https?:\/\/[^\s]+$/i.test( address );
 }
 
+/**
+ * Whether the Flight inspector is on: set by an inline line Flight prints
+ * only for a signed-in administrator who switched it on. Nothing is counted
+ * or announced while it is.
+ */
+const inspecting = () => typeof window !== 'undefined' && window.freewpFlightInspect === true;
+
 const page = {
 	manifest: null,
 	fetched: 0,
@@ -367,6 +459,9 @@ function manifest( source ) {
  * @param {Object}  flight The flight.
  */
 function announce( zone, name, flight ) {
+	if ( inspecting() ) {
+		return;
+	}
 	zone.dispatchEvent(
 		new CustomEvent( `flight:${ name }`, {
 			bubbles: true,
@@ -385,6 +480,9 @@ function announce( zone, name, flight ) {
  * @param {string}  event  served, seen or click.
  */
 function count( zone, flight, event ) {
+	if ( inspecting() ) {
+		return;
+	}
 	if ( ! page.sent.has( flight.id ) ) {
 		page.sent.set( flight.id, { served: false, seen: false, clicked: 0 } );
 	}
@@ -533,6 +631,8 @@ function draw( zone, flight, preview = false ) {
 		}
 	}
 
+	// Marked, so the inspector can take out what was drawn and nothing else.
+	Array.from( content.children ).forEach( ( child ) => ( child.dataset.flightDrawn = '' ) );
 	zone.append( content );
 	zone.dataset.flightState = 'filled';
 	if ( ! preview ) {
@@ -654,13 +754,19 @@ async function fill( zone ) {
 	const list = source ? await manifest( source ) : null;
 	if ( ! list ) {
 		close( zone );
+		explained( zone, null, null, { flights: [], now: 0, target: zone.dataset.flightTarget } );
 		return;
 	}
 
 	const now = Math.floor( ( Date.now() + page.offset ) / 1000 );
-	const flight = decide( list.flights, zone.dataset.flightZone, zone.dataset.flightTarget, now, page.shown, Math.random );
-	if ( ! flight || ! draw( zone, flight ) ) {
+	const target = zone.dataset.flightTarget;
+	const { flight, explanation } = choose( list.flights, zone.dataset.flightZone, target, now, page.shown, Math.random );
+	const drawn = !! flight && draw( zone, flight );
+	if ( ! drawn ) {
 		close( zone );
+	}
+	explained( zone, drawn ? flight : null, explanation, { flights: list.flights, now, target } );
+	if ( ! drawn ) {
 		return;
 	}
 
@@ -668,6 +774,54 @@ async function fill( zone ) {
 	announce( zone, 'filled', flight );
 	count( zone, flight, 'served' );
 	watch( zone, flight );
+}
+
+/**
+ * Hand a zone's decision to the inspector, when it is on.
+ *
+ * @param {Element}     zone        The zone.
+ * @param {Object|null} flight      What it shows, or null.
+ * @param {Object|null} explanation explain()'s answer, or null when there was no manifest.
+ * @param {Object}      asked       The flights, the time and the target it was decided with.
+ */
+function explained( zone, flight, explanation, asked ) {
+	if ( ! inspecting() ) {
+		return;
+	}
+	zone.dispatchEvent(
+		new CustomEvent( 'flight:explained', {
+			bubbles: true,
+			detail: { flight, explanation, ...asked },
+		} )
+	);
+}
+
+/**
+ * Decide a zone again for the inspector: another draw, one chosen flight,
+ * or another time and target with the flights the inspector read. Nothing
+ * is counted.
+ *
+ * @param {Element} zone    The zone.
+ * @param {Object}  options {flights, now, target, force}: all optional; force is a flight's ID.
+ */
+function refill( zone, options = {} ) {
+	zone.querySelectorAll( ':scope > [data-flight-drawn]' ).forEach( ( child ) => child.remove() );
+	zone.hidden = false;
+	delete zone.dataset.flightId;
+
+	const flights = options.flights || page.manifest?.flights || [];
+	const now = options.now || Math.floor( ( Date.now() + page.offset ) / 1000 );
+	const target = options.target || zone.dataset.flightTarget;
+	const shown = new Set();
+	let { flight, explanation } = choose( flights, zone.dataset.flightZone, target, now, shown, Math.random );
+	if ( options.force ) {
+		flight = flights.find( ( one ) => one.id === options.force ) || null;
+	}
+	const drawn = !! flight && draw( zone, flight );
+	if ( ! drawn ) {
+		close( zone );
+	}
+	explained( zone, drawn ? flight : null, explanation, { flights, now, target } );
 }
 
 /** Fill the zones under a node, and the node itself when it is one. */
@@ -702,6 +856,12 @@ function start() {
 
 if ( typeof document !== 'undefined' && ! window.freewpFlightStarted ) {
 	window.freewpFlightStarted = true;
+	if ( inspecting() ) {
+		window.freewpFlight = {
+			refill,
+			health: () => ( { manifest: page.manifest, fetched: page.fetched, offset: page.offset, byMinute: page.byMinute } ),
+		};
+	}
 	if ( document.readyState === 'loading' ) {
 		document.addEventListener( 'DOMContentLoaded', start );
 	} else {

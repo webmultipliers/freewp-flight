@@ -1,0 +1,447 @@
+{
+	"about": "Cases for the deciding rules, read by tests/js/explain.test.mjs (the script's explain()) and tests/php/InspectorTest.php (Inspector\\explain()), so the two never differ.",
+	"zone": "category-header",
+	"target": "142",
+	"now": 1800000000,
+	"cases": [
+		{
+			"name": "the highest tier with any wins; the rest are a lower tier",
+			"shown": [],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "house",
+					"weight": 100,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				},
+				{
+					"id": 3,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "exclusive",
+					"weight": 1,
+					"creative": 103,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				},
+				{
+					"id": 4,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 104,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "lower-tier",
+					"2": "lower-tier",
+					"3": "in",
+					"4": "lower-tier"
+				},
+				"tier": "exclusive",
+				"pool": [
+					3
+				],
+				"shares": {
+					"3": 100
+				}
+			}
+		},
+		{
+			"name": "flights naming the target beat Any ones in the same tier",
+			"shown": [],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": "any",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				},
+				{
+					"id": 3,
+					"zone": "category-header",
+					"target": "any",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "house",
+					"weight": 1,
+					"creative": 103,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "any-target",
+					"2": "in",
+					"3": "lower-tier"
+				},
+				"tier": "paid",
+				"pool": [
+					2
+				],
+				"shares": {
+					"2": 100
+				}
+			}
+		},
+		{
+			"name": "why a flight is out before tiers: zone, target, invalid, not started, ended",
+			"shown": [],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "home-list",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": 7,
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				},
+				{
+					"id": 3,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 0,
+					"creative": 103,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				},
+				{
+					"id": 4,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "gold",
+					"weight": 1,
+					"creative": 104,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				},
+				{
+					"id": 5,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1800000001,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 105,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				},
+				{
+					"id": 6,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1799999999,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 106,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				},
+				{
+					"id": 7,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 0,
+					"tier": "house",
+					"weight": 1,
+					"creative": 107,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "zone",
+					"2": "target",
+					"3": "invalid",
+					"4": "invalid",
+					"5": "not-started",
+					"6": "ended",
+					"7": "in"
+				},
+				"tier": "house",
+				"pool": [
+					7
+				],
+				"shares": {
+					"7": 100
+				}
+			}
+		},
+		{
+			"name": "creatives already shown on the page step aside while others remain",
+			"shown": [
+				101
+			],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "shown",
+					"2": "in"
+				},
+				"tier": "paid",
+				"pool": [
+					2
+				],
+				"shares": {
+					"2": 100
+				}
+			}
+		},
+		{
+			"name": "when every creative was shown, they all stay in",
+			"shown": [
+				101,
+				102
+			],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "in",
+					"2": "in"
+				},
+				"tier": "paid",
+				"pool": [
+					1,
+					2
+				],
+				"shares": {
+					"1": 50,
+					"2": 50
+				}
+			}
+		},
+		{
+			"name": "shares follow the weights, to one decimal",
+			"shown": [],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 2,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "in",
+					"2": "in"
+				},
+				"tier": "paid",
+				"pool": [
+					1,
+					2
+				],
+				"shares": {
+					"1": 33.3,
+					"2": 66.7
+				}
+			}
+		},
+		{
+			"name": "nothing can show",
+			"shown": [],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": 142,
+					"from": 1799996400,
+					"to": 1799999999,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"format": "text",
+					"fields": {}
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "ended"
+				},
+				"tier": "",
+				"pool": [],
+				"shares": {}
+			}
+		}
+	]
+}

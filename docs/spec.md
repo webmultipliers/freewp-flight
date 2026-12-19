@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 284, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 286, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -309,9 +309,9 @@ A signed-in administrator can switch on the Flight inspector from the admin bar 
 - **Every zone is outlined** with its name and target, including zones that are empty or closed.
 - **Each zone explains its decision:** every flight considered and why each is in or out (wrong zone, wrong target, not started, ended, a lower tier, no style for its format, already shown on this page), the winning tier, each candidate’s weight and its share as a percentage, and which one was drawn.
 - **The manifest’s health:** when it was built, its age, the server time in use and how far the browser’s clock is off.
-- **Try things:** draw again, show one chosen flight, or see the page as it will be on another date or for another target.
+- **Try things:** draw again, show one chosen flight, or see the page as it will be on another date or for another target. Another date also lists the flights left out at that time and why (not published, no order that lets it run, starts later).
 - **Nothing counts** while the inspector is on: not Flight’s totals and not Fathom.
-- **One source of truth.** The deciding function returns its reasons along with its pick, and the inspector prints those reasons. It can’t show a different answer from the one visitors get.
+- **One source of truth.** The deciding function returns its reasons along with its pick, and the inspector prints those reasons. It can’t show a different answer from the one visitors get. The explain-decision ability runs the same rules in PHP, checked against the script on one shared set of cases.
 - **Only administrators ever load it.** The page everyone else gets has no trace of it. Looking at another date needs flights the public manifest leaves out, so the inspector reads the full schedule from an administrators-only address that is POST and answered `no-store`.
 
 ### One Flight area in wp-admin
