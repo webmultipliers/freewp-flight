@@ -20,6 +20,9 @@ them; Flight owns everything else.
   option names `freewp_flight_`, block names `flight/`, WP-CLI `wp flight`.
   Technical names say "flight", never "sponsor" or "ad", because blocker
   lists match those words.
+- `blocks/` holds Flight's format blocks (Blockstudio folders, names
+  `flight/<format>`); `inc/creative/` registers them and decides whether a
+  sponsorship's content is a standard or a custom creative.
 - Requires WordPress 7.1+, PHP 8.2+, Blockstudio 7.7.15+ (the theme's
   bundled copy) and Meta Box. Without one of them Flight runs nothing and
   tells administrators why.
@@ -33,6 +36,7 @@ them; Flight owns everything else.
 | Change what an upgrade does to stored data | `inc/upgrade/namespace.php` | [Upgrades](#upgrades) |
 | Change the record types or who can reach them | `inc/records/namespace.php` | `tests/e2e/records.spec.js` |
 | Change a flight's or sponsor's fields | `inc/fields/namespace.php` (Meta Box panel, sponsor website) | `Schedule\KEYS` names the meta keys |
+| Change a creative format (Band) or its limits | `blocks/<format>/block.json`, `inc/creative/namespace.php` (`FORMATS`, `problems()`) | `assets/creative-panel.js` mirrors `read()` and `problems()`: change both; `tests/php/CreativeTest.php`, `tests/e2e/creative.spec.js` |
 | Change a flight's state or problems | `inc/schedule/namespace.php` (pure) | `tests/php/ScheduleTest.php` |
 | Change the Flights, Sponsorships or Sponsors lists | `inc/lists/namespace.php` | `tests/e2e/records.spec.js` |
 | Change how a theme registers zones | `inc/zones/namespace.php`, `inc/functions.php` | the spec's appendix; it is the contract with the theme |

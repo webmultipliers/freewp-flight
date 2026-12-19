@@ -13,12 +13,7 @@ namespace Freewp\Flight;
 /**
  * The code's version. Stored data is brought up to it by the upgrade routine.
  */
-const VERSION = '0.2.0';
-
-/**
- * The plugin's main file, for WordPress functions that take one.
- */
-const FILE = __DIR__ . '/../freewp-flight.php';
+const VERSION = '0.3.0';
 
 /**
  * Start every feature. Called once, from the main plugin file.
@@ -30,6 +25,7 @@ function bootstrap(): void {
 	Upgrade\bootstrap();
 	Zones\bootstrap();
 	Records\bootstrap();
+	Creative\bootstrap();
 	Fields\bootstrap();
 	Lists\bootstrap();
 	Admin\bootstrap();

@@ -1,0 +1,53 @@
+{
+	"$schema": "https://blockstudio.dev/schema/block",
+	"name": "flight/band",
+	"title": "Band",
+	"category": "text",
+	"icon": "align-wide",
+	"description": "Flight's Band format: an advertiser, a body, a call to action and a click-through address. Its fields are served as text and each zone's style lays them out; the label and the disclosure line belong to the zone. A sponsorship holding exactly one Band and nothing else is a standard creative.",
+	"keywords": [ "flight", "format" ],
+	"supports": {
+		"html": false,
+		"reusable": false,
+		"lock": false
+	},
+	"blockstudio": {
+		"conditions": [
+			[ { "type": "postType", "operator": "==", "value": "flight_message" } ]
+		],
+		"attributes": [
+			{
+				"id": "advertiser",
+				"type": "text",
+				"label": "Advertiser",
+				"description": "The sponsor's name as readers should see it. Up to 25 characters.",
+				"max": 25,
+				"default": ""
+			},
+			{
+				"id": "body",
+				"type": "textarea",
+				"label": "Body",
+				"description": "The message. Up to 140 characters.",
+				"max": 140,
+				"rows": 4,
+				"default": ""
+			},
+			{
+				"id": "cta",
+				"type": "text",
+				"label": "Call to action",
+				"description": "The link's words: say where it goes or what it does, not \"click here\". Up to 25 characters.",
+				"max": 25,
+				"default": ""
+			},
+			{
+				"id": "url",
+				"type": "text",
+				"label": "Click-through address",
+				"description": "A web address (https://...). Served exactly as entered, tracking and affiliate tags included.",
+				"default": ""
+			}
+		]
+	}
+}

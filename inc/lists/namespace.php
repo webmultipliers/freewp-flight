@@ -12,6 +12,7 @@
 
 namespace Freewp\Flight\Lists;
 
+use Freewp\Flight\Creative;
 use Freewp\Flight\Fields;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
@@ -167,20 +168,29 @@ function flight_cell( string $column, int $post_id ): void {
 			break;
 
 		case 'flight_problems':
-			$problems = flight_problems( $post_id );
-			if ( [] !== $problems ) {
-				echo '<ul class="flight-problems" style="margin:0">';
-				foreach ( $problems as $problem ) {
-					echo '<li>' . esc_html( $problem ) . '</li>';
-				}
-				echo '</ul>';
-			}
+			print_problems( flight_problems( $post_id ) );
 			break;
 
 		case 'flight_changed':
 			echo esc_html( changed( $post ) );
 			break;
 	}
+}
+
+/**
+ * Print a list of problems in a list cell.
+ *
+ * @param string[] $problems The problems.
+ */
+function print_problems( array $problems ): void {
+	if ( [] === $problems ) {
+		return;
+	}
+	echo '<ul class="flight-problems" style="margin:0">';
+	foreach ( $problems as $problem ) {
+		echo '<li>' . esc_html( $problem ) . '</li>';
+	}
+	echo '</ul>';
 }
 
 /**
@@ -289,7 +299,9 @@ function flight_query( WP_Query $query ): void {
  */
 function message_columns( array $columns ): array {
 	unset( $columns['date'] );
-	$columns['flight_flights'] = __( 'Flights', 'freewp-flight' );
+	$columns['flight_creative'] = __( 'Creative', 'freewp-flight' );
+	$columns['flight_flights']  = __( 'Flights', 'freewp-flight' );
+	$columns['flight_problems'] = __( 'Problems', 'freewp-flight' );
 	$columns['flight_changed'] = __( 'Last changed', 'freewp-flight' );
 	return $columns;
 }
@@ -301,9 +313,30 @@ function message_columns( array $columns ): array {
  * @param int    $post_id The sponsorship.
  */
 function message_cell( string $column, int $post_id ): void {
+	$post = get_post( $post_id );
+	if ( ! $post instanceof \WP_Post ) {
+		return;
+	}
 	if ( 'flight_changed' === $column ) {
-		$post = get_post( $post_id );
-		echo esc_html( $post instanceof \WP_Post ? changed( $post ) : '' );
+		echo esc_html( changed( $post ) );
+		return;
+	}
+	if ( 'flight_creative' === $column ) {
+		$creative = Creative\of_post( $post );
+		$kinds    = [
+			'empty'    => __( 'Empty', 'freewp-flight' ),
+			/* translators: %s: format name, such as Band. */
+			'standard' => sprintf( __( 'Standard: %s', 'freewp-flight' ), ucfirst( $creative['format'] ) ),
+			'custom'   => __( 'Custom', 'freewp-flight' ),
+		];
+		printf( '<span data-flight-kind="%1$s">%2$s</span>', esc_attr( $creative['kind'] ), esc_html( $kinds[ $creative['kind'] ] ?? '' ) );
+		if ( 'standard' === $creative['kind'] ) {
+			echo '<br><small>' . esc_html( implode( ' · ', array_filter( [ $creative['fields']['advertiser'] ?? '', $creative['fields']['body'] ?? '' ] ) ) ) . '</small>';
+		}
+		return;
+	}
+	if ( 'flight_problems' === $column ) {
+		print_problems( Creative\post_problems( $post ) );
 		return;
 	}
 	if ( 'flight_flights' !== $column ) {
@@ -388,10 +421,7 @@ function edit_screen_notice(): void {
 	if ( Records\PLACEMENT === $screen->post_type ) {
 		$problems = flight_problems( $post->ID );
 	} elseif ( Records\MESSAGE === $screen->post_type ) {
-		$terms = get_the_terms( $post->ID, Records\BRAND );
-		if ( ! is_array( $terms ) || 1 !== count( $terms ) ) {
-			$problems[] = __( 'A sponsorship is filed under exactly one sponsor.', 'freewp-flight' );
-		}
+		$problems = Creative\post_problems( $post );
 	}
 
 	if ( [] === $problems ) {

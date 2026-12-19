@@ -3,6 +3,43 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.3.0
+
+The standard creative: a sponsorship's content is now its creative, written
+in the Band format. Nothing shows on the site yet; that comes with delivery.
+
+- **A new sponsorship opens with one empty Band**, Flight's first format
+  block. Its fields follow the native-ad vocabulary: Advertiser (25
+  characters), Body (140), Call to action (25) and Click-through address.
+  The fields stop at their limits as you type. How a Band looks in a zone
+  is the theme's job; the editor shows a plain preview.
+- **Only format blocks go in a sponsorship**, and a Band goes nowhere else.
+- **Standard or custom**: exactly one format block is a standard creative.
+  Anything else is a custom creative, which is kept but can't fly until
+  custom creatives are served (a later version).
+- **The Creative panel** in the sponsorship's sidebar says, as you edit and
+  before you save, which kind the canvas is and what is wrong. The
+  Sponsorships list gains a Creative column, and its Problems column and
+  the edit-screen notice now name the same problems: an empty creative, an
+  empty field, a field over its limit (content brought in from elsewhere is
+  never cut), a click-through address that isn't a web address (it will be
+  left out of what is served; the saved content is unchanged), and a call
+  to action such as "Click here" that doesn't say where the link goes.
+  Problems are warnings and never stop a save.
+
+Checked with PHPUnit (the standard-or-custom rule and every problem), PHPCS,
+PHPStan at level max, the repo check, and browser checks on a fresh site:
+the empty Band, the limits, the panel and the list agreeing on the same
+problems, a clean Band, two Bands counting as custom, and the block
+allowed only in sponsorships. Blockstudio's own PHPStan preset is not added
+yet: its package couldn't be installed here, so it joins in a later PR.
+
+After it deploys:
+
+```
+wp flight deploy
+```
+
 ## 0.2.0
 
 Records: sponsors, sponsorships and flights can be entered and audited in

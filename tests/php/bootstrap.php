@@ -19,6 +19,7 @@ require_once $freewp_flight_root . '/inc/zones/class-registry.php';
 require_once $freewp_flight_root . '/inc/zones/namespace.php';
 require_once $freewp_flight_root . '/inc/records/namespace.php';
 require_once $freewp_flight_root . '/inc/schedule/namespace.php';
+require_once $freewp_flight_root . '/inc/creative/namespace.php';
 require_once $freewp_flight_root . '/inc/fields/namespace.php';
 require_once $freewp_flight_root . '/inc/status/namespace.php';
 require_once $freewp_flight_root . '/tests/php/class-testcase.php';
