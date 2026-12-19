@@ -152,29 +152,21 @@ function days( mixed $value ): int {
 /**
  * The answer the script gets for a preview. Pure.
  *
- * Fields are what the manifest would carry: empty ones and a link that
- * isn't a web address are left out.
+ * Fields and images are what the manifest would carry (Creative\served()).
  *
- * @param array{kind: string, format: string, fields: array<string, string>} $creative What the creative holds.
+ * @param array{kind: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>} $creative What the creative holds.
  * @param string                                                             $sponsor  Its sponsor's name.
  * @param list<array{zone: string, target: string}>                          $flights  Where its flights are aimed, whatever their dates and states.
  * @param array<string, string>                                              $notes    The banner's wording: scheduled, unscheduled, elsewhere.
- * @return array{ok: true, format: string, sponsor: string, fields: array<string, string>, flights: list<array{zone: string, target: string}>, notes: array<string, string>}
+ * @return array{ok: true, format: string, sponsor: string, fields: array<string, string>, images: array<string, array{src: string, width: int, height: int, alt: string}>, flights: list<array{zone: string, target: string}>, notes: array<string, string>}
  */
 function answer( array $creative, string $sponsor, array $flights, array $notes ): array {
-	$fields = [];
-	foreach ( $creative['fields'] as $name => $value ) {
-		if ( '' === $value || ( 'url' === $name && ! Creative\is_web_address( $value ) ) ) {
-			continue;
-		}
-		$fields[ $name ] = $value;
-	}
-
 	return [
 		'ok'      => true,
 		'format'  => $creative['format'],
 		'sponsor' => $sponsor,
-		'fields'  => $fields,
+		'fields'  => Creative\served( $creative['fields'] ),
+		'images'  => $creative['images'] ?? [],
 		'flights' => $flights,
 		'notes'   => $notes,
 	];
