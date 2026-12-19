@@ -28,8 +28,6 @@ yet; that comes with delivery.
   sponsorship. A House flight may run without an order; one it does name
   has to be Authorized too. The payment state never changes whether a
   flight shows. Flight dates outside the order's term are a warning only.
-  **Flights already entered as Paid or Exclusive are now paused and flagged
-  "No order is chosen" until you give them one.**
 - **The Orders list** shows sponsor, kind, amount, status, payment, term,
   how many flights it carries (a link to them), reference, problems and
   who last changed it. An order's problems are warnings and never stop a
