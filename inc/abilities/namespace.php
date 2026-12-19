@@ -11,9 +11,12 @@
  * as data. What is sent is what is saved: a field left out is not touched,
  * and nothing is filled in.
  *
- * Flights are saved as drafts; publish-flight makes one live and end-flight
- * takes it off every page now, keeping its dates. Orders have no abilities
- * yet (the spec keeps them for later, read-only).
+ * Flights and orders are saved as drafts; publish-flight makes a flight
+ * live and end-flight takes it off every page now, keeping its dates;
+ * publish-order makes an order count (an order authorizes its flights only
+ * when it is published and its status is Authorized). An order's abilities
+ * read and write its terms only: like its screen, they never take payment
+ * details, contacts, notes or links (AGENTS.md, rule 11).
  *
  * changes() is pure and tested on its own; the rest reads and writes
  * WordPress.
@@ -60,6 +63,23 @@ const FLIGHT_FIELDS = [
 	'tier'     => Schedule\KEYS['tier'],
 	'weight'   => Schedule\KEYS['weight'],
 	'order'    => Orders\LINK,
+];
+
+/**
+ * An order's fields an ability may write, and the meta key of each. Its
+ * sponsor is the flight_brand term it is filed under, set apart.
+ */
+const ORDER_FIELDS = [
+	'title'     => 'post_title',
+	'kind'      => Orders\KEYS['kind'],
+	'amount'    => Orders\KEYS['amount'],
+	'currency'  => Orders\KEYS['currency'],
+	'status'    => Orders\KEYS['state'],
+	'payment'   => Orders\KEYS['payment'],
+	'due'       => Orders\KEYS['due'],
+	'starts'    => Orders\KEYS['starts'],
+	'ends'      => Orders\KEYS['ends'],
+	'reference' => Orders\KEYS['reference'],
 ];
 
 /**
@@ -194,6 +214,103 @@ function flight_fields_schema(): array {
 			'type'        => 'integer',
 			'minimum'     => 0,
 			'description' => __( 'The ID of the order that authorizes it, or 0 for none.', 'freewp-flight' ),
+		],
+	];
+}
+
+/**
+ * The schema of one order as an ability returns it.
+ *
+ * @return array<string, mixed>
+ */
+function order_schema(): array {
+	return [
+		'type'       => 'object',
+		'properties' => [
+			'id'           => [ 'type' => 'integer' ],
+			'title'        => [ 'type' => 'string' ],
+			'post_status'  => [
+				'type'        => 'string',
+				'description' => __( 'publish or draft. Only a published order authorizes anything.', 'freewp-flight' ),
+			],
+			'sponsor'      => [ 'type' => 'integer' ],
+			'kind'         => [ 'type' => 'string' ],
+			'amount'       => [ 'type' => 'string' ],
+			'currency'     => [ 'type' => 'string' ],
+			'amount_shown' => [
+				'type'        => 'string',
+				'description' => __( 'The amount written out, such as "750.00 USD".', 'freewp-flight' ),
+			],
+			'status'       => [ 'type' => 'string' ],
+			'payment'      => [ 'type' => 'string' ],
+			'due'          => [ 'type' => 'string' ],
+			'starts'       => [ 'type' => 'string' ],
+			'ends'         => [ 'type' => 'string' ],
+			'reference'    => [ 'type' => 'string' ],
+			'flights'      => [
+				'type'  => 'array',
+				'items' => [ 'type' => 'integer' ],
+			],
+			'problems'     => [
+				'type'  => 'array',
+				'items' => [ 'type' => 'string' ],
+			],
+		],
+	];
+}
+
+/**
+ * The input an order's fields take. Every field may be left out.
+ *
+ * @return array<string, mixed>
+ */
+function order_fields_schema(): array {
+	$date = [
+		'type'    => 'string',
+		'pattern' => '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$',
+	];
+
+	return [
+		'title'     => [
+			'type'        => 'string',
+			'description' => __( 'The order\'s name in wp-admin.', 'freewp-flight' ),
+		],
+		'sponsor'   => [
+			'type'        => 'integer',
+			'minimum'     => 1,
+			'description' => __( 'The sponsor\'s term ID (freewp-flight/list-sponsors). Every flight linked to the order must be for this sponsor.', 'freewp-flight' ),
+		],
+		'kind'      => [
+			'type'        => 'string',
+			'enum'        => Orders\KINDS,
+			'description' => __( 'paid (cash), house (an assigned value on our own inventory) or comp (comp or barter). A make-good is not a kind: link its flights to the original paid order.', 'freewp-flight' ),
+		],
+		'amount'    => [
+			'type'        => 'integer',
+			'minimum'     => 0,
+			'description' => __( 'One whole number in the currency\'s smallest unit: 75000 for 750.00.', 'freewp-flight' ),
+		],
+		'currency'  => [
+			'type'        => 'string',
+			'pattern'     => '^([A-Z]{3})?$',
+			'description' => __( 'Three-letter ISO code in capitals, such as USD.', 'freewp-flight' ),
+		],
+		'status'    => [
+			'type'        => 'string',
+			'enum'        => Orders\STATES,
+			'description' => __( 'Only authorized lets its flights show. For a make-good, set a completed order back to authorized and extend its term.', 'freewp-flight' ),
+		],
+		'payment'   => [
+			'type'        => 'string',
+			'enum'        => array_merge( Orders\PAYMENTS, [ '' ] ),
+			'description' => __( 'For the records only: it never starts or stops a flight.', 'freewp-flight' ),
+		],
+		'due'       => $date + [ 'description' => __( 'Payment due, Y-m-d. Optional.', 'freewp-flight' ) ],
+		'starts'    => $date + [ 'description' => __( 'Term start, Y-m-d in the site\'s time zone, included.', 'freewp-flight' ) ],
+		'ends'      => $date + [ 'description' => __( 'Term end, Y-m-d, included.', 'freewp-flight' ) ],
+		'reference' => [
+			'type'        => 'string',
+			'description' => __( 'A plain ID, such as a payment or invoice number. A web address is never kept.', 'freewp-flight' ),
 		],
 	];
 }
@@ -352,6 +469,87 @@ function register_abilities(): void {
 	);
 
 	register(
+		'list-orders',
+		__( 'List orders', 'freewp-flight' ),
+		__( 'Every order not in the trash: its terms, the amount written out, the flights linked to it and its problems. Filter by status or sponsor.', 'freewp-flight' ),
+		[
+			'type'       => 'object',
+			'properties' => [
+				'status'  => [
+					'type' => 'string',
+					'enum' => Orders\STATES,
+				],
+				'sponsor' => [
+					'type'    => 'integer',
+					'minimum' => 1,
+				],
+			],
+			'default'    => [],
+		],
+		[
+			'type'  => 'array',
+			'items' => order_schema(),
+		],
+		'list_orders',
+		true
+	);
+
+	register(
+		'get-order',
+		__( 'Get an order', 'freewp-flight' ),
+		__( 'One order: its terms, the amount written out, the flights linked to it and its problems.', 'freewp-flight' ),
+		[
+			'type'       => 'object',
+			'properties' => [ 'id' => $id ],
+			'required'   => [ 'id' ],
+		],
+		order_schema(),
+		'get_order',
+		true
+	);
+
+	register(
+		'create-order',
+		__( 'Create an order', 'freewp-flight' ),
+		__( 'Record the terms of a deal with a sponsor, saved as a draft. Only the fields given are saved. Returns the order and its problems; publish it with freewp-flight/publish-order. Link flights to it with freewp-flight/update-flight (order).', 'freewp-flight' ),
+		[
+			'type'       => 'object',
+			'properties' => order_fields_schema(),
+			'required'   => [ 'title' ],
+		],
+		order_schema(),
+		'create_order',
+		false,
+		false
+	);
+
+	register(
+		'update-order',
+		__( 'Update an order', 'freewp-flight' ),
+		__( 'Change an order\'s terms, including its status (Authorized lets its flights show; Paused, Completed or Cancelled stops them). Only the fields given change. Returns the order and its problems.', 'freewp-flight' ),
+		[
+			'type'       => 'object',
+			'properties' => [ 'id' => $id ] + order_fields_schema(),
+			'required'   => [ 'id' ],
+		],
+		order_schema(),
+		'update_order'
+	);
+
+	register(
+		'publish-order',
+		__( 'Publish an order', 'freewp-flight' ),
+		__( 'Publish an order so it can authorize its flights; its status (Authorized or not) still decides whether they show. Returns the order and its problems.', 'freewp-flight' ),
+		[
+			'type'       => 'object',
+			'properties' => [ 'id' => $id ],
+			'required'   => [ 'id' ],
+		],
+		order_schema(),
+		'publish_order'
+	);
+
+	register(
 		'deploy',
 		__( 'Run Flight\'s post-deploy steps', 'freewp-flight' ),
 		__( 'What `wp flight deploy` does: bring stored data up to this version, rebuild the manifest, and return the status line. Safe to run any number of times.', 'freewp-flight' ),
@@ -419,6 +617,38 @@ function changes( array $input ): array {
 		} else {
 			$changes['meta'][ $stored ] = trim( (string) $value );
 		}
+	}
+
+	return $changes;
+}
+
+/**
+ * What an ability's input changes on an order: its title, its meta values
+ * and its sponsor, only for the fields given. Pure.
+ *
+ * @param array<mixed> $input The ability's input.
+ * @return array{post: array{post_title?: string}, meta: array<string, string>, sponsor: int|null}
+ */
+function order_changes( array $input ): array {
+	$changes = [
+		'post'    => [],
+		'meta'    => [],
+		'sponsor' => null,
+	];
+
+	foreach ( ORDER_FIELDS as $field => $stored ) {
+		if ( ! array_key_exists( $field, $input ) || ! is_scalar( $input[ $field ] ) ) {
+			continue;
+		}
+		if ( 'post_title' === $stored ) {
+			$changes['post']['post_title'] = trim( (string) $input[ $field ] );
+		} else {
+			$changes['meta'][ $stored ] = trim( (string) $input[ $field ] );
+		}
+	}
+
+	if ( isset( $input['sponsor'] ) && is_numeric( $input['sponsor'] ) && (int) $input['sponsor'] > 0 ) {
+		$changes['sponsor'] = (int) $input['sponsor'];
 	}
 
 	return $changes;
@@ -787,6 +1017,235 @@ function publish_flight( mixed $input ): array|WP_Error {
  */
 function end_flight( mixed $input ): array|WP_Error {
 	return set_status( $input, 'draft' );
+}
+
+/**
+ * An order by its ID, or an error when there is none.
+ *
+ * @param mixed $input The ability's input.
+ */
+function find_order( mixed $input ): WP_Post|WP_Error {
+	$id   = is_array( $input ) && isset( $input['id'] ) && is_numeric( $input['id'] ) ? (int) $input['id'] : 0;
+	$post = $id > 0 ? get_post( $id ) : null;
+
+	if ( ! $post instanceof WP_Post || Records\ORDER !== $post->post_type || 'trash' === $post->post_status ) {
+		/* translators: %d: post ID. */
+		return new WP_Error( 'freewp_flight_no_order', sprintf( __( 'There is no order #%d.', 'freewp-flight' ), $id ), [ 'status' => 404 ] );
+	}
+
+	return $post;
+}
+
+/**
+ * One order as an ability returns it.
+ *
+ * @param WP_Post                  $post    The order.
+ * @param list<flight_array>|null  $flights Every flight, when already read.
+ * @return array<string, mixed>
+ */
+function order_data( WP_Post $post, ?array $flights = null ): array {
+	$order   = Orders\from_post( $post );
+	$flights = $flights ?? Schedule\load();
+	$linked  = [];
+	foreach ( $flights as $flight ) {
+		if ( $flight['order'] === $order['id'] ) {
+			$linked[] = $flight['id'];
+		}
+	}
+
+	return [
+		'id'           => $order['id'],
+		'title'        => $order['title'],
+		'post_status'  => $order['status'],
+		'sponsor'      => $order['sponsors'][0] ?? 0,
+		'kind'         => $order['kind'],
+		'amount'       => $order['amount'],
+		'currency'     => $order['currency'],
+		'amount_shown' => Orders\money( $order['amount'], $order['currency'] ),
+		'status'       => $order['state'],
+		'payment'      => $order['payment'],
+		'due'          => $order['due'],
+		'starts'       => $order['starts'],
+		'ends'         => $order['ends'],
+		'reference'    => $order['reference'],
+		'flights'      => $linked,
+		'problems'     => Orders\problems( $order, $flights, Schedule\today() ),
+	];
+}
+
+/**
+ * Every order not in the trash, filtered.
+ *
+ * @param mixed $input Optional `status`, `sponsor`.
+ * @return list<array<string, mixed>>
+ */
+function list_orders( mixed $input = [] ): array {
+	$input   = is_array( $input ) ? $input : [];
+	$flights = Schedule\load();
+	$posts   = get_posts(
+		[
+			'post_type'        => Records\ORDER,
+			'post_status'      => [ 'publish', 'future', 'draft', 'pending', 'private' ],
+			'posts_per_page'   => LIMIT,
+			'no_found_rows'    => true,
+			'suppress_filters' => false,
+		]
+	);
+
+	$orders = [];
+	foreach ( $posts as $post ) {
+		if ( ! $post instanceof WP_Post ) {
+			continue;
+		}
+		$order = order_data( $post, $flights );
+		if ( isset( $input['status'] ) && is_string( $input['status'] ) && '' !== $input['status'] && $order['status'] !== $input['status'] ) {
+			continue;
+		}
+		if ( isset( $input['sponsor'] ) && is_numeric( $input['sponsor'] ) && (int) $input['sponsor'] > 0 && $order['sponsor'] !== (int) $input['sponsor'] ) {
+			continue;
+		}
+		$orders[] = $order;
+	}
+
+	return $orders;
+}
+
+/**
+ * One order.
+ *
+ * @param mixed $input `id`.
+ * @return array<string, mixed>|WP_Error
+ */
+function get_order( mixed $input ): array|WP_Error {
+	$post = find_order( $input );
+
+	return $post instanceof WP_Error ? $post : order_data( $post );
+}
+
+/**
+ * Write an order's meta values and sponsor. An empty value removes the field.
+ *
+ * @param int                                                                                   $post_id The order.
+ * @param array{post: array{post_title?: string}, meta: array<string, string>, sponsor: int|null} $changes From order_changes().
+ */
+function write_order( int $post_id, array $changes ): WP_Error|null {
+	if ( null !== $changes['sponsor'] ) {
+		$term = get_term( $changes['sponsor'], Records\BRAND );
+		if ( ! $term instanceof \WP_Term ) {
+			/* translators: %d: term ID. */
+			return new WP_Error( 'freewp_flight_not_a_sponsor', sprintf( __( '#%d is not a sponsor.', 'freewp-flight' ), $changes['sponsor'] ), [ 'status' => 400 ] );
+		}
+	}
+
+	write_meta( $post_id, $changes['meta'] );
+	if ( null !== $changes['sponsor'] ) {
+		wp_set_object_terms( $post_id, [ $changes['sponsor'] ], Records\BRAND );
+	}
+
+	return null;
+}
+
+/**
+ * The order again, read after a save.
+ *
+ * @param int $post_id The order.
+ * @return array<string, mixed>|WP_Error
+ */
+function saved_order( int $post_id ): array|WP_Error {
+	clean_post_cache( $post_id );
+	$post = get_post( $post_id );
+
+	return $post instanceof WP_Post ? order_data( $post ) : new WP_Error( 'freewp_flight_not_saved', __( 'The order could not be read back.', 'freewp-flight' ), [ 'status' => 500 ] );
+}
+
+/**
+ * Create an order, as a draft.
+ *
+ * @param mixed $input The order's fields.
+ * @return array<string, mixed>|WP_Error
+ */
+function create_order( mixed $input ): array|WP_Error {
+	$changes = order_changes( is_array( $input ) ? $input : [] );
+	if ( null !== $changes['sponsor'] && ! get_term( $changes['sponsor'], Records\BRAND ) instanceof \WP_Term ) {
+		/* translators: %d: term ID. */
+		return new WP_Error( 'freewp_flight_not_a_sponsor', sprintf( __( '#%d is not a sponsor.', 'freewp-flight' ), $changes['sponsor'] ), [ 'status' => 400 ] );
+	}
+
+	$post_id = wp_insert_post(
+		[
+			'post_type'   => Records\ORDER,
+			'post_status' => 'draft',
+		] + $changes['post'],
+		true
+	);
+	if ( $post_id instanceof WP_Error ) {
+		return $post_id;
+	}
+
+	$error = write_order( $post_id, $changes );
+	if ( null !== $error ) {
+		return $error;
+	}
+	Manifest\mark();
+
+	return saved_order( $post_id );
+}
+
+/**
+ * Change an order's fields.
+ *
+ * @param mixed $input `id` and the fields to change.
+ * @return array<string, mixed>|WP_Error
+ */
+function update_order( mixed $input ): array|WP_Error {
+	$post = find_order( $input );
+	if ( $post instanceof WP_Error ) {
+		return $post;
+	}
+
+	$changes = order_changes( is_array( $input ) ? $input : [] );
+	if ( [] !== $changes['post'] ) {
+		$saved = wp_update_post( [ 'ID' => $post->ID ] + $changes['post'], true );
+		if ( $saved instanceof WP_Error ) {
+			return $saved;
+		}
+	}
+	$error = write_order( $post->ID, $changes );
+	if ( null !== $error ) {
+		return $error;
+	}
+	Manifest\mark();
+
+	return saved_order( $post->ID );
+}
+
+/**
+ * Publish an order.
+ *
+ * @param mixed $input `id`.
+ * @return array<string, mixed>|WP_Error
+ */
+function publish_order( mixed $input ): array|WP_Error {
+	$post = find_order( $input );
+	if ( $post instanceof WP_Error ) {
+		return $post;
+	}
+
+	if ( 'publish' !== $post->post_status ) {
+		$saved = wp_update_post(
+			[
+				'ID'          => $post->ID,
+				'post_status' => 'publish',
+			],
+			true
+		);
+		if ( $saved instanceof WP_Error ) {
+			return $saved;
+		}
+	}
+	Manifest\mark();
+
+	return saved_order( $post->ID );
 }
 
 /**

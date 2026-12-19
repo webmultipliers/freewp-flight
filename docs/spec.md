@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 279, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 280, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -127,7 +127,7 @@ An order is a private record under the Flight menu, with its fields in a Meta Bo
 - **A make-good** reopens the Completed order to Authorized and extends its term.
 - **Trashing an order** takes its flights out of the manifest and flags them. An order with flights can’t be deleted for good.
 - **Every status change is logged:** who, when, from and to, and a required short reason such as “Paused: creative update”. There is no notes field.
-- **Abilities over orders** come later, read-only and off by default.
+- **Abilities over orders** read and write an order's terms (list, get, create, update, publish), on by default; never payment details, contacts, notes or links.
 
 ### When a flight is eligible
 

@@ -74,4 +74,31 @@ final class AbilitiesTest extends TestCase {
 		$this->assertSame( '88', Abilities\changes( [ 'order' => 88 ] )['meta']['flight_order'] );
 		$this->assertSame( '', Abilities\changes( [ 'order' => -4 ] )['meta']['flight_order'] );
 	}
+
+	public function test_an_order_saves_only_the_terms_given_and_its_sponsor_apart(): void {
+		$changes = Abilities\order_changes(
+			[
+				'title'    => 'Acme, January',
+				'sponsor'  => 12,
+				'kind'     => 'paid',
+				'amount'   => 75000,
+				'currency' => 'USD',
+				'status'   => 'authorized',
+				'notes'    => 'never kept',
+			]
+		);
+
+		$this->assertSame( [ 'post_title' => 'Acme, January' ], $changes['post'] );
+		$this->assertSame(
+			[
+				'flight_order_kind'     => 'paid',
+				'flight_order_amount'   => '75000',
+				'flight_order_currency' => 'USD',
+				'flight_order_status'   => 'authorized',
+			],
+			$changes['meta']
+		);
+		$this->assertSame( 12, $changes['sponsor'] );
+		$this->assertNull( Abilities\order_changes( [ 'status' => 'paused' ] )['sponsor'] );
+	}
 }
