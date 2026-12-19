@@ -1,7 +1,7 @@
 // 0.17.0: the trash abilities and the switches in Settings > Abilities.
 // delete-flight and delete-creative start off, move a record only to the
-// trash, and keep its totals; publish-flight and end-flight start on and can
-// be switched off.
+// trash, and keep its totals; every other ability that changes something
+// starts on and can be switched off (0.18.3).
 const { test, expect } = require( '@playwright/test' );
 const { wp, logIn, closeAdmins } = require( './helpers' );
 
@@ -104,6 +104,11 @@ test( 'the trash abilities start off, say so, and touch nothing', async () => {
 	await expect( admin.locator( '#flight-ability-delete-creative' ) ).not.toBeChecked();
 	await expect( admin.locator( '#flight-ability-publish-flight' ) ).toBeChecked();
 	await expect( admin.locator( '#flight-ability-end-flight' ) ).toBeChecked();
+	// Every ability that changes something has a switch, so switching one off is a real boundary.
+	for ( const name of [ 'create-flight', 'update-flight', 'create-creative', 'update-creative', 'publish-creative', 'create-order', 'update-order', 'publish-order', 'create-preview-link', 'revoke-preview-link', 'deploy' ] ) {
+		await expect( admin.locator( `#flight-ability-${ name }` ), name ).toBeChecked();
+	}
+	await expect( admin.locator( '#flight-settings-abilities table' ) ).toHaveCount( 1 );
 	await expect( admin.locator( '[data-flight-ability="freewp-flight/delete-flight"]' ) ).toContainText( 'Destructive' );
 	await expect( admin.locator( '[data-flight-ability="freewp-flight/get-status"]' ) ).toContainText( 'Always' );
 	await admin.goto( '/wp-admin/post-new.php?post_type=flight_creative' );
@@ -118,9 +123,12 @@ test( 'the trash abilities start off, say so, and touch nothing', async () => {
 
 test( 'switched on, delete-flight moves the flight to the trash and keeps its totals', async () => {
 	await switchAbilities( { 'delete-flight': true } );
-	expect( JSON.parse( wp( 'option get freewp_flight_abilities --format=json' ) ) ).toEqual( {
+	expect( JSON.parse( wp( 'option get freewp_flight_abilities --format=json' ) ) ).toMatchObject( {
 		'publish-flight': true,
 		'end-flight': true,
+		'update-flight': true,
+		'update-order': true,
+		'create-preview-link': true,
 		'delete-flight': true,
 		'delete-creative': false,
 	} );
@@ -163,7 +171,13 @@ test( 'publish-flight and end-flight can be switched off', async () => {
 	expect( refused.data.code ).toBe( 'freewp_flight_ability_off' );
 	expect( status( flight ) ).toBe( 'draft' );
 
-	await switchAbilities( { 'publish-flight': true, 'end-flight': true } );
+	// Nor can a flight be made live another way, by writing its fields, once update-flight is off too.
+	await switchAbilities( { 'update-flight': false } );
+	const written = await run( 'update-flight', { id: flight, weight: 5 } );
+	expect( written.status ).toBe( 403 );
+	expect( written.data.code ).toBe( 'freewp_flight_ability_off' );
+
+	await switchAbilities( { 'publish-flight': true, 'end-flight': true, 'update-flight': true } );
 	const ok = await run( 'end-flight', { id: flight } );
 	expect( ok.status ).toBe( 200 );
 } );

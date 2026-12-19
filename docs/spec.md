@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 303, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 304, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -343,7 +343,7 @@ The lists have a sortable, filterable column for every key field, so the whole s
 
 ### Abilities, for MCP
 
-Flight registers its actions with WordPress’s [Abilities API](https://developer.wordpress.org/apis/abilities-api/), in a `flight` category. The site’s MCP connector turns registered abilities into tools, so Flight needs no integration of its own. Each ability declares what it takes and returns, checks for an administrator, is marked read-only or destructive, and states whether it is shown in REST, since WordPress hides an ability from REST unless it says so. Every Flight ability is shown in REST, at /wp-json/wp-abilities/v1/abilities/freewp-flight/<name>/run (GET to read, POST to write, DELETE to move to the trash), and the MCP connector lists one once an administrator ticks it under Easy MCP AI > Tools > Abilities. The abilities in the table that can be switched are switched in Flight > Settings > Abilities; a switched-off ability stays listed and answers that it is off when run.
+Flight registers its actions with WordPress’s [Abilities API](https://developer.wordpress.org/apis/abilities-api/), in a `flight` category. The site’s MCP connector turns registered abilities into tools, so Flight needs no integration of its own. Each ability declares what it takes and returns, checks for an administrator, is marked read-only or destructive, and states whether it is shown in REST, since WordPress hides an ability from REST unless it says so. Every Flight ability is shown in REST, at /wp-json/wp-abilities/v1/abilities/freewp-flight/<name>/run (GET to read, POST to write, DELETE to move to the trash), and the MCP connector lists one once an administrator ticks it under Easy MCP AI > Tools > Abilities. Every ability that changes something (each Write and Destructive one, the order abilities and `deploy` included) can be switched off in Flight > Settings > Abilities, so a switched-off ability is a real boundary rather than one door of several; those that only read are always on; a switched-off ability stays listed and answers that it is off when run.
 
 | Ability | What it does | Kind | On by default |
 | --- | --- | --- | --- |
@@ -353,9 +353,9 @@ Flight registers its actions with WordPress’s [Abilities API](https://develope
 | `freewp-flight/explain-decision` | For a zone, target and time: the same explanation the inspector shows | Read | Yes |
 | `freewp-flight/get-status` | Manifest health and every open problem; `freewp-flight/deploy` runs what `wp flight deploy` runs (upgrade, manifest rebuild) and returns the same | Read | Yes |
 | `freewp-flight/get-report` | Totals by sponsor, creative, zone, page or day for a range of days, with the filtered counts and when counting was off; with `orders`, the internal order report too (each order’s figures, the three totals, category sell-through); freewp-flight/get-change-log returns a flight’s change log, or an order’s status log and change log, newest first | Read | Yes |
-| `freewp-flight/create-creative`, `freewp-flight/update-creative` | Write a creative as block content, saved as a draft; freewp-flight/publish-creative publishes it so its flights can show | Write | Yes |
-| `freewp-flight/create-flight`, `freewp-flight/update-flight` | Schedule a flight, saved as a draft | Write | Yes |
-| `freewp-flight/create-preview-link`, `freewp-flight/revoke-preview-link` | Preview links | Write | Yes |
+| `freewp-flight/create-creative`, `freewp-flight/update-creative` | Write a creative as block content, saved as a draft; freewp-flight/publish-creative publishes it so its flights can show | Write | Yes, and can be switched off |
+| `freewp-flight/create-flight`, `freewp-flight/update-flight` | Schedule a flight, saved as a draft | Write | Yes, and can be switched off |
+| `freewp-flight/create-preview-link`, `freewp-flight/revoke-preview-link` | Preview links | Write | Yes, and can be switched off |
 | `freewp-flight/publish-flight`, `freewp-flight/end-flight` | Make a flight live, or end it now | Write | Yes, and can be switched off |
 | `freewp-flight/delete-flight`, `freewp-flight/delete-creative` | Move a record to the trash, never past it; totals are kept | Destructive | No, until switched on |
 

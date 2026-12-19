@@ -3,6 +3,17 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.18.3
+
+Every ability that changes something can now be switched off. From the outside code review of 0.17.1 (item 5).
+
+- **A switch is a real boundary.** Only `publish-flight`, `end-flight` and the two trash abilities had a switch, so switching off `publish-flight` didn't stop a program from making a flight live another way (writing its fields with `update-flight`, publishing its creative, authorizing its order) or from minting preview links. Now each ability that changes something has a box in Settings > Abilities: creating, updating and publishing flights, creatives and orders, ending a flight, preview links and `deploy`. All start on, as they were, and the trash abilities still start off. Those that only read are always on.
+- The Abilities tab no longer prints an empty settings table before its list.
+
+Checked: `composer check` (every writing ability has a switch, none that only reads does), and browser checks that each new box is shown ticked and that switching `update-flight` off refuses it.
+
+After it deploys: `wp flight deploy`. Nothing changes until someone unticks a box.
+
 ## 0.18.2
 
 Locks that can't be lost or freed by the wrong request, a deploy that says when it didn't run, and a gentler retry. From the outside code review of 0.17.1 (items 4, 22, 24 and 25).
