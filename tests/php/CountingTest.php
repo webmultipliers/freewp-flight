@@ -182,6 +182,12 @@ final class CountingTest extends TestCase {
 		$this->assertSame( 'unknown-target', Counting\verdict( $this->message( [ 'f' => 500 ] ), $this->facts( [ 'zone_target' => 'none' ] ) ) );
 	}
 
+	public function test_a_kind_at_its_ceiling_is_dropped_and_the_rest_still_count(): void {
+		$this->assertSame( [ 'click' ], Counting\under_ceiling( [ 'served', 'click' ], [ 'served' => 10, 'click' => 2 ], 10 ) );
+		$this->assertSame( [], Counting\under_ceiling( [ 'served' ], [ 'served' => 10 ], 10 ) );
+		$this->assertSame( '', Counting\verdict( $this->message( [ 'k' => [ 'served', 'seen' ] ] ), $this->facts( [ 'ceiling' => 10 ] ) ), 'Seen is under its ceiling.' );
+	}
+
 	public function test_a_flight_stops_counting_a_kind_at_its_daily_ceiling(): void {
 		$this->assertSame( 'ceiling', Counting\verdict( $this->message(), $this->facts( [ 'ceiling' => 10 ] ) ) );
 		$this->assertSame( '', Counting\verdict( $this->message( [ 'k' => [ 'seen' ] ] ), $this->facts( [ 'ceiling' => 10 ] ) ) );

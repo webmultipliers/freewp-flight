@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 304, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 305, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -242,7 +242,7 @@ All are totals and not unique people, and visitors with blockers aren’t counte
 
 - **Served is sent when the creative is drawn.** Seen is a second message, sent once the one-second rule is met; then the script stops watching. Nothing waits for the visitor to leave, because phones often never signal it.
 - **A fast click still counts its view.** The script remembers, per creative, whether it has sent seen. When a click comes before the one-second rule is met, the script stops its timer and sends seen together with the click. The server never has to remember whether seen arrived, so nothing is counted twice or lost, with or without an object cache.
-- **Once per page view.** A flight is served and seen at most once per page view, and a second click on the same flight inside ten seconds is ignored.
+- **Once per page view.** A flight is served and seen at most once per page view, and a second click on the same flight inside ten seconds is ignored, by the script and, with an object cache, by the server alike. A flight’s messages leave in order, each after the one before it has gone, and a kind already counted or at its ceiling is dropped alone, never the rest of the message.
 - **Messages survive leaving the page.** They are sent with the browser’s beacon call, or a keep-alive request, straight to the counting address. The sponsor’s real address stays on the link; there is no redirect.
 - **What a message carries:** the flight’s number, the zone, the target, its kind (served, seen or click), the manifest key and the page view’s one-time number, and nothing else. It carries no login.
 - **What can’t be seen.** A link opened from the right-click menu isn’t visible to any script and isn’t counted; every system that counts in the page has the same gap.

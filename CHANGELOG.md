@@ -3,6 +3,18 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.18.5
+
+Counting that never loses a real click to timing or to the host. From the outside code review of 0.17.1 (item 8).
+
+- **A flight's messages leave in order.** Served, seen and click were separate requests that could overtake each other. A click made while the served message was still on its way could reach the server first, and with an object cache the server refused it as a click without a served message. Now the script sends each flight's next message only once the one before it has gone; if the page is left while one is waiting, it goes at once by beacon. When a message can't be sent with fetch, the beacon now takes it.
+- **One full kind no longer throws away the rest.** A message carrying seen and click was refused whole when seen had already been counted for that page view, or had reached the day's ceiling. Now only that kind is dropped (and counted as refused); the click still counts.
+- **Second clicks follow the ten-second rule everywhere.** The script counts another click on the same flight after ten seconds, as the spec says. The server, with an object cache, refused every click after the first for a day, so the numbers depended on the host. It now applies the same ten seconds.
+
+Checked: `composer check` (a kind at its ceiling is dropped alone), `npm run test:unit`, and a browser check that holds the served message back for 1.5 seconds and sees the click wait for it and count.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.18.4
 
 Reports that say when they are cut short, totals that are always whole, and a sponsor's report that holds only that sponsor's money. From the outside code review of 0.17.1 (items 6 and 7, and part of 21).

@@ -397,6 +397,10 @@ const page = {
 	shown: new Set(),
 	view: '',
 	sent: new Map(),
+	// The last message sent for each flight, so the next waits for it.
+	queue: new Map(),
+	// Messages waiting for the one before them, sent at once if the page goes.
+	waiting: new Set(),
 	preview: null,
 };
 
@@ -507,16 +511,53 @@ function count( zone, flight, event ) {
 		params: { f: flight.id, z: flight.zone, t: zone.dataset.flightTarget, k: kinds, key: list.key, n: page.view },
 	} );
 
+	// A flight's messages leave in order: each waits for the one before it,
+	// so a quick click never reaches the server ahead of its served message.
+	const message = { address, body };
+	page.waiting.add( message );
+	const go = () => {
+		if ( ! page.waiting.delete( message ) ) {
+			return Promise.resolve();
+		}
+		return send( address, body );
+	};
+	const before = page.queue.get( flight.id );
+	page.queue.set( flight.id, before ? before.then( go, go ) : go() );
+}
+
+/**
+ * Send one counting message, so it survives the page being left; the
+ * beacon carries it when fetch can't.
+ *
+ * @param {string} address The counting address.
+ * @param {string} body    The message.
+ * @return {Promise<void>} Settles once it has gone.
+ */
+function send( address, body ) {
+	const beacon = () => {
+		navigator.sendBeacon?.( address, new Blob( [ body ], { type: 'application/json' } ) );
+	};
 	try {
-		fetch( address, {
+		return fetch( address, {
 			method: 'POST',
 			keepalive: true,
 			credentials: 'omit',
 			headers: { 'Content-Type': 'application/json' },
 			body,
-		} ).catch( () => {} );
+		} ).then( () => {}, beacon );
 	} catch {
-		navigator.sendBeacon?.( address, new Blob( [ body ], { type: 'application/json' } ) );
+		beacon();
+		return Promise.resolve();
+	}
+}
+
+/**
+ * The page is going: send what is still waiting at once, by beacon.
+ */
+function flushWaiting() {
+	for ( const message of page.waiting ) {
+		page.waiting.delete( message );
+		navigator.sendBeacon?.( message.address, new Blob( [ message.body ], { type: 'application/json' } ) );
 	}
 }
 
@@ -989,6 +1030,7 @@ function start() {
 		history.replaceState( history.state, '', window.location.pathname + window.location.search );
 	}
 	fillWithin( document.documentElement );
+	window.addEventListener( 'pagehide', flushWaiting );
 	new MutationObserver( ( changes ) => {
 		for ( const change of changes ) {
 			change.addedNodes.forEach( fillWithin );
