@@ -8,7 +8,9 @@ the commands to run after it deploys.
 The Report screen, the CSV for a sponsor and the order report: numbers you
 can read and send (build plan, step 8, first half).
 
-- **Report** joins the Flight menu, after Flights. Pick the days (the last
+- **Report** joins the Flight menu, after Flights, as three tabs, each its
+  own page: Delivery, Orders and Sell-through (WordPress's own tab bar; the
+  days chosen carry from tab to tab). On Delivery, pick the days (the last
   30 by default), group by sponsor, creative, zone, zone and page, or day,
   and narrow to one sponsor. Each row shows served and viewable
   impressions, the viewable rate, clicks and the click rate, with a total.
@@ -39,10 +41,11 @@ can read and send (build plan, step 8, first half).
 - Report reads are cached for five minutes.
 
 Checked with the repository check, PHPCS, PHPStan, PHPUnit (103) and the
-browser checks (59): totals written to the table show by sponsor and by
+browser checks (60): totals written to the table show by sponsor and by
 zone and page, the CSV holds plain names and no money, flight or tier and
 refuses a request without its nonce, an order ten days into a 28-day term
-shows prorated figures, and get-report returns the same numbers.
+shows prorated figures, the tabs are separate pages that keep the days
+chosen, and get-report returns the same numbers.
 
 After it deploys: `wp flight deploy` (or the `freewp-flight/deploy`
 ability). Switch on `freewp-flight/get-report` in Easy MCP AI > Tools.

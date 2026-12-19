@@ -40,6 +40,7 @@ require_once __DIR__ . '/inc/status/namespace.php';
 require_once __DIR__ . '/inc/report/namespace.php';
 require_once __DIR__ . '/inc/report/orders/namespace.php';
 require_once __DIR__ . '/inc/report/screen/namespace.php';
+require_once __DIR__ . '/inc/report/screen/orders/namespace.php';
 require_once __DIR__ . '/inc/abilities/namespace.php';
 require_once __DIR__ . '/inc/abilities/creatives/namespace.php';
 require_once __DIR__ . '/inc/abilities/flights/namespace.php';

@@ -122,7 +122,9 @@ test( 'the CSV needs a nonce', async ( { browser } ) => {
 
 test( 'an order in flight shows prorated figures, never blended', async ( { browser } ) => {
 	const page = await logIn( browser );
-	await page.goto( '/wp-admin/admin.php?page=flight-report' );
+	await page.goto( '/wp-admin/admin.php?page=flight-report&tab=orders' );
+	await expect( page.locator( '.nav-tab-active' ) ).toHaveText( 'Orders' );
+	await expect( page.locator( '#flight-delivery' ) ).toHaveCount( 0 );
 	const row = page.locator( `#flight-orders [data-flight-order="${ order }"]` );
 	// 10 of 28 days have passed: 100.00 USD to date, over 5,000 served,
 	// 2,500 viewable and 60 clicks.
@@ -132,6 +134,20 @@ test( 'an order in flight shows prorated figures, never blended', async ( { brow
 	await expect( row.locator( '[data-vcpm]' ) ).toHaveText( '40.00 USD' );
 	await expect( row.locator( '[data-ecpc]' ) ).toHaveText( '1.67 USD' );
 	await expect( page.locator( '[data-flight-total="paid-usd"]' ) ).toContainText( 'Cash' );
+} );
+
+test( 'the report is three tabs, each its own page, that keep the days chosen', async ( { browser } ) => {
+	const page = await logIn( browser );
+	await page.goto( `/wp-admin/admin.php?page=flight-report&from=${ shift( -6 ) }&to=${ today }` );
+	await expect( page.locator( '.nav-tab-wrapper .nav-tab' ) ).toHaveText( [ 'Delivery', 'Orders', 'Sell-through' ] );
+	await expect( page.locator( '.nav-tab-active' ) ).toHaveText( 'Delivery' );
+	await expect( page.locator( '#flight-orders' ) ).toHaveCount( 0 );
+
+	await page.click( '[data-flight-tab="sell-through"]' );
+	await expect( page ).toHaveURL( new RegExp( `tab=sell-through.*from=${ shift( -6 ) }|from=${ shift( -6 ) }.*tab=sell-through` ) );
+	await expect( page.locator( '.nav-tab-active' ) ).toHaveAttribute( 'aria-current', 'page' );
+	await expect( page.locator( '#flight-sell-through' ) ).toContainText( 'Report test category' );
+	await expect( page.locator( '#flight-delivery' ) ).toHaveCount( 0 );
 } );
 
 test( 'get-report returns the same delivery, and the orders when asked', async ( { browser } ) => {

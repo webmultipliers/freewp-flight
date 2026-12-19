@@ -2,10 +2,9 @@
 /**
  * Report: the Report screen in wp-admin and the CSV for a sponsor.
  *
- * The screen shows delivery for a range of days, grouped one way, with the
- * filtered counts and the hours counting was off, then the internal order
- * report: each order's figures, the three totals and category
- * sell-through. The CSV is what may be sent to a sponsor: one sponsor's
+ * The screen is three tabs, each its own page: Delivery (a range of days,
+ * grouped one way, with the filtered counts, the hours counting was off and
+ * the CSV), Orders and Sell-through (Report\Screen\Orders, internal only). The CSV is what may be sent to a sponsor: one sponsor's
  * days, zones by their plain names, pages and creatives, with no flight,
  * tier, weight or money. It is streamed, capped and checks a nonce and the
  * person's capability.
@@ -18,10 +17,8 @@
 namespace Freewp\Flight\Report\Screen;
 
 use Freewp\Flight\Admin;
-use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use Freewp\Flight\Report;
-use Freewp\Flight\Report\Orders as Money;
 use Freewp\Flight\Schedule;
 
 /**
@@ -177,14 +174,99 @@ function download(): void {
 }
 
 /**
- * Print the Report screen.
+ * The Report screen's tabs, each its own page.
+ *
+ * @return array<string, string> Tab names by slug.
+ */
+function tabs(): array {
+	return [
+		'delivery'     => __( 'Delivery', 'freewp-flight' ),
+		'orders'       => __( 'Orders', 'freewp-flight' ),
+		'sell-through' => __( 'Sell-through', 'freewp-flight' ),
+	];
+}
+
+/**
+ * The address of a tab, keeping the days chosen.
+ *
+ * @param string                $tab  A key of tabs().
+ * @param array<string, string> $args More query arguments.
+ */
+function tab_url( string $tab, array $args = [] ): string {
+	return add_query_arg(
+		[
+			'page' => SLUG,
+			'tab'  => $tab,
+		] + $args,
+		admin_url( 'admin.php' )
+	);
+}
+
+/**
+ * Print the Report screen: the tab bar, then the chosen tab.
  */
 function render(): void {
 	if ( ! current_user_can( Admin\CAPABILITY ) ) {
 		return;
 	}
 
-	$dates    = Report\dates( asked( 'from' ), asked( 'to' ), Schedule\today() );
+	$tab   = isset( tabs()[ asked( 'tab' ) ] ) ? asked( 'tab' ) : 'delivery';
+	$dates = Report\dates( asked( 'from' ), asked( 'to' ), Schedule\today() );
+
+	echo '<div class="wrap" id="flight-report">';
+	echo '<h1>' . esc_html__( 'Flight report', 'freewp-flight' ) . '</h1>';
+	printf( '<nav class="nav-tab-wrapper wp-clearfix" aria-label="%s">', esc_attr__( 'Report sections', 'freewp-flight' ) );
+	foreach ( tabs() as $slug => $name ) {
+		printf(
+			'<a href="%1$s" class="nav-tab%2$s" data-flight-tab="%3$s"%4$s>%5$s</a>',
+			esc_url( tab_url( $slug, $dates ) ),
+			$slug === $tab ? ' nav-tab-active' : '',
+			esc_attr( $slug ),
+			$slug === $tab ? ' aria-current="page"' : '',
+			esc_html( $name )
+		);
+	}
+	echo '</nav>';
+
+	if ( 'orders' === $tab ) {
+		Orders\render();
+	} elseif ( 'sell-through' === $tab ) {
+		Orders\render_sell_through( $dates['from'], $dates['to'] );
+	} else {
+		render_delivery_tab( $dates );
+	}
+
+	echo '</div>';
+}
+
+/**
+ * Print the date fields of a tab's filter form, and open it.
+ *
+ * @param string                          $tab   A key of tabs().
+ * @param array{from: string, to: string} $dates The days chosen.
+ */
+function open_filters( string $tab, array $dates ): void {
+	echo '<form method="get" class="flight-report-filters">';
+	printf( '<input type="hidden" name="page" value="%s" />', esc_attr( SLUG ) );
+	printf( '<input type="hidden" name="tab" value="%s" />', esc_attr( $tab ) );
+	printf( '<label>%1$s <input type="date" name="from" value="%2$s" /></label> ', esc_html__( 'From', 'freewp-flight' ), esc_attr( $dates['from'] ) );
+	printf( '<label>%1$s <input type="date" name="to" value="%2$s" /></label> ', esc_html__( 'To', 'freewp-flight' ), esc_attr( $dates['to'] ) );
+}
+
+/**
+ * Close a tab's filter form.
+ */
+function close_filters(): void {
+	submit_button( __( 'Show', 'freewp-flight' ), 'secondary', '', false );
+	echo '</form>';
+}
+
+/**
+ * Print the Delivery tab: filters, totals, the CSV and the filtered counts.
+ *
+ * @param array{from: string, to: string} $dates The days chosen.
+ */
+function render_delivery_tab( array $dates ): void {
 	$by       = isset( Report\GROUPS[ asked( 'by' ) ] ) ? asked( 'by' ) : 'sponsor';
 	$sponsor  = absint( asked( 'sponsor' ) );
 	$report   = Report\delivery( $by, $dates['from'], $dates['to'], $sponsor );
@@ -197,14 +279,8 @@ function render(): void {
 	);
 	$sponsors = is_array( $sponsors ) ? array_filter( $sponsors, static fn ( $term ): bool => $term instanceof \WP_Term ) : [];
 
-	echo '<div class="wrap" id="flight-report">';
-	echo '<h1>' . esc_html__( 'Flight report', 'freewp-flight' ) . '</h1>';
 	echo '<p>' . esc_html( $report['note'] ) . '</p>';
-
-	echo '<form method="get" class="flight-report-filters">';
-	printf( '<input type="hidden" name="page" value="%s" />', esc_attr( SLUG ) );
-	printf( '<label>%1$s <input type="date" name="from" value="%2$s" /></label> ', esc_html__( 'From', 'freewp-flight' ), esc_attr( $report['from'] ) );
-	printf( '<label>%1$s <input type="date" name="to" value="%2$s" /></label> ', esc_html__( 'To', 'freewp-flight' ), esc_attr( $report['to'] ) );
+	open_filters( 'delivery', $dates );
 	printf( '<label>%s <select name="by">', esc_html__( 'By', 'freewp-flight' ) );
 	foreach ( Report\group_labels() as $value => $name ) {
 		printf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( $value ), selected( $by, $value, false ), esc_html( $name ) );
@@ -215,15 +291,11 @@ function render(): void {
 		printf( '<option value="%1$d"%2$s>%3$s</option>', (int) $term->term_id, selected( $sponsor, $term->term_id, false ), esc_html( $term->name ) );
 	}
 	echo '</select></label> ';
-	submit_button( __( 'Show', 'freewp-flight' ), 'secondary', '', false );
-	echo '</form>';
+	close_filters();
 
 	render_delivery( $report );
 	render_export( $report, $sponsor );
 	render_filtered( $report );
-	render_orders( $report['from'], $report['to'] );
-
-	echo '</div>';
 }
 
 /**
@@ -319,111 +391,6 @@ function render_filtered( array $report ): void {
 	echo '<table class="widefat striped" id="flight-filtered" aria-labelledby="flight-filtered-heading"><tbody>';
 	foreach ( $report['filtered'] as $reason => $refused ) {
 		printf( '<tr data-flight-reason="%1$s"><th scope="row">%2$s</th><td class="num">%3$s</td></tr>', esc_attr( $reason ), esc_html( Report\reason_labels()[ $reason ] ?? $reason ), esc_html( number_format_i18n( $refused ) ) );
-	}
-	echo '</tbody></table>';
-}
-
-/**
- * Print the order report: each order's figures, the three totals and
- * category sell-through.
- *
- * @param string $from The first day of the sell-through.
- * @param string $to   The last day of the sell-through.
- */
-function render_orders( string $from, string $to ): void {
-	$orders = Money\report();
-
-	echo '<h2 id="flight-orders-heading">' . esc_html__( 'Orders', 'freewp-flight' ) . '</h2>';
-	echo '<p><strong>' . esc_html__( 'Internal only: never send these figures to a sponsor.', 'freewp-flight' ) . '</strong> ' . esc_html__( 'Each order counts everything delivered under it, whatever the dates above. Prorated figures use the share of the term that has passed.', 'freewp-flight' ) . '</p>';
-
-	echo '<table class="widefat striped" id="flight-order-totals"><thead><tr>';
-	foreach ( [ __( 'Total', 'freewp-flight' ), __( 'Agreed', 'freewp-flight' ), __( 'To date', 'freewp-flight' ) ] as $heading ) {
-		printf( '<th scope="col">%s</th>', esc_html( $heading ) );
-	}
-	echo '</tr></thead><tbody>';
-	$totals = Money\kind_totals( $orders );
-	if ( [] === $totals ) {
-		echo '<tr><td colspan="3">' . esc_html__( 'No published order is Authorized, Paused or Completed.', 'freewp-flight' ) . '</td></tr>';
-	}
-	foreach ( $totals as $kind => $currencies ) {
-		foreach ( $currencies as $currency => $sums ) {
-			printf(
-				'<tr data-flight-total="%1$s-%2$s"><th scope="row">%3$s</th><td>%4$s</td><td>%5$s</td></tr>',
-				esc_attr( $kind ),
-				esc_attr( strtolower( $currency ) ),
-				esc_html( Money\total_labels()[ $kind ] ?? $kind ),
-				esc_html( Money\shown( $sums['agreed'], $currency ) ),
-				esc_html( Money\shown( $sums['to_date'], $currency ) )
-			);
-		}
-	}
-	echo '</tbody></table>';
-
-	echo '<table class="widefat striped" id="flight-orders" aria-labelledby="flight-orders-heading"><thead><tr>';
-	foreach ( [ __( 'Order', 'freewp-flight' ), __( 'Sponsor', 'freewp-flight' ), __( 'Kind', 'freewp-flight' ), __( 'Status', 'freewp-flight' ), __( 'Amount', 'freewp-flight' ), __( 'Basis', 'freewp-flight' ), __( 'Term', 'freewp-flight' ), __( 'Delivery', 'freewp-flight' ), __( 'eCPM', 'freewp-flight' ), __( 'vCPM', 'freewp-flight' ), __( 'eCPC', 'freewp-flight' ) ] as $heading ) {
-		printf( '<th scope="col">%s</th>', esc_html( $heading ) );
-	}
-	echo '</tr></thead><tbody>';
-	if ( [] === $orders ) {
-		echo '<tr><td colspan="11">' . esc_html__( 'No orders yet.', 'freewp-flight' ) . '</td></tr>';
-	}
-	foreach ( $orders as $item ) {
-		$order    = $item['order'];
-		$figures  = $item['figures'];
-		$currency = $order['currency'];
-		$term     = $figures['term_days'] > 0
-			/* translators: 1: days passed, 2: days in the term. */
-			? sprintf( __( '%1$d of %2$d days', 'freewp-flight' ), $figures['term_elapsed'], $figures['term_days'] )
-			: '—';
-		$delivery = $figures['goal'] > 0
-			/* translators: 1: served impressions, 2: goal, 3: percent. */
-			? sprintf( __( '%1$s of %2$s served (%3$s)', 'freewp-flight' ), number_format_i18n( $item['delivered']['served'] ), number_format_i18n( $figures['goal'] ), Report\percent( $figures['delivery'] ) )
-			/* translators: 1: served, 2: viewable, 3: clicks. */
-			: sprintf( __( '%1$s served, %2$s viewable, %3$s clicks', 'freewp-flight' ), number_format_i18n( $item['delivered']['served'] ), number_format_i18n( $item['delivered']['seen'] ), number_format_i18n( $item['delivered']['clicks'] ) );
-		$vcpm = Money\shown( $figures['vcpm'], $currency );
-		if ( 'house' === $order['kind'] && null !== $figures['vcpm'] ) {
-			/* translators: %s: amount. */
-			$vcpm = sprintf( __( '%s (Implied vCPM at assigned value)', 'freewp-flight' ), $vcpm );
-		}
-
-		printf( '<tr data-flight-order="%d">', (int) $order['id'] );
-		printf( '<th scope="row"><a href="%1$s">%2$s</a></th>', esc_url( (string) get_edit_post_link( $order['id'] ) ), esc_html( '' !== $order['title'] ? $order['title'] : __( '(no title)', 'freewp-flight' ) ) );
-		printf( '<td>%s</td>', esc_html( Report\sponsor_name( $order['sponsors'][0] ?? 0 ) ) );
-		printf( '<td>%s</td>', esc_html( Orders\kind_labels()[ $order['kind'] ] ?? '—' ) );
-		printf( '<td>%s</td>', esc_html( Orders\state_labels()[ $order['state'] ] ?? '—' ) );
-		printf( '<td>%s</td>', esc_html( '' !== Orders\money( $order['amount'], $currency ) ? Orders\money( $order['amount'], $currency ) : '—' ) );
-		printf( '<td data-basis="%1$s">%2$s</td>', esc_attr( $figures['basis'] ), esc_html( Money\basis_labels()[ $figures['basis'] ] ?? '' ) );
-		printf( '<td>%s</td>', esc_html( $term ) );
-		printf( '<td>%s</td>', esc_html( $delivery ) );
-		printf( '<td data-ecpm>%s</td>', esc_html( Money\shown( $figures['ecpm'], $currency ) ) );
-		printf( '<td data-vcpm>%s</td>', esc_html( $vcpm ) );
-		printf( '<td data-ecpc>%s</td>', esc_html( Money\shown( $figures['ecpc'], $currency ) ) );
-		echo '</tr>';
-	}
-	echo '</tbody></table>';
-
-	echo '<h3 id="flight-sell-through-heading">' . esc_html__( 'Category sell-through', 'freewp-flight' ) . '</h3>';
-	/* translators: 1: first day, 2: last day. */
-	echo '<p>' . esc_html( sprintf( __( 'Viewable impressions on category pages from %1$s to %2$s, by the kind of order they ran under.', 'freewp-flight' ), $from, $to ) ) . '</p>';
-	$categories = Money\categories( $from, $to );
-	echo '<table class="widefat striped" id="flight-sell-through" aria-labelledby="flight-sell-through-heading"><thead><tr>';
-	foreach ( [ __( 'Category', 'freewp-flight' ), __( 'Paid', 'freewp-flight' ), __( 'Comp', 'freewp-flight' ), __( 'Valued House', 'freewp-flight' ), __( 'No order', 'freewp-flight' ), __( 'Paid share', 'freewp-flight' ) ] as $heading ) {
-		printf( '<th scope="col">%s</th>', esc_html( $heading ) );
-	}
-	echo '</tr></thead><tbody>';
-	if ( [] === $categories ) {
-		echo '<tr><td colspan="6">' . esc_html__( 'Nothing was counted on a category page in these days.', 'freewp-flight' ) . '</td></tr>';
-	}
-	foreach ( $categories as $name => $counts ) {
-		printf(
-			'<tr><th scope="row">%1$s</th><td>%2$s</td><td>%3$s</td><td>%4$s</td><td>%5$s</td><td>%6$s</td></tr>',
-			esc_html( $name ),
-			esc_html( number_format_i18n( $counts['paid'] ) ),
-			esc_html( number_format_i18n( $counts['comp'] ) ),
-			esc_html( number_format_i18n( $counts['house'] ) ),
-			esc_html( number_format_i18n( $counts['none'] ) ),
-			esc_html( Report\percent( $counts['paid_share'] ) )
-		);
 	}
 	echo '</tbody></table>';
 }

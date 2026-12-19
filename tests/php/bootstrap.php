@@ -29,6 +29,7 @@ require_once $freewp_flight_root . '/inc/status/namespace.php';
 require_once $freewp_flight_root . '/inc/report/namespace.php';
 require_once $freewp_flight_root . '/inc/report/orders/namespace.php';
 require_once $freewp_flight_root . '/inc/report/screen/namespace.php';
+require_once $freewp_flight_root . '/inc/report/screen/orders/namespace.php';
 require_once $freewp_flight_root . '/inc/abilities/namespace.php';
 require_once $freewp_flight_root . '/inc/abilities/creatives/namespace.php';
 require_once $freewp_flight_root . '/inc/abilities/flights/namespace.php';
