@@ -1,4 +1,4 @@
-// 0.2.0: sponsors, sponsorships and flights. Entered in wp-admin, audited
+// 0.2.0: sponsors, creatives and flights. Entered in wp-admin, audited
 // from the lists, warned about, and private everywhere else.
 const { test, expect } = require( '@playwright/test' );
 const { wp, logIn } = require( './helpers' );
@@ -60,11 +60,11 @@ test.afterAll( () => {
 	}
 } );
 
-test( 'the Flight menu lists Overview, Flights, Sponsorships, Sponsors and Orders', async ( { browser } ) => {
+test( 'the Flight menu lists Overview, Sponsors, Orders, Creatives and Flights', async ( { browser } ) => {
 	const page = await logIn( browser );
 	await page.goto( '/wp-admin/admin.php?page=flight' );
 	const items = page.locator( '#toplevel_page_flight .wp-submenu a' );
-	await expect( items ).toHaveText( [ 'Overview', 'Flights', 'Sponsorships', 'Sponsors', 'Orders' ] );
+	await expect( items ).toHaveText( [ 'Overview', 'Sponsors', 'Orders', 'Creatives', 'Flights' ] );
 	await expect( page.locator( '[data-flight-status="zones"]' ) ).toContainText( '2 registered' );
 } );
 
@@ -79,7 +79,7 @@ test( 'a flight entered in its fields is saved exactly as chosen', async ( { bro
 	await expect( page.locator( '#flight_weight' ) ).toHaveValue( '' );
 
 	await page.fill( '#title', 'Kinsta in the header e2e' );
-	await page.selectOption( '#flight_sponsorship', message );
+	await page.selectOption( '#flight_creative', message );
 	await page.selectOption( '#flight_order', order );
 	await page.selectOption( '#flight_zone', 'test-header' );
 	await page.selectOption( '#flight_target', category );
@@ -112,7 +112,7 @@ test( 'a flight entered in its fields is saved exactly as chosen', async ( { bro
 	await page.goto( '/wp-admin/edit.php?post_type=flight_placement' );
 	const row = page.locator( `#post-${ flightId }` );
 	await expect( row.locator( '.column-flight_sponsor' ) ).toHaveText( 'Kinsta e2e' );
-	await expect( row.locator( '.column-flight_sponsorship' ) ).toHaveText( 'Kinsta band e2e' );
+	await expect( row.locator( '.column-flight_creative' ) ).toHaveText( 'Kinsta band e2e' );
 	await expect( row.locator( '.column-flight_order' ) ).toHaveText( 'Kinsta order e2e' );
 	await expect( row.locator( '.column-flight_zone' ) ).toHaveText( 'Test header' );
 	await expect( row.locator( '.column-flight_target' ) ).toHaveText( 'Hosting e2e (Category)' );
@@ -124,7 +124,7 @@ test( 'a flight entered in its fields is saved exactly as chosen', async ( { bro
 	await expect( row.locator( '.column-flight_problems' ) ).toHaveText( '' );
 	await expect( row.locator( '.column-flight_changed' ) ).toContainText( 'admin' );
 
-	// The sponsorship's row counts it.
+	// The creative's row counts it.
 	await page.goto( '/wp-admin/edit.php?post_type=flight_message' );
 	await expect( page.locator( `#post-${ message } .column-flight_flights` ) ).toHaveText( 'Live 1' );
 } );
@@ -179,7 +179,7 @@ test( 'administrators still read them in the block editor', async ( { browser } 
 	expect( title ).toBe( 'Kinsta band e2e' );
 } );
 
-test( 'a sponsorship with flights can be trashed but not deleted, and its flights say so', async ( { browser } ) => {
+test( 'a creative with flights can be trashed but not deleted, and its flights say so', async ( { browser } ) => {
 	let failed = false;
 	try {
 		wp( `post delete ${ message } --force` );
@@ -200,7 +200,7 @@ test( 'a sponsorship with flights can be trashed but not deleted, and its flight
 	wp( `post update ${ message } --post_status=publish` );
 } );
 
-test( 'a sponsor with sponsorships can not be deleted; an unused one can', async ( { browser } ) => {
+test( 'a sponsor with creatives can not be deleted; an unused one can', async ( { browser } ) => {
 	const page = await logIn( browser );
 	await page.goto( '/wp-admin/edit-tags.php?taxonomy=flight_brand&post_type=flight_message' );
 	await expect( page.locator( '#toplevel_page_flight .wp-submenu li.current a' ) ).toHaveText( 'Sponsors' );

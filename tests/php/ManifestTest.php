@@ -160,8 +160,8 @@ final class ManifestTest extends TestCase {
 
 	public function test_what_keeps_a_flight_out(): void {
 		$this->assertSame( 'draft', $this->verdict( [ 'status' => 'draft' ] ) );
-		$this->assertSame( 'sponsorship', $this->verdict( [ 'parent' => 0 ] ) );
-		$this->assertSame( 'sponsorship', $this->verdict( [ 'parent_status' => 'trash' ] ) );
+		$this->assertSame( 'creative', $this->verdict( [ 'parent' => 0 ] ) );
+		$this->assertSame( 'creative', $this->verdict( [ 'parent_status' => 'trash' ] ) );
 		$this->assertSame( 'order', $this->verdict( [ 'gate' => 'unauthorized' ] ) );
 		$this->assertSame( 'zone', $this->verdict( [ 'zone' => 'gone' ] ) );
 		$this->assertSame( 'target', $this->verdict( [ 'target' => '' ] ) );
@@ -171,8 +171,8 @@ final class ManifestTest extends TestCase {
 		$this->assertSame( 'weight', $this->verdict( [ 'weight' => '0' ] ) );
 		$this->assertSame( 'weight', $this->verdict( [ 'weight' => '' ] ) );
 		$this->assertSame( 'dates', $this->verdict( [ 'starts' => '' ] ) );
-		$this->assertSame( 'creative', $this->verdict( [], '2027-02-10 12:00:00', [ 'kind' => 'custom' ] ) );
-		$this->assertSame( 'creative', $this->verdict( [], '2027-02-10 12:00:00', [ 'kind' => 'empty' ] ) );
+		$this->assertSame( 'kind', $this->verdict( [], '2027-02-10 12:00:00', [ 'kind' => 'custom' ] ) );
+		$this->assertSame( 'kind', $this->verdict( [], '2027-02-10 12:00:00', [ 'kind' => 'empty' ] ) );
 		$this->assertSame( 'format', $this->verdict( [], '2027-02-10 12:00:00', [ 'format' => 'image' ] ) );
 		$this->assertSame( 'sponsor', $this->verdict( [], '2027-02-10 12:00:00', [ 'sponsors' => [] ] ) );
 		$this->assertSame( '', $this->verdict( [ 'target' => 'any' ] ) );
@@ -199,7 +199,7 @@ final class ManifestTest extends TestCase {
 					'to'          => $this->at( '2027-02-28 23:59:59' ),
 					'tier'        => 'paid',
 					'weight'      => 3,
-					'sponsorship' => 381,
+					'creative' => 381,
 					'sponsor'     => 'kinsta',
 					'name'        => 'Kinsta',
 					'format'      => 'text',
@@ -215,7 +215,7 @@ final class ManifestTest extends TestCase {
 		);
 
 		// Nothing about an order, a title or a status ever reaches it.
-		$this->assertSame( [ 'id', 'zone', 'target', 'from', 'to', 'tier', 'weight', 'sponsorship', 'sponsor', 'name', 'format', 'fields' ], array_keys( $entries[0] ) );
+		$this->assertSame( [ 'id', 'zone', 'target', 'from', 'to', 'tier', 'weight', 'creative', 'sponsor', 'name', 'format', 'fields' ], array_keys( $entries[0] ) );
 		$json = (string) json_encode( $entries );
 		foreach ( [ 'order', 'gate', 'title', 'status' ] as $never ) {
 			$this->assertStringNotContainsString( $never, $json );

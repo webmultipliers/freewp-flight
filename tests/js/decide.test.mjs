@@ -16,7 +16,7 @@ const flight = ( changes = {} ) => ( {
 	to: NOW + 3600,
 	tier: 'paid',
 	weight: 1,
-	sponsorship: 100 + next,
+	creative: 100 + next,
 	sponsor: 'kinsta',
 	name: 'Kinsta',
 	format: 'text',
@@ -116,13 +116,13 @@ test( 'one flight at any weight always shows', () => {
 	}
 } );
 
-test( 'a sponsorship already on the page is skipped while another remains, then may repeat', () => {
-	const a = flight( { sponsorship: 1 } );
-	const b = flight( { sponsorship: 2 } );
+test( 'a creative already on the page is skipped while another remains, then may repeat', () => {
+	const a = flight( { creative: 1 } );
+	const b = flight( { creative: 2 } );
 	assert.deepEqual( ids( pool( [ a, b ], 'category-header', HOSTING, NOW, new Set( [ 1 ] ) ) ), [ b.id ] );
 	assert.deepEqual( ids( pool( [ a, b ], 'category-header', HOSTING, NOW, new Set( [ 1, 2 ] ) ) ), [ a.id, b.id ] );
 	// Being shown never lets a lower tier in.
-	const house = flight( { tier: 'house', sponsorship: 3 } );
+	const house = flight( { tier: 'house', creative: 3 } );
 	assert.deepEqual( ids( pool( [ a, house ], 'category-header', HOSTING, NOW, new Set( [ 1 ] ) ) ), [ a.id ] );
 } );
 

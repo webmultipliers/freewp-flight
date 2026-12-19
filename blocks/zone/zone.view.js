@@ -54,13 +54,13 @@ export function eligible( flights, zone, target, now ) {
 /**
  * The flights the draw is made from: the highest tier that has any; within
  * it, those naming the exact target when there are any, otherwise the Any
- * ones; and sponsorships not yet shown on this page while any remain.
+ * ones; and creatives not yet shown on this page while any remain.
  *
  * @param {Array}         flights The manifest's flights.
  * @param {string}        zone    The zone's slug.
  * @param {string|number} target  What the zone asks for.
  * @param {number}        now     Unix time, in seconds.
- * @param {Set}           shown   Sponsorships already shown on this page.
+ * @param {Set}           shown   Creatives already shown on this page.
  * @return {Array} The pool, empty when nothing can show.
  */
 export function pool( flights, zone, target, now, shown ) {
@@ -78,7 +78,7 @@ export function pool( flights, zone, target, now, shown ) {
 		picked = exact;
 	}
 
-	const unseen = picked.filter( ( flight ) => ! shown.has( flight.sponsorship ) );
+	const unseen = picked.filter( ( flight ) => ! shown.has( flight.creative ) );
 	return unseen.length ? unseen : picked;
 }
 
@@ -89,7 +89,7 @@ export function pool( flights, zone, target, now, shown ) {
  * @param {string}        zone    The zone's slug.
  * @param {string|number} target  What the zone asks for.
  * @param {number}        now     Unix time, in seconds.
- * @param {Set}           shown   Sponsorships already shown on this page.
+ * @param {Set}           shown   Creatives already shown on this page.
  * @param {Function}      random  Returns a number from 0 up to, not including, 1.
  * @return {Object|null} The flight, or null when nothing can show.
  */
@@ -300,7 +300,7 @@ async function fill( zone ) {
 		return;
 	}
 
-	page.shown.add( flight.sponsorship );
+	page.shown.add( flight.creative );
 	announce( zone, 'filled', flight );
 }
 

@@ -24,14 +24,14 @@ let cover;
 const id = ( out ) => out.trim();
 
 /**
- * Create a sponsorship holding one text ad.
+ * Create a creative holding one text ad.
  *
  * @param {string} title  Its title.
  * @param {Object} fields The text ad's fields.
  * @param {string} brand  The sponsor it is filed under.
  * @return {string} Its ID.
  */
-function sponsorship( title, fields, brand ) {
+function creative( title, fields, brand ) {
 	const file = path.join( os.tmpdir(), `flight-e2e-${ process.pid }-${ made.messages.length }.html` );
 	fs.writeFileSync( file, `<!-- wp:freewp-flight/text ${ JSON.stringify( { blockstudio: { attributes: fields } } ) } /-->` );
 	const out = id( wp( `post create ${ file } --post_type=flight_message --post_status=publish --post_title='${ title }' --porcelain` ) );
@@ -44,7 +44,7 @@ function sponsorship( title, fields, brand ) {
 /**
  * Create a flight from the command line.
  *
- * @param {string} parent Its sponsorship.
+ * @param {string} parent Its creative.
  * @param {Object} meta   Its fields, over a House flight on the header aimed at Any.
  * @param {string} title  Its title.
  * @return {string} Its ID.
@@ -87,7 +87,7 @@ const entry = ( changes ) => ( {
 	to: 0,
 	tier: 'house',
 	weight: 1,
-	sponsorship: 1,
+	creative: 1,
 	sponsor: 'house',
 	name: 'House',
 	format: 'text',
@@ -103,8 +103,8 @@ test.beforeAll( () => {
 	made.terms.push( [ 'category', category ], [ 'flight_brand', kinsta ], [ 'flight_brand', house ] );
 	wp( `post create --post_type=post --post_status=publish --post_title="A hosting post e2e" --post_category=${ category } --porcelain` );
 
-	paidAd = sponsorship( 'Kinsta text ad delivery e2e', { sponsored: 'Kinsta', desc: 'Managed hosting with a free first month.', ctatext: 'Try Kinsta free', url: 'https://kinsta.example/?ref=freewp' }, kinsta );
-	houseAd = sponsorship( 'House text ad delivery e2e', { sponsored: 'FreeWP', desc: 'Free <b>offers</b> & <img src=x onerror=alert(1)> more.', ctatext: 'See every offer', url: 'https://freewp.example/offers/' }, house );
+	paidAd = creative( 'Kinsta text ad delivery e2e', { sponsored: 'Kinsta', desc: 'Managed hosting with a free first month.', ctatext: 'Try Kinsta free', url: 'https://kinsta.example/?ref=freewp' }, kinsta );
+	houseAd = creative( 'House text ad delivery e2e', { sponsored: 'FreeWP', desc: 'Free <b>offers</b> & <img src=x onerror=alert(1)> more.', ctatext: 'See every offer', url: 'https://freewp.example/offers/' }, house );
 
 	const terms = JSON.stringify( { flight_order_kind: 'paid', flight_order_amount: '75000', flight_order_currency: 'USD', flight_order_status: 'authorized', flight_order_payment: 'unpaid', flight_order_starts: '2026-01-01', flight_order_ends: '2099-12-31', flight_order_reference: 'IO-SECRET-014' } );
 	order = id( wp( `post create --post_type=flight_order --post_status=publish --post_title="Kinsta order delivery e2e" --meta_input='${ terms }' --porcelain` ) );
@@ -154,7 +154,7 @@ test( 'the manifest lists what can show, as the script needs it, and may be kept
 		to: kinstaFlight.to,
 		tier: 'paid',
 		weight: 2,
-		sponsorship: Number( paidAd ),
+		creative: Number( paidAd ),
 		sponsor: 'kinsta-e2e',
 		name: 'Kinsta delivery e2e',
 		format: 'text',
@@ -282,7 +282,7 @@ test( 'saving, trashing and restoring records rebuild the manifest', async ( { r
 	expect( listed( await manifest( request ) ), 'order restored' ).toEqual( [ paid, cover ].sort() );
 
 	wp( `post update ${ houseAd } --post_status=draft` );
-	expect( listed( await manifest( request ) ), 'sponsorship unpublished' ).toEqual( [ paid ] );
+	expect( listed( await manifest( request ) ), 'creative unpublished' ).toEqual( [ paid ] );
 	wp( `post update ${ houseAd } --post_status=publish` );
 
 	wp( `post update ${ paid } --post_status=draft` );
@@ -312,7 +312,7 @@ test( 'the time comes from the server, and a flight starts on its second against
 			status: 200,
 			contentType: 'application/json',
 			headers: { date: new Date( now * 1000 ).toUTCString(), 'cache-control': 'public, max-age=60' },
-			body: JSON.stringify( written( now, [ entry( {} ), entry( { id: 2, sponsorship: 2, tier: 'paid', from: now + 120, fields: { sponsored: 'Starts later' } } ) ] ) ),
+			body: JSON.stringify( written( now, [ entry( {} ), entry( { id: 2, creative: 2, tier: 'paid', from: now + 120, fields: { sponsored: 'Starts later' } } ) ] ) ),
 		} );
 	} );
 
@@ -357,13 +357,13 @@ test( 'the time comes from the server, and a flight starts on its second against
 	expect( requests ).toBe( 2 );
 } );
 
-test( 'the same sponsorship shows once per page while another can', async ( { page } ) => {
+test( 'the same creative shows once per page while another can', async ( { page } ) => {
 	const now = Math.floor( Date.now() / 1000 );
 	await page.route( ADDRESS, ( route ) =>
 		route.fulfill( {
 			status: 200,
 			contentType: 'application/json',
-			body: JSON.stringify( written( now, [ entry( { id: 1, sponsorship: 1 } ), entry( { id: 2, sponsorship: 2 } ), entry( { id: 3, sponsorship: 1, zone: 'test-footer' } ), entry( { id: 4, sponsorship: 2, zone: 'test-footer' } ) ] ) ),
+			body: JSON.stringify( written( now, [ entry( { id: 1, creative: 1 } ), entry( { id: 2, creative: 2 } ), entry( { id: 3, creative: 1, zone: 'test-footer' } ), entry( { id: 4, creative: 2, zone: 'test-footer' } ) ] ) ),
 		} )
 	);
 

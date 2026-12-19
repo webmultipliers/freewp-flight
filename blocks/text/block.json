@@ -4,7 +4,7 @@
 	"title": "Text ad",
 	"category": "text",
 	"icon": "align-wide",
-	"description": "A text-only native ad, with IAB OpenRTB Native 1.2's asset names: sponsored by, description, call to action and link. Its fields are served as text and each zone's style lays them out; the label and the disclosure line belong to the zone. A sponsorship holding exactly one text ad and nothing else is a standard creative.",
+	"description": "A text-only native ad, with IAB OpenRTB Native 1.2's asset names: sponsored by, description, call to action and link. Its fields are served as text and each zone's style lays them out; the label and the disclosure line belong to the zone. A creative holding exactly one text ad and nothing else is a standard creative.",
 	"keywords": [ "flight", "format", "native", "text" ],
 	"supports": {
 		"html": false,

@@ -3,6 +3,30 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.5.1
+
+The record that holds what is shown is now called a Creative, not a
+Sponsorship. Since Orders arrived, the order is the deal, so "a
+sponsorship" read as the deal when it was only the message.
+
+- **Words only.** Screens, lists, columns, warnings, the editor panel, the
+  docs and the spec say Creative. Nothing stored is renamed: the post type
+  is still `flight_message`, and a sponsor is still a sponsor.
+- **The Flight menu** now reads Overview, Sponsors, Orders, Creatives,
+  Flights: who, the deal, what is shown, when and where.
+- **The Creatives list and the editor panel** call the standard-or-custom
+  column and panel "Format".
+- **The manifest** names a flight's creative under `creative` (it was
+  `sponsorship`). The script and the manifest change together, and no
+  theme places a zone yet.
+- **Abilities** planned in the spec follow: `freewp-flight/list-creatives`,
+  `get-creative`, `create-creative`, `update-creative`, `delete-creative`.
+
+Checked with the repository check, PHPCS, PHPStan, PHPUnit, the deciding
+function's tests and the browser checks, with an empty PHP log.
+
+After it deploys: `wp flight deploy`
+
 ## 0.5.0
 
 Delivery: a zone the theme places is now filled. The test theme shows it

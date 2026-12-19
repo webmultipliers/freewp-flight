@@ -1,6 +1,6 @@
 <?php
 /**
- * The creative: what a sponsorship's block editor content serves.
+ * The creative: what its block editor content serves.
  *
  * A canvas holding exactly one format block and nothing else is a standard
  * creative, served as that format's fields. Anything else is custom
@@ -94,7 +94,7 @@ function format_blocks(): array {
 }
 
 /**
- * A new sponsorship opens with a text ad laid out and every field empty. A
+ * A new creative opens with a text ad laid out and every field empty. A
  * starting layout, not a default: nothing is filled in.
  *
  * @param array<string, mixed> $args      The post type's arguments.
@@ -109,7 +109,7 @@ function starting_layout( array $args, string $post_type ): array {
 }
 
 /**
- * The blocks a sponsorship's canvas takes. Until custom creatives are
+ * The blocks a creative's canvas takes. Until custom creatives are
  * served, that is the format blocks only.
  *
  * @param bool|string[]            $allowed What WordPress would allow.
@@ -176,7 +176,7 @@ function attributes( array $block ): array {
 }
 
 /**
- * What a sponsorship's blocks make. Pure.
+ * What a creative's blocks make. Pure.
  *
  * @param array<mixed> $blocks Parsed blocks, as parse_blocks() returns them.
  * @return array{kind: string, format: string, fields: array<string, string>}
@@ -290,9 +290,9 @@ function problems( array $creative ): array {
 }
 
 /**
- * A sponsorship's creative, read from its saved content.
+ * What a creative holds, read from its saved content.
  *
- * @param \WP_Post $post The sponsorship.
+ * @param \WP_Post $post The creative.
  * @return array{kind: string, format: string, fields: array<string, string>}
  */
 function of_post( \WP_Post $post ): array {
@@ -300,22 +300,22 @@ function of_post( \WP_Post $post ): array {
 }
 
 /**
- * A sponsorship's problems: its creative's, and its sponsor's.
+ * A creative's problems: its content's, and its sponsor's.
  *
- * @param \WP_Post $post The sponsorship.
+ * @param \WP_Post $post The creative.
  * @return list<string>
  */
 function post_problems( \WP_Post $post ): array {
 	$problems = problems( of_post( $post ) );
 	$terms    = get_the_terms( $post->ID, Records\BRAND );
 	if ( ! is_array( $terms ) || 1 !== count( $terms ) ) {
-		$problems[] = __( 'A sponsorship is filed under exactly one sponsor.', 'freewp-flight' );
+		$problems[] = __( 'A creative is filed under exactly one sponsor.', 'freewp-flight' );
 	}
 	return $problems;
 }
 
 /**
- * The editor's Creative panel: says live whether the canvas is a standard
+ * The editor's Format panel: says live whether the canvas is a standard
  * or a custom creative, and what is wrong, before saving.
  */
 function editor_assets(): void {

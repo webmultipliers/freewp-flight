@@ -1,6 +1,6 @@
 <?php
 /**
- * The Flights, Sponsorships and Sponsors lists, and the warnings on the
+ * The Flights, Creatives and Sponsors lists, and the warnings on the
  * edit screens.
  *
  * Every key field has a column, so the schedule can be audited without
@@ -78,7 +78,7 @@ function flight_columns( array $columns ): array {
 		'cb'                 => $columns['cb'] ?? '',
 		'title'              => __( 'Flight', 'freewp-flight' ),
 		'flight_sponsor'     => __( 'Sponsor', 'freewp-flight' ),
-		'flight_sponsorship' => __( 'Sponsorship', 'freewp-flight' ),
+		'flight_creative' => __( 'Creative', 'freewp-flight' ),
 		'flight_order'       => __( 'Order', 'freewp-flight' ),
 		'flight_zone'        => __( 'Zone', 'freewp-flight' ),
 		'flight_target'      => __( 'Target', 'freewp-flight' ),
@@ -93,9 +93,9 @@ function flight_columns( array $columns ): array {
 }
 
 /**
- * The sponsor names a sponsorship is filed under.
+ * The sponsor names a creative is filed under.
  *
- * @param int $message_id The sponsorship.
+ * @param int $message_id The creative.
  */
 function sponsor_names( int $message_id ): string {
 	$terms = get_the_terms( $message_id, Records\BRAND );
@@ -142,7 +142,7 @@ function flight_cell( string $column, int $post_id ): void {
 			echo esc_html( $flight['parent'] > 0 ? sponsor_names( $flight['parent'] ) : '' );
 			break;
 
-		case 'flight_sponsorship':
+		case 'flight_creative':
 			if ( $flight['parent'] > 0 ) {
 				printf( '<a href="%1$s">%2$s</a>', esc_url( (string) get_edit_post_link( $flight['parent'] ) ), esc_html( get_the_title( $flight['parent'] ) ) );
 			}
@@ -215,7 +215,7 @@ function flight_sortable( array $columns ): array {
 	foreach ( [ 'zone', 'target', 'tier', 'weight', 'starts', 'ends' ] as $field ) {
 		$columns[ 'flight_' . $field ] = 'flight_' . $field;
 	}
-	$columns['flight_sponsorship'] = 'parent';
+	$columns['flight_creative'] = 'parent';
 	$columns['flight_changed']     = 'modified';
 	return $columns;
 }
@@ -312,14 +312,14 @@ function flight_query( WP_Query $query ): void {
 }
 
 /**
- * The Sponsorships list's columns.
+ * The Creatives list's columns.
  *
  * @param array<string, string> $columns WordPress's columns.
  * @return array<string, string>
  */
 function message_columns( array $columns ): array {
 	unset( $columns['date'] );
-	$columns['flight_creative'] = __( 'Creative', 'freewp-flight' );
+	$columns['flight_format']   = __( 'Format', 'freewp-flight' );
 	$columns['flight_flights']  = __( 'Flights', 'freewp-flight' );
 	$columns['flight_problems'] = __( 'Problems', 'freewp-flight' );
 	$columns['flight_changed'] = __( 'Last changed', 'freewp-flight' );
@@ -327,10 +327,10 @@ function message_columns( array $columns ): array {
 }
 
 /**
- * Print a cell of the Sponsorships list.
+ * Print a cell of the Creatives list.
  *
  * @param string $column  The column.
- * @param int    $post_id The sponsorship.
+ * @param int    $post_id The creative.
  */
 function message_cell( string $column, int $post_id ): void {
 	$post = get_post( $post_id );
@@ -341,7 +341,7 @@ function message_cell( string $column, int $post_id ): void {
 		echo esc_html( changed( $post ) );
 		return;
 	}
-	if ( 'flight_creative' === $column ) {
+	if ( 'flight_format' === $column ) {
 		$creative = Creative\of_post( $post );
 		$kinds    = [
 			'empty'    => __( 'Empty', 'freewp-flight' ),
@@ -522,7 +522,7 @@ function brand_columns( array $columns ): array {
 	unset( $columns['description'] );
 	$columns['flight_website'] = __( 'Website', 'freewp-flight' );
 	if ( isset( $columns['posts'] ) ) {
-		$columns['posts'] = __( 'Sponsorships and orders', 'freewp-flight' );
+		$columns['posts'] = __( 'Creatives and orders', 'freewp-flight' );
 	}
 	return $columns;
 }
@@ -544,7 +544,7 @@ function brand_cell( string $content, string $column, int $term_id ): string {
 }
 
 /**
- * Problems above a flight's, sponsorship's or order's edit screen.
+ * Problems above a flight's, creative's or order's edit screen.
  */
 function edit_screen_notice(): void {
 	$screen = get_current_screen();

@@ -1,5 +1,5 @@
 /**
- * The Creative panel on a sponsorship's edit screen.
+ * The Format panel on a creative's edit screen.
  *
  * It says, as you edit and before you save, whether the canvas is a
  * standard creative (exactly one format block) or a custom one, and what
@@ -110,7 +110,7 @@
 
 		return el(
 			PluginDocumentSettingPanel,
-			{ name: 'flight-creative', title: __( 'Creative', 'freewp-flight' ), className: 'flight-creative-panel' },
+			{ name: 'flight-creative', title: __( 'Format', 'freewp-flight' ), className: 'flight-creative-panel' },
 			el( 'p', { 'data-flight-kind': creative.kind }, kind ),
 			found.length
 				? el( 'ul', { 'data-flight-panel-problems': '' }, found.map( ( problem ) => el( 'li', { key: problem }, problem ) ) )
