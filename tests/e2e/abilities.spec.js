@@ -75,7 +75,7 @@ test( 'the abilities are registered in the flight category and shown in REST', a
 	expect( status ).toBe( 200 );
 	const ours = data.filter( ( ability ) => ability.name.startsWith( 'freewp-flight/' ) );
 	expect( ours.map( ( ability ) => ability.name ).sort() ).toEqual(
-		[ 'create-flight', 'create-order', 'deploy', 'end-flight', 'get-creative', 'get-order', 'get-status', 'list-creatives', 'list-flights', 'list-orders', 'list-sponsors', 'list-zones', 'publish-flight', 'publish-order', 'update-flight', 'update-order' ].map( ( name ) => `freewp-flight/${ name }` )
+		[ 'create-flight', 'create-order', 'deploy', 'end-flight', 'get-creative', 'get-order', 'get-report', 'get-status', 'list-creatives', 'list-flights', 'list-orders', 'list-sponsors', 'list-zones', 'publish-flight', 'publish-order', 'update-flight', 'update-order' ].map( ( name ) => `freewp-flight/${ name }` )
 	);
 	for ( const ability of ours ) {
 		expect( ability.category ).toBe( 'flight' );

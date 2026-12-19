@@ -18,7 +18,8 @@
  *   abilities (zones, status, deploy);
  * - Creatives (`creatives/`): sponsors and creatives, read;
  * - Flights (`flights/`): the schedule, read and written;
- * - Orders (`orders/`): orders, read and written.
+ * - Orders (`orders/`): orders, read and written;
+ * - Report (`report/`): the report, read.
  *
  * @package freewp-flight
  */
@@ -94,6 +95,7 @@ function register_abilities(): void {
 	Creatives\register_abilities();
 	Flights\register_abilities();
 	Orders\register_abilities();
+	Report\register_abilities();
 }
 
 /**

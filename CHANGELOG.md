@@ -3,6 +3,50 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.9.0
+
+The Report screen, the CSV for a sponsor and the order report: numbers you
+can read and send (build plan, step 8, first half).
+
+- **Report** joins the Flight menu, after Flights. Pick the days (the last
+  30 by default), group by sponsor, creative, zone, zone and page, or day,
+  and narrow to one sponsor. Each row shows served and viewable
+  impressions, the viewable rate, clicks and the click rate, with a total.
+  The filtered counts show by reason, and any hours the counting switch was
+  off are named. Every report says the numbers are totals, not people, and
+  a fair guide rather than billing-grade.
+- **A CSV you can send a sponsor.** With a sponsor chosen, Download CSV
+  gives their days, zones by plain name ("Category page header"), pages and
+  creatives with the same numbers. It never holds a flight, tier, weight or
+  money. It checks the nonce and that you are an administrator, is capped
+  at 5,000 rows, and a name that starts like a spreadsheet formula is kept
+  as text.
+- **The order report, internal only.** Each order shows its kind, status,
+  amount, term progress, delivery (against its flights' goals when they
+  have one) and eCPM, vCPM and eCPC, worked out on read from everything
+  counted under it. While an order is in flight its amount is prorated by
+  the days of its term that have passed, and says so; a Completed or ended
+  order is final on the full amount; before its term, or with nothing to
+  divide by, a figure is a dash. A House order's vCPM reads "Implied vCPM at
+  assigned value". Cash, Assigned House Value and Foregone Value are shown
+  apart, per currency, never added together. Category sell-through compares
+  viewable impressions under Paid, Comp and valued House orders and with no
+  order, in each category.
+- **`freewp-flight/get-report`**, a read ability, returns the same delivery
+  report, and with `orders: true` the order report too, so the MCP
+  connector reads what the screen shows. It needs switching on in Easy MCP
+  AI > Tools.
+- Report reads are cached for five minutes.
+
+Checked with the repository check, PHPCS, PHPStan, PHPUnit (103) and the
+browser checks (59): totals written to the table show by sponsor and by
+zone and page, the CSV holds plain names and no money, flight or tier and
+refuses a request without its nonce, an order ten days into a 28-day term
+shows prorated figures, and get-report returns the same numbers.
+
+After it deploys: `wp flight deploy` (or the `freewp-flight/deploy`
+ability). Switch on `freewp-flight/get-report` in Easy MCP AI > Tools.
+
 ## 0.8.0
 
 Orders join the abilities, so the whole chain (sponsor, creative, order,
