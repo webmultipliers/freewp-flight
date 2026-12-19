@@ -23,7 +23,7 @@ final class RecordsTest extends TestCase {
 	}
 
 	public function test_other_routes_are_not(): void {
-		foreach ( [ '/wp/v2/posts', '/wp/v2/flight-messagesx', '/wp/v2/types/flight_message', '/blockstudio/v1/fn/flight/zone/count' ] as $route ) {
+		foreach ( [ '/wp/v2/posts', '/wp/v2/flight-messagesx', '/wp/v2/types/flight_message', '/blockstudio/v1/fn/freewp-flight/zone/count' ] as $route ) {
 			$this->assertFalse( Records\is_record_route( $route ), $route );
 		}
 	}

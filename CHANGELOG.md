@@ -3,6 +3,47 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.3.0
+
+The standard creative: a sponsorship's content is now its creative, written
+as a text ad. Nothing shows on the site yet; that comes with delivery.
+
+- **A new sponsorship opens with one empty text ad**, Flight's first format
+  block (`freewp-flight/text`): a text-only native ad. Its fields use the names in IAB Tech Lab's
+  OpenRTB Native 1.2 standard: Sponsored by (`sponsored`, 25 characters),
+  Description (`desc`, 140), Call to action (`ctatext`, 25) and Link
+  (`url`). The fields stop at their limits as you type. How a text ad looks
+  in a zone is the theme's job; the editor shows a plain preview. Zones
+  name the formats they take as `text`, and later `image` (an image ad
+  with a title, icon and main image).
+- **Only format blocks go in a sponsorship**, and a text ad goes nowhere
+  else.
+- **Standard or custom**: exactly one format block is a standard creative.
+  Anything else is a custom creative, which is kept but can't fly until
+  custom creatives are served (a later version).
+- **The Creative panel** in the sponsorship's sidebar says, as you edit and
+  before you save, which kind the canvas is and what is wrong. The
+  Sponsorships list gains a Creative column, and its Problems column and
+  the edit-screen notice now name the same problems: an empty creative, an
+  empty field, a field over its limit (content brought in from elsewhere is
+  never cut), a link that isn't a web address (it will be left out of what
+  is served; the saved content is unchanged), and a call to action such as
+  "Click here" that doesn't say where the link goes. Problems are warnings
+  and never stop a save.
+
+Checked with PHPUnit (the standard-or-custom rule and every problem), PHPCS,
+PHPStan at level max, the repo check, and browser checks on a fresh site:
+the empty text ad, the limits, the panel and the list agreeing on the same
+problems, a clean text ad, two text ads counting as custom, and the block
+allowed only in sponsorships. Blockstudio's own PHPStan preset is not added
+yet: its package couldn't be installed here, so it joins in a later PR.
+
+After it deploys:
+
+```
+wp flight deploy
+```
+
 ## 0.2.0
 
 Records: sponsors, sponsorships and flights can be entered and audited in

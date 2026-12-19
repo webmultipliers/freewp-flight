@@ -29,7 +29,7 @@ function register_zones(): void {
 		[
 			'label'    => 'Test header',
 			'target'   => 'taxonomy:category',
-			'formats'  => [ 'band' ],
+			'formats'  => [ 'text' ],
 			'landmark' => true,
 			'size'     => 'fills its container',
 		]
@@ -39,7 +39,7 @@ function register_zones(): void {
 		[
 			'label'   => 'Test footer',
 			'target'  => 'none',
-			'formats' => [ 'band' ],
+			'formats' => [ 'text' ],
 		]
 	);
 }

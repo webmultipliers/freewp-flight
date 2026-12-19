@@ -25,14 +25,14 @@ final class ScheduleTest extends TestCase {
 		'category-header' => [
 			'label'    => 'Category page header',
 			'target'   => 'taxonomy:freewp_category',
-			'formats'  => [ 'band' ],
+			'formats'  => [ 'text' ],
 			'landmark' => true,
 			'size'     => '',
 		],
 		'footer'          => [
 			'label'    => 'Footer',
 			'target'   => 'none',
-			'formats'  => [ 'band' ],
+			'formats'  => [ 'text' ],
 			'landmark' => false,
 			'size'     => '',
 		],

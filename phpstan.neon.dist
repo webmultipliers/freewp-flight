@@ -9,6 +9,7 @@ parameters:
 		- freewp-flight.php
 		- uninstall.php
 		- inc
+		- blocks
 	scanFiles:
 		- vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php
 	treatPhpDocTypesAsCertain: false
