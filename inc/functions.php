@@ -21,3 +21,12 @@
 function freewp_flight_register_zone( string $slug, array $args ): bool {
 	return [] === Freewp\Flight\Zones\register( $slug, $args );
 }
+
+/**
+ * The label a zone prints before its creative: "Sponsored", or the wording
+ * set in Flight's settings. A zone's style prints it with this and never
+ * types the word.
+ */
+function freewp_flight_label(): string {
+	return Freewp\Flight\Delivery\label();
+}

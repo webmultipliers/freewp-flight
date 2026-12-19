@@ -67,18 +67,18 @@ test( 'signed-out visitors can not open the Flight screen', async ( { page } ) =
 	await expect( page ).toHaveURL( /wp-login\.php/ );
 } );
 
-test( 'visitors see the same front page with Flight on and off', async ( { page } ) => {
-	const strip = ( html ) => html.replace( /\s+/g, ' ' );
-
+test( 'with Flight off the page still works: no zone, no script, no scheduled job', async ( { page } ) => {
 	await page.goto( '/' );
-	const on = strip( await page.locator( 'body' ).innerHTML() );
-	expect( on ).not.toContain( 'data-flight' );
+	await expect( page.locator( '[data-flight-zone]' ) ).toHaveCount( 2 );
 
 	wp( 'plugin deactivate freewp-flight' );
 	try {
-		await page.goto( '/' );
-		const off = strip( await page.locator( 'body' ).innerHTML() );
-		expect( on ).toBe( off );
+		const response = await page.goto( '/' );
+		expect( response.status() ).toBe( 200 );
+		await expect( page.locator( '.wp-block-post-title' ).first() ).toBeVisible();
+		expect( await page.content() ).not.toMatch( /flight-zone|data-flight|freewp-flight/ );
+		expect( wp( 'cron event list --fields=hook --format=csv' ) ).not.toContain( 'freewp_flight' );
+		expect( ( await page.request.get( '/?rest_route=/freewp-flight/v1/manifest' ) ).status() ).toBe( 404 );
 	} finally {
 		wp( 'plugin activate freewp-flight' );
 	}

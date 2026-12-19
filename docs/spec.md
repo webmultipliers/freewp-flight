@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 251, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 254, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -588,10 +588,10 @@ function register_zones(): void {
 
 ### 2. The zone in the page (Flight’s block prints it, the theme styles it, Flight’s script fills it)
 
-The theme places `<bs:flight-zone zone="category-header" />` in a template. The block prints:
+The theme places `<bs:freewp-flight-zone zone="category-header" />` in a template. The block prints:
 
 ```html
-<aside data-flight-zone="category-header" data-flight-target="142" aria-label="Sponsored">
+<aside data-flight-zone="category-header" data-flight-target="142" data-flight-source="https://freewp.com/wp-json/freewp-flight/v1/manifest" aria-label="Sponsored">
   <template data-flight-format="text">
     <!-- markup and classes come from the theme's override; this is the zone's style for the text ad format; Flight only fills the hooks; the label below is printed with freewp_flight_label(), never typed -->
     <span>Sponsored</span>
@@ -637,7 +637,7 @@ A zone registered as a landmark prints as shown; any other zone prints as a plai
 }
 ```
 
-- `target` is a term’s number, or `"any"`. `built` is the server’s time when the manifest was built, a health signal only; the script takes the time now from the response. The key is the manifest key every counting message must carry. Count is the counting switch: when it is false the script fills zones and sends nothing. Zones are never retargeted in place: when a pill is picked the list prints new zones carrying the new target, and Flight fills them as it does any zone that arrives later. Each page event carries the flight’s number, the zone, the target and the sponsor’s slug. A counting message carries the flight’s number, the zone, the target, its kind (served, seen or click), the manifest key and the page view’s one-time number, and nothing else.
+- `target` is a term’s number, or `"any"`. `to` is 0 for a flight with no end. `built` is the server’s time when the manifest was built, a health signal only; the script takes the time now from the response. The key is the manifest key every counting message must carry. Count is the counting switch: when it is false the script fills zones and sends nothing. Zones are never retargeted in place: when a pill is picked the list prints new zones carrying the new target, and Flight fills them as it does any zone that arrives later. Each page event carries the flight’s number, the zone, the target and the sponsor’s slug. A counting message carries the flight’s number, the zone, the target, its kind (served, seen or click), the manifest key and the page view’s one-time number, and nothing else.
 - **Size:** about 500 bytes a flight in a standard format, so fifty live flights is around 25 KB before compression. A custom creative carries its prepared HTML under creative, in place of fields, and is larger.
 - **The pick, exactly:** from the winning tier, drop sponsorships already shown on this page if any others remain; then one weighted random draw.
 - **The counting messages carry no login.** They are trusted only as far as the server checks listed under Counting.

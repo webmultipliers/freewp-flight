@@ -3,6 +3,74 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.5.0
+
+Delivery: a zone the theme places is now filled. The test theme shows it
+end to end; freewp.com shows nothing until its theme places a zone (the
+next step), and nothing is counted yet.
+
+- **The manifest**: one public list of the flights that can show now or
+  within the next three hours, each with exact start and end times (from
+  "both days included, site time zone"), its tier, weight and creative. It
+  never holds a draft, a flight further away, or anything about an order.
+  It is stored whole, replaced in one step, and served from one address
+  (`/wp-json/freewp-flight/v1/manifest`) that tells the CDN to keep it for
+  a minute.
+- **It is rebuilt** when a sponsorship, flight or order is saved, trashed,
+  restored or deleted, when one of their fields changes from any door,
+  when a sponsor is edited, when a target category is deleted, when the
+  time zone changes, after an upgrade, by `wp flight deploy`, every hour,
+  and when it is asked for and is more than 90 minutes old. One rebuild
+  runs at a time.
+- **The order gates are live**: a Paid or Exclusive flight is listed only
+  under an Authorized order of its own sponsor; pausing, cancelling or
+  trashing an order takes its flights out at the next manifest. Payment
+  state changes nothing.
+- **The zone block** (`freewp-flight/zone`, placed by a theme as
+  `<bs:freewp-flight-zone zone="..." />`) prints an empty zone that is the
+  same for every visitor: which zone, which target (the term the page is
+  about, or Any), and one inert style for each format the zone takes, with
+  the label printed by `freewp_flight_label()`. A landmark zone is a
+  labelled `aside`, any other a plain `div`. An unregistered zone prints
+  nothing. Flight ships a plain style; a theme overrides the block to
+  write its own.
+- **Flight's script decides in the browser**: flights of this zone and
+  target that are live right now; the highest tier that has any
+  (Exclusive, Paid, House); the exact target ahead of Any within that
+  tier; a sponsorship not yet on the page while one remains; then one
+  weighted draw. It fills the style with the fields as text, never markup,
+  marks the link `rel="sponsored nofollow noopener"`, and announces
+  `flight:filled` and `flight:click` on the page (`flight:seen` comes with
+  counting). A zone closes when nothing can show, the manifest can't be
+  read within four seconds, or its version is unknown.
+- **Time comes from the server**, read from the manifest's response, so a
+  reader's wrong clock doesn't matter. A page left open fetches the
+  manifest again after five minutes, and fills zones that arrive later.
+  When the CDN returns a copy older than two minutes, the script asks
+  again with the current minute in the path, never as a query.
+- **With scripts off a zone takes no space.** Nothing is stored on the
+  reader's device and nothing is sent anywhere.
+- The status line gains a Manifest line (its age and how many flights it
+  lists). Switching Flight off removes its hourly job.
+
+Checked with PHPUnit (exact times across clock changes, every reason a
+flight is left out, what an entry holds, the zone's target), 17 tests of
+the deciding function with the time and the draw fixed (first and last
+second, an older manifest, tiers, Any, weights to the exact share, no
+repeats), PHPCS, PHPStan at level max, the repo check, and browser checks
+on a fresh site: the manifest and its cache header, nothing order-shaped
+in it, an empty cached page, a filled zone with text that stays text, the
+Paid flight on its category page, an order paused and resumed, every
+rebuild trigger, the server's time against a clock years off, a flight
+starting on its second, the once-per-page rule, the by-the-minute
+fallback, closed zones, scripts off, and Flight switched off.
+
+After it deploys:
+
+```
+wp flight deploy
+```
+
 ## 0.4.0
 
 Orders: what a sponsor committed to is now a record, and a Paid or

@@ -31,8 +31,8 @@ Run this after every deploy (InstaWP: the post-deploy command):
 wp flight deploy
 ```
 
-It brings Flight's stored data up to the new version, prints the status
-line, and fails when something Flight needs is missing. It is safe to run
+It brings Flight's stored data up to the new version, rebuilds the
+manifest, prints the status line, and fails when something Flight needs is missing. It is safe to run
 any number of times. A pull request that needs anything more lists it in
 its changelog entry.
 
@@ -45,6 +45,7 @@ wp-admin shows the same.
 composer install
 composer check        # repository check, PHPCS, PHPStan, PHPUnit
 npm ci
+npm run test:unit     # the deciding function (Node's test runner)
 SITE_URL=http://127.0.0.1:8080 WP_CLI="wp --path=/path/to/wordpress" npm test
 ```
 
