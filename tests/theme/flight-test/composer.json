@@ -1,0 +1,15 @@
+{
+	"name": "webmultipliers/flight-test-theme",
+	"description": "Bundles Blockstudio the way freewp-theme does, for Flight's browser checks.",
+	"type": "wordpress-theme",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"php": ">=8.2",
+		"blockstudio/blockstudio": "7.7.15"
+	},
+	"config": {
+		"platform": {
+			"php": "8.2.0"
+		}
+	}
+}
