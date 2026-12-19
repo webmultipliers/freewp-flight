@@ -3,6 +3,17 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.7.1
+
+The status line said "1 clicks" on a day with one click. It now says
+"1 click", and the word is translated as a plural like the rest of the line.
+Found in the first production test on freewp.com, where flight 364 (House,
+category header) filled, and served, viewable and clicks counted.
+
+Checked with the repository check, PHPCS, PHPStan and PHPUnit.
+
+After it deploys: `wp flight deploy`
+
 ## 0.7.0
 
 Flight can now be run by a program, not only from wp-admin. Its actions are

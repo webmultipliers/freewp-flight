@@ -97,6 +97,10 @@ final class StatusTest extends TestCase {
 		$this->assertSame( 'ok', $on['state'] );
 		$this->assertStringContainsString( '120 served, 80 viewable, 3 clicks, 2 refused', $on['text'] );
 
+		$one                    = $this->facts();
+		$one['today']['clicks'] = 1;
+		$this->assertStringContainsString( ', 1 click, ', $this->by_key( $one )['counting']['text'] );
+
 		$facts['counting_switch'] = false;
 		$off                      = $this->by_key( $facts )['counting'];
 		$this->assertSame( 'warning', $off['state'] );
