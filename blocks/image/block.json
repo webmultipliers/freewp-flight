@@ -1,0 +1,81 @@
+{
+	"$schema": "https://blockstudio.dev/schema/block",
+	"name": "freewp-flight/image",
+	"title": "Image ad",
+	"category": "media",
+	"icon": "format-image",
+	"description": "A native image ad, with IAB OpenRTB Native 1.2's asset names: sponsored by, title, description, call to action, link, a main image (1.91 to 1) and a square icon. Its fields are served as text and its images from the media library with their size; each zone's style lays them out, and the label and the disclosure line belong to the zone. A creative holding exactly one image ad and nothing else is a standard creative.",
+	"keywords": [ "flight", "format", "native", "image" ],
+	"supports": {
+		"html": false,
+		"reusable": false,
+		"lock": false
+	},
+	"blockstudio": {
+		"conditions": [
+			[ { "type": "postType", "operator": "==", "value": "flight_creative" } ]
+		],
+		"attributes": [
+			{
+				"id": "sponsored",
+				"type": "text",
+				"label": "Sponsored by",
+				"description": "IAB sponsored: the brand's name as readers should see it. Up to 25 characters.",
+				"max": 25,
+				"default": ""
+			},
+			{
+				"id": "title",
+				"type": "text",
+				"label": "Title",
+				"description": "IAB title: the headline. Up to 90 characters.",
+				"max": 90,
+				"default": ""
+			},
+			{
+				"id": "desc",
+				"type": "textarea",
+				"label": "Description",
+				"description": "IAB desc: what is on offer. Optional. Up to 140 characters.",
+				"max": 140,
+				"rows": 4,
+				"default": ""
+			},
+			{
+				"id": "ctatext",
+				"type": "text",
+				"label": "Call to action",
+				"description": "IAB ctatext: the link's words. Say where it goes or what it does, not \"click here\". Up to 25 characters.",
+				"max": 25,
+				"default": ""
+			},
+			{
+				"id": "url",
+				"type": "text",
+				"label": "Link",
+				"description": "IAB link: a web address (https://...). Served exactly as entered, tracking and affiliate tags included.",
+				"default": ""
+			},
+			{
+				"id": "img",
+				"type": "files",
+				"label": "Main image",
+				"description": "IAB main image, 1.91 to 1 (such as 1200 by 628). Its alternative text comes from the media library.",
+				"allowedTypes": [ "image" ],
+				"multiple": false,
+				"returnFormat": "id",
+				"default": 0
+			},
+			{
+				"id": "icon",
+				"type": "files",
+				"label": "Icon",
+				"description": "IAB icon: the brand's square logo. Optional.",
+				"allowedTypes": [ "image" ],
+				"multiple": false,
+				"returnFormat": "id",
+				"default": 0
+			}
+		]
+	}
+}

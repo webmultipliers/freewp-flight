@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 287, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 291, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -161,7 +161,7 @@ These are written into stored data or outside systems on first use, so they are 
 | A sponsor’s slug | Locked once used in a count or a Fathom event, so a rebrand can’t split its history |
 | A zone’s slug | Locked the same way. Totals rows, flights and Fathom event names carry it, and Fathom can’t rename an event |
 | A flight’s number | It is the permanent ID. Totals move between sites only with a full database copy, not an export and import |
-| Format names (text, image) and field names (sponsored, title, desc, ctatext, url, main image, icon), from IAB OpenRTB Native 1.2 | Stored creatives, the manifest and every theme style read them |
+| Format names (text, image) and field names (sponsored, title, desc, ctatext, url, img for the main image, icon), from IAB OpenRTB Native 1.2 | Stored creatives, the manifest and every theme style read them |
 | Record type (the order’s too), meta key, table and column names (the totals table’s `order_id` too) | A rename needs a migration |
 | Ability names | Whatever calls them over MCP would break silently |
 | The manifest’s version number | Changed only together with a script that reads both versions |
@@ -180,10 +180,10 @@ A creative opens in the block editor, and what is built on that canvas is what F
 | Fixed or fluid size | Fluid: a zone fills the space the theme gives it, and the creative fills the zone |
 
 - **A block template starts it.** A new creative opens with a text ad laid out and every field empty. It is a starting layout, not a default: nothing is filled in for you.
-- **Formats.** Formats and their fields take the names in IAB Tech Lab’s OpenRTB Native 1.2 standard. The text ad has sponsored by (sponsored), description (desc), call to action (ctatext) and link (url). The image ad, later, adds a title, a main image and an icon; its icon is square and its image 1.91 to 1, the IAB’s shapes. Every field has a type, a limit, a required flag and help text. The limits are sponsored by 25 characters, title 90, description 140 and call to action 25, at or above what the IAB’s native ad standard recommends. They stop as you type, so nothing is ever cut.
+- **Formats.** Formats and their fields take the names in IAB Tech Lab’s OpenRTB Native 1.2 standard. The text ad has sponsored by (sponsored), description (desc), call to action (ctatext) and link (url). The image ad adds a title, a main image (img) and an icon, picked from the media library; its description and icon are optional, its icon is square and its image 1.91 to 1, the IAB’s shapes, and the editor warns when an image is far from its shape or the main image has no alternative text. Every field has a type, a limit, a required flag and help text. The limits are sponsored by 25 characters, title 90, description 140 and call to action 25, at or above what the IAB’s native ad standard recommends. They stop as you type, so nothing is ever cut.
 - **Standard or custom.** A canvas holding exactly one format block and nothing else is a standard creative. Anything else is a custom creative, and the edit screen says which it is before saving.
 - **Styles belong to zones and to the theme.** A zone lists the formats it has a style for. The same standard creative can fly in any zone that has a style for its format, each laying out the same fields its own way, and a restyle never touches a creative. A field with no place in a zone’s style isn’t shown there, and the editor’s preview of that zone shows it missing.
-- **Standard formats are served as fields.** The script fills the zone’s style with them as text, never as HTML.
+- **Standard formats are served as fields.** The script fills the zone’s style with them as text, never as HTML. An image ad’s images are served apart from its fields, each with its address, width, height and alternative text from the media library, and set as properties of the style’s image slots.
 - **Custom creatives** are for what no format fits. The canvas then takes paragraph, heading, image, buttons and group. When it is saved Flight renders the blocks to HTML once, keeps only allowed tags and attributes, marks every link `rel="sponsored nofollow noopener"`, and stores the result for the manifest. A custom creative flies in one zone.
 - **Responsive, with no fixed pixel size.** Zones and creatives are responsive units. The theme’s CSS reserves the zone’s room at each width so the page doesn’t jump, and the editor previews the creative at phone and desktop width in each zone it can fly in, warning when it is taller than the room reserved.
 - **Images** come from the media library and carry their width and height, so nothing shifts when they load.
@@ -639,7 +639,7 @@ A theme’s override reads what to print from freewp\_flight\_zone( slug, target
 ```
 
 - `target` is a term’s number, or `"any"`. `to` is 0 for a flight with no end. `built` is the server’s time when the manifest was built, a health signal only; the script takes the time now from the response. The key is the manifest key every counting message must carry. Count is the counting switch: when it is false the script fills zones and sends nothing. Zones are never retargeted in place: when a pill is picked the list prints new zones carrying the new target, and Flight fills them as it does any zone that arrives later. Each page event carries the flight’s number, the zone, the target and the sponsor’s slug. A counting message carries the flight’s number, the zone, the target, its kind (served, seen or click), the manifest key and the page view’s one-time number, and nothing else.
-- **Size:** about 500 bytes a flight in a standard format, so fifty live flights is around 25 KB before compression. A custom creative carries its prepared HTML under html, in place of fields, and is larger.
+- **Size:** about 500 bytes a flight in a standard format, so fifty live flights is around 25 KB before compression. An image ad also carries its images under images: for img and icon, the address (the library’s large size for the main image, medium for the icon), width, height and alternative text. A custom creative carries its prepared HTML under html, in place of fields, and is larger.
 - **The pick, exactly:** from the winning tier, drop creatives already shown on this page if any others remain; then one weighted random draw.
 - **The counting messages carry no login.** They are trusted only as far as the server checks listed under Counting.
 

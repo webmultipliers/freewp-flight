@@ -124,12 +124,32 @@ final class AbilitiesTest extends TestCase {
 		);
 		$this->assertSame( [ 'post_title' => 'Kinsta spring' ], $changes['post'] );
 		$this->assertSame( 12, $changes['sponsor'] );
+		$this->assertSame( 'text', $changes['format'] );
 		$this->assertSame(
 			[
 				'desc' => 'Managed hosting with a free month',
 				'url'  => 'https://kinsta.com/',
 			],
-			$changes['text']
+			$changes['fields']
+		);
+
+		$image = Creatives\changes(
+			[
+				'image' => [
+					'title' => 'Spring hosting',
+					'img'   => 41,
+					'icon'  => 'none',
+				],
+			]
+		);
+		$this->assertSame( 'image', $image['format'] );
+		$this->assertSame(
+			[
+				'title' => 'Spring hosting',
+				'img'   => '41',
+				'icon'  => '',
+			],
+			$image['fields']
 		);
 
 		$custom = Creatives\changes(
@@ -138,12 +158,13 @@ final class AbilitiesTest extends TestCase {
 				'text'    => [ 'desc' => 'ignored' ],
 			]
 		);
-		$this->assertNull( $custom['text'] );
+		$this->assertNull( $custom['format'] );
+		$this->assertSame( [], $custom['fields'] );
 		$this->assertSame( '<!-- wp:paragraph --><p>Hi</p><!-- /wp:paragraph -->', $custom['post']['post_content'] );
 
 		$nothing = Creatives\changes( [ 'id' => 5 ] );
 		$this->assertSame( [], $nothing['post'] );
 		$this->assertNull( $nothing['sponsor'] );
-		$this->assertNull( $nothing['text'] );
+		$this->assertNull( $nothing['format'] );
 	}
 }

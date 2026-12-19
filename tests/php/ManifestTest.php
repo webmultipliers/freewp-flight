@@ -246,6 +246,48 @@ final class ManifestTest extends TestCase {
 		);
 	}
 
+	public function test_an_image_ad_carries_its_images_apart_from_its_fields(): void {
+		$zones                                   = self::ZONES;
+		$zones['category-header']['formats'][] = 'image';
+		$image                                   = [
+			'src'    => 'https://freewp.com/wp-content/uploads/kinsta-1024x536.png',
+			'width'  => 1024,
+			'height' => 536,
+			'alt'    => 'The Kinsta dashboard',
+		];
+		$creative = $this->creative(
+			[
+				'format' => 'image',
+				'fields' => [
+					'sponsored' => 'Kinsta',
+					'title'     => 'Spring hosting',
+					'desc'      => '',
+					'ctatext'   => 'Try Kinsta free',
+					'url'       => 'https://kinsta.com/',
+					'img'       => '41',
+					'icon'      => '',
+				],
+				'images' => [ 'img' => $image ],
+			]
+		);
+		$entries  = Manifest\entries( [ $this->flight() ], [ 381 => $creative ], $zones, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
+
+		$this->assertCount( 1, $entries );
+		$this->assertSame(
+			[
+				'sponsored' => 'Kinsta',
+				'title'     => 'Spring hosting',
+				'ctatext'   => 'Try Kinsta free',
+				'url'       => 'https://kinsta.com/',
+			],
+			$entries[0]['fields']
+		);
+		$this->assertSame( [ 'img' => $image ], $entries[0]['images'] ?? null );
+
+		// A zone with no style for the image ad doesn't list it.
+		$this->assertSame( 'format', Manifest\verdict( $this->flight(), $creative, self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) ) );
+	}
+
 	public function test_flights_that_can_not_show_are_not_listed(): void {
 		$flights = [
 			$this->flight( [ 'id' => 1 ] ),

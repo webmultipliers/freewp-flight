@@ -3,9 +3,10 @@
  * The creative: what its block editor content serves.
  *
  * A canvas holding exactly one format block and nothing else is a standard
- * creative, served as that format's fields. Anything else is custom
- * (served from a later version). The format blocks live in blocks/, and
- * Blockstudio registers them from there.
+ * creative, served as that format's fields (and, for the image ad, its
+ * images from the media library). Anything else is custom (served from a
+ * later version). The format blocks live in blocks/, and Blockstudio
+ * registers them from there.
  *
  * read() and problems() decide; they are pure. The rest wires them into
  * WordPress: the block folder, the starting layout, the allowed blocks and
@@ -25,18 +26,52 @@ use Freewp\Flight\Records;
  * Names follow IAB Tech Lab's OpenRTB Native 1.2 assets: `sponsored`
  * (Sponsored By, the brand's name, max 25), `desc` (descriptive text, max
  * 140), `ctatext` (call to action; IAB asks for room for at least 15) and
- * the link's `url`. `text` is a text-only native ad; an image ad (title,
- * icon, main image) comes later. The names are permanent: stored creatives,
- * the manifest and every theme style read them.
+ * the link's `url`. `text` is a text-only native ad. `image` adds the
+ * `title` (max 90), the main image `img` and the square `icon`, both
+ * attachment IDs from the media library. The names are permanent: stored
+ * creatives, the manifest and every theme style read them.
  */
 const FORMATS = [
-	'text' => [
+	'text'  => [
 		'sponsored' => 25,
-		'desc'       => 140,
-		'ctatext'        => 25,
-		'url'        => 0,
+		'desc'      => 140,
+		'ctatext'   => 25,
+		'url'       => 0,
+	],
+	'image' => [
+		'sponsored' => 25,
+		'title'     => 90,
+		'desc'      => 140,
+		'ctatext'   => 25,
+		'url'       => 0,
+		'img'       => 0,
+		'icon'      => 0,
 	],
 ];
+
+/**
+ * The fields a format can go without. Every other field is required, which
+ * is a warning, never a block.
+ */
+const OPTIONAL = [
+	'image' => [ 'desc', 'icon' ],
+];
+
+/**
+ * The image fields, each with IAB's shape for it (width over height): the
+ * main image is 1.91 to 1 and the icon square. Their values are attachment
+ * IDs; the manifest carries the image's address, size and alternative text.
+ */
+const IMAGES = [
+	'img'  => 1.91,
+	'icon' => 1.0,
+];
+
+/**
+ * How far an image's shape may be from IAB's, as a share of it, before the
+ * editor warns that a zone may crop it.
+ */
+const SHAPE_SLACK = 0.02;
 
 /**
  * A format's name for people.
@@ -46,7 +81,8 @@ const FORMATS = [
  */
 function title( string $format ): string {
 	$titles = [
-		'text' => __( 'Text ad', 'freewp-flight' ),
+		'text'  => __( 'Text ad', 'freewp-flight' ),
+		'image' => __( 'Image ad', 'freewp-flight' ),
 	];
 	return $titles[ $format ] ?? $format;
 }
@@ -124,8 +160,22 @@ function allowed_blocks( bool|array $allowed, \WP_Block_Editor_Context $context 
 }
 
 /**
+ * An attachment ID from a files field's value: Blockstudio keeps an ID, and
+ * a returned attachment carries one too. 0 when there is none. Pure.
+ *
+ * @param mixed $value The field's value.
+ */
+function image_id( mixed $value ): int {
+	if ( is_array( $value ) ) {
+		$value = $value['ID'] ?? $value['id'] ?? ( is_array( $value[0] ?? null ) ? ( $value[0]['ID'] ?? $value[0]['id'] ?? 0 ) : ( $value[0] ?? 0 ) );
+	}
+
+	return is_numeric( $value ) && (int) $value > 0 ? (int) $value : 0;
+}
+
+/**
  * A format's fields from a block's attributes: every field, as trimmed text,
- * empty when missing. Pure.
+ * empty when missing; an image field as its attachment ID. Pure.
  *
  * @param array<mixed> $attributes The block's attributes.
  * @param string       $format     The format.
@@ -134,7 +184,12 @@ function allowed_blocks( bool|array $allowed, \WP_Block_Editor_Context $context 
 function fields( array $attributes, string $format ): array {
 	$fields = [];
 	foreach ( array_keys( FORMATS[ $format ] ?? [] ) as $name ) {
-		$value           = $attributes[ $name ] ?? '';
+		$value = $attributes[ $name ] ?? '';
+		if ( isset( IMAGES[ $name ] ) ) {
+			$id              = image_id( $value );
+			$fields[ $name ] = $id > 0 ? (string) $id : '';
+			continue;
+		}
 		$fields[ $name ] = is_scalar( $value ) ? trim( (string) $value ) : '';
 	}
 	return $fields;
@@ -173,6 +228,24 @@ function attributes( array $block ): array {
 	$inner = is_array( $outer ) ? ( $outer['attributes'] ?? null ) : null;
 
 	return is_array( $inner ) ? $inner : $attrs;
+}
+
+/**
+ * The fields as served: empty ones, image IDs (the images go apart, from
+ * images()) and a link that isn't a web address are left out. Pure.
+ *
+ * @param array<string, string> $fields The fields.
+ * @return array<string, string>
+ */
+function served( array $fields ): array {
+	$served = [];
+	foreach ( $fields as $name => $value ) {
+		if ( '' === $value || isset( IMAGES[ $name ] ) || ( 'url' === $name && ! is_web_address( $value ) ) ) {
+			continue;
+		}
+		$served[ $name ] = $value;
+	}
+	return $served;
 }
 
 /**
@@ -242,30 +315,49 @@ function is_vague( string $words ): bool {
 }
 
 /**
+ * The words for a field, for people.
+ *
+ * @param string $name The field.
+ */
+function label( string $name ): string {
+	$labels = [
+		'sponsored' => __( 'Sponsored by', 'freewp-flight' ),
+		'title'     => __( 'Title', 'freewp-flight' ),
+		'desc'      => __( 'Description', 'freewp-flight' ),
+		'ctatext'   => __( 'Call to action', 'freewp-flight' ),
+		'url'       => __( 'Link', 'freewp-flight' ),
+		'img'       => __( 'Main image', 'freewp-flight' ),
+		'icon'      => __( 'Icon', 'freewp-flight' ),
+	];
+	return $labels[ $name ] ?? $name;
+}
+
+/**
  * What is wrong with a creative: one sentence per problem. Pure.
  *
- * @param array{kind: string, format: string, fields: array<string, string>} $creative From read().
+ * Images are checked when the creative carries them (of_post() looks them
+ * up in the media library; read() alone can't).
+ *
+ * @param array{kind: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>} $creative From read() or of_post().
  * @return list<string>
  */
 function problems( array $creative ): array {
 	if ( 'empty' === $creative['kind'] ) {
-		return [ __( 'The creative is empty: add a text ad.', 'freewp-flight' ) ];
+		return [ __( 'The creative is empty: add a text ad or an image ad.', 'freewp-flight' ) ];
 	}
 	if ( 'custom' === $creative['kind'] ) {
 		return [ __( 'This is a custom creative: the canvas holds something other than exactly one format block. Custom creatives are served from a later version of Flight, so for now it can\'t fly.', 'freewp-flight' ) ];
 	}
 
 	$problems = [];
-	$labels   = [
-		'sponsored' => __( 'Sponsored by', 'freewp-flight' ),
-		'desc'       => __( 'Description', 'freewp-flight' ),
-		'ctatext'        => __( 'Call to action', 'freewp-flight' ),
-		'url'        => __( 'Link', 'freewp-flight' ),
-	];
+	$optional = OPTIONAL[ $creative['format'] ] ?? [];
 	foreach ( FORMATS[ $creative['format'] ] ?? [] as $name => $limit ) {
 		$value = $creative['fields'][ $name ] ?? '';
-		$label = $labels[ $name ] ?? $name;
+		$label = label( $name );
 		if ( '' === $value ) {
+			if ( in_array( $name, $optional, true ) ) {
+				continue;
+			}
 			/* translators: %s: field name. */
 			$problems[] = sprintf( __( '%s is empty.', 'freewp-flight' ), $label );
 		} elseif ( $limit > 0 && mb_strlen( $value ) > $limit ) {
@@ -286,17 +378,92 @@ function problems( array $creative ): array {
 		$problems[] = sprintf( __( 'The call to action "%s" doesn\'t say where the link goes.', 'freewp-flight' ), $cta );
 	}
 
+	if ( isset( $creative['images'] ) ) {
+		$problems = array_merge( $problems, image_problems( $creative['fields'], $creative['images'] ) );
+	}
+
 	return $problems;
 }
 
 /**
- * What a creative holds, read from its saved content.
+ * What is wrong with a creative's images: one that is gone from the media
+ * library, a shape far from IAB's, a main image with no alternative text.
+ * Pure.
+ *
+ * @param array<string, string>                                                      $fields The fields.
+ * @param array<string, array{src: string, width: int, height: int, alt: string}> $images The images found, by field.
+ * @return list<string>
+ */
+function image_problems( array $fields, array $images ): array {
+	$problems = [];
+	foreach ( IMAGES as $name => $ratio ) {
+		if ( '' === ( $fields[ $name ] ?? '' ) ) {
+			continue;
+		}
+		$label = label( $name );
+		$image = $images[ $name ] ?? null;
+		if ( null === $image ) {
+			/* translators: %s: field name. */
+			$problems[] = sprintf( __( '%s isn\'t an image in the media library, so it is left out of what is served.', 'freewp-flight' ), $label );
+			continue;
+		}
+		if ( $image['width'] > 0 && $image['height'] > 0 && abs( $image['width'] / $image['height'] - $ratio ) / $ratio > SHAPE_SLACK ) {
+			// The shape, not the size: the library's sizes keep it, and the panel reads the full size.
+			$shape      = (string) round( $image['width'] / $image['height'], 2 );
+			$problems[] = 'icon' === $name
+				/* translators: %s: width over height, such as 1.5. */
+				? sprintf( __( 'The icon is %s to 1 (width to height); an icon is square, so a zone may crop it.', 'freewp-flight' ), $shape )
+				/* translators: %s: width over height, such as 1.5. */
+				: sprintf( __( 'The main image is %s to 1 (width to height); an image ad\'s main image is 1.91 to 1, such as 1200 by 628 pixels, so a zone may crop it.', 'freewp-flight' ), $shape );
+		}
+		if ( 'img' === $name && '' === $image['alt'] ) {
+			$problems[] = __( 'The main image has no alternative text in the media library, so screen readers skip it. Add it there if the image says something the words don\'t.', 'freewp-flight' );
+		}
+	}
+
+	return $problems;
+}
+
+/**
+ * The images a creative's fields name, from the media library: the main
+ * image at the large size, the icon at the medium size, each with its width,
+ * height and alternative text. An ID that is no image is left out.
+ *
+ * @param array<string, string> $fields The fields.
+ * @return array<string, array{src: string, width: int, height: int, alt: string}>
+ */
+function images( array $fields ): array {
+	$images = [];
+	foreach ( array_keys( IMAGES ) as $name ) {
+		$id = (int) ( $fields[ $name ] ?? 0 );
+		if ( $id < 1 || ! wp_attachment_is_image( $id ) ) {
+			continue;
+		}
+		$source = wp_get_attachment_image_src( $id, 'img' === $name ? 'large' : 'medium' );
+		if ( ! is_array( $source ) ) {
+			continue;
+		}
+		$alt             = get_post_meta( $id, '_wp_attachment_image_alt', true );
+		$images[ $name ] = [
+			'src'    => $source[0],
+			'width'  => (int) $source[1],
+			'height' => (int) $source[2],
+			'alt'    => is_string( $alt ) ? trim( $alt ) : '',
+		];
+	}
+	return $images;
+}
+
+/**
+ * What a creative holds, read from its saved content, with its images.
  *
  * @param \WP_Post $post The creative.
- * @return array{kind: string, format: string, fields: array<string, string>}
+ * @return array{kind: string, format: string, fields: array<string, string>, images: array<string, array{src: string, width: int, height: int, alt: string}>}
  */
 function of_post( \WP_Post $post ): array {
-	return read( parse_blocks( $post->post_content ) );
+	$creative = read( parse_blocks( $post->post_content ) );
+
+	return $creative + [ 'images' => images( $creative['fields'] ) ];
 }
 
 /**
@@ -327,7 +494,7 @@ function editor_assets(): void {
 	wp_enqueue_script(
 		'flight-creative-panel',
 		plugins_url( 'assets/creative-panel.js', dirname( __DIR__, 2 ) . '/freewp-flight.php' ),
-		[ 'wp-plugins', 'wp-editor', 'wp-element', 'wp-data', 'wp-block-editor', 'wp-i18n', 'wp-components' ],
+		[ 'wp-plugins', 'wp-editor', 'wp-element', 'wp-data', 'wp-core-data', 'wp-block-editor', 'wp-i18n', 'wp-components' ],
 		Flight\VERSION,
 		true
 	);
@@ -335,9 +502,13 @@ function editor_assets(): void {
 		'flight-creative-panel',
 		'flightCreative',
 		[
-			'formats' => FORMATS,
-			'titles'  => array_combine( array_keys( FORMATS ), array_map( __NAMESPACE__ . '\\title', array_keys( FORMATS ) ) ),
-			'vague'   => VAGUE,
+			'formats'  => FORMATS,
+			'optional' => OPTIONAL,
+			'images'   => IMAGES,
+			'slack'    => SHAPE_SLACK,
+			'titles'   => array_combine( array_keys( FORMATS ), array_map( __NAMESPACE__ . '\\title', array_keys( FORMATS ) ) ),
+			'labels'   => array_combine( array_keys( FORMATS['image'] ), array_map( __NAMESPACE__ . '\\label', array_keys( FORMATS['image'] ) ) ),
+			'vague'    => VAGUE,
 		]
 	);
 	wp_set_script_translations( 'flight-creative-panel', 'freewp-flight' );

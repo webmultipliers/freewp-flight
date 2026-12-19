@@ -16,11 +16,24 @@
 	const { registerPlugin } = wp.plugins;
 	const { PluginDocumentSettingPanel } = wp.editor;
 
-	const labels = {
-		sponsored: __( 'Sponsored by', 'freewp-flight' ),
-		desc: __( 'Description', 'freewp-flight' ),
-		ctatext: __( 'Call to action', 'freewp-flight' ),
-		url: __( 'Link', 'freewp-flight' ),
+	const labels = settings.labels;
+
+	/**
+	 * An attachment ID from a files field's value, as Creative\image_id()
+	 * reads it.
+	 *
+	 * @param {*} value The field's value.
+	 * @return {number} The ID, or 0.
+	 */
+	const imageId = ( value ) => {
+		if ( Array.isArray( value ) ) {
+			value = value[ 0 ];
+		}
+		if ( value && 'object' === typeof value ) {
+			value = value.ID ?? value.id ?? 0;
+		}
+		const id = Number( value );
+		return Number.isInteger( id ) && id > 0 ? id : 0;
 	};
 
 	const isWebAddress = ( url ) => /^https?:\/\/[^\s/?#]+\.[^\s]*$/i.test( url );
@@ -51,6 +64,11 @@
 			const attributes = blocks[ 0 ].attributes.blockstudio?.attributes || blocks[ 0 ].attributes;
 			Object.keys( settings.formats[ format ] ).forEach( ( name ) => {
 				const value = attributes[ name ];
+				if ( settings.images[ name ] ) {
+					const id = imageId( value );
+					fields[ name ] = id ? String( id ) : '';
+					return;
+				}
 				fields[ name ] = 'string' === typeof value || 'number' === typeof value ? String( value ).trim() : '';
 			} );
 			return { kind: 'standard', format, fields };
@@ -61,20 +79,26 @@
 	/**
 	 * What is wrong, as Creative\problems() decides it.
 	 *
-	 * @param {Object} creative From read().
+	 * @param {Object} creative From read(), with images: each image field's
+	 *                          media library item, null while it loads, or
+	 *                          false when there is none.
 	 * @return {string[]} One sentence per problem.
 	 */
 	function problems( creative ) {
 		if ( 'empty' === creative.kind ) {
-			return [ __( 'The creative is empty: add a text ad.', 'freewp-flight' ) ];
+			return [ __( 'The creative is empty: add a text ad or an image ad.', 'freewp-flight' ) ];
 		}
 		if ( 'custom' === creative.kind ) {
 			return [ __( "This is a custom creative: the canvas holds something other than exactly one format block. Custom creatives are served from a later version of Flight, so for now it can't fly.", 'freewp-flight' ) ];
 		}
 		const found = [];
+		const optional = settings.optional[ creative.format ] || [];
 		Object.entries( settings.formats[ creative.format ] ).forEach( ( [ name, limit ] ) => {
 			const value = creative.fields[ name ] || '';
 			const label = labels[ name ] || name;
+			if ( '' === value && optional.includes( name ) ) {
+				return;
+			}
 			if ( '' === value ) {
 				/* translators: %s: field name. */
 				found.push( sprintf( __( '%s is empty.', 'freewp-flight' ), label ) );
@@ -93,12 +117,73 @@
 			/* translators: %s: the call to action. */
 			found.push( sprintf( __( 'The call to action "%s" doesn\'t say where the link goes.', 'freewp-flight' ), cta ) );
 		}
+		return found.concat( imageProblems( creative ) );
+	}
+
+	/**
+	 * What is wrong with the images, as Creative\image_problems() decides it.
+	 *
+	 * @param {Object} creative From read(), with images.
+	 * @return {string[]} One sentence per problem.
+	 */
+	function imageProblems( creative ) {
+		const found = [];
+		Object.entries( settings.images ).forEach( ( [ name, ratio ] ) => {
+			const image = ( creative.images || {} )[ name ];
+			if ( '' === ( creative.fields[ name ] || '' ) || null === image || undefined === image ) {
+				return;
+			}
+			if ( false === image ) {
+				/* translators: %s: field name. */
+				found.push( sprintf( __( "%s isn't an image in the media library, so it is left out of what is served.", 'freewp-flight' ), labels[ name ] ) );
+				return;
+			}
+			const size = image.media_details || {};
+			const width = Number( size.width ) || 0;
+			const height = Number( size.height ) || 0;
+			if ( width > 0 && height > 0 && Math.abs( width / height - ratio ) / ratio > settings.slack ) {
+				const shape = String( Number( ( width / height ).toFixed( 2 ) ) );
+				found.push(
+					'icon' === name
+						/* translators: %s: width over height, such as 1.5. */
+						? sprintf( __( 'The icon is %s to 1 (width to height); an icon is square, so a zone may crop it.', 'freewp-flight' ), shape )
+						/* translators: %s: width over height, such as 1.5. */
+						: sprintf( __( "The main image is %s to 1 (width to height); an image ad's main image is 1.91 to 1, such as 1200 by 628 pixels, so a zone may crop it.", 'freewp-flight' ), shape )
+				);
+			}
+			if ( 'img' === name && '' === String( image.alt_text || '' ).trim() ) {
+				found.push( __( "The main image has no alternative text in the media library, so screen readers skip it. Add it there if the image says something the words don't.", 'freewp-flight' ) );
+			}
+		} );
 		return found;
+	}
+
+	/**
+	 * Each image field's media library item: the item, null while it loads,
+	 * or false when there is no such image.
+	 *
+	 * @param {Function} select  The data store's select.
+	 * @param {Object}   fields  The creative's fields.
+	 * @return {Object} Items by field.
+	 */
+	function mediaOf( select, fields ) {
+		const images = {};
+		Object.keys( settings.images ).forEach( ( name ) => {
+			const id = Number( fields[ name ] || 0 );
+			if ( ! id ) {
+				return;
+			}
+			const done = select( 'core' ).hasFinishedResolution( 'getMedia', [ id ] );
+			const item = select( 'core' ).getMedia( id );
+			images[ name ] = item && 'image' === item.media_type ? item : done ? false : null;
+		} );
+		return images;
 	}
 
 	function CreativePanel() {
 		const blocks = useSelect( ( select ) => select( 'core/block-editor' ).getBlocks(), [] );
 		const creative = read( blocks );
+		creative.images = useSelect( ( select ) => mediaOf( select, creative.fields ), [ creative.fields.img, creative.fields.icon ] );
 		const found = problems( creative );
 		let kind = __( 'Empty', 'freewp-flight' );
 		if ( 'standard' === creative.kind ) {

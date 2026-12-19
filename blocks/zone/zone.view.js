@@ -574,6 +574,46 @@ function watch( zone, flight ) {
 	observer.observe( zone );
 }
 
+/**
+ * Whether a manifest image is one the script will place: a web address and
+ * a size in whole pixels. Pure.
+ *
+ * @param {*} image The image, as the manifest carries it.
+ * @return {boolean} Whether it can be placed.
+ */
+export function isImage( image ) {
+	return (
+		!! image &&
+		typeof image === 'object' &&
+		typeof image.src === 'string' &&
+		isWebAddress( image.src ) &&
+		Number.isInteger( image.width ) &&
+		Number.isInteger( image.height ) &&
+		image.width > 0 &&
+		image.height > 0
+	);
+}
+
+/**
+ * Put an image from the manifest into a style's image slot, with its size
+ * so nothing shifts when it loads, or take the slot out when there is none.
+ * Each value is set as a property, never written as HTML.
+ *
+ * @param {HTMLImageElement} slot  The slot.
+ * @param {*}                image The image, as the manifest carries it.
+ */
+function placeImage( slot, image ) {
+	if ( ! isImage( image ) ) {
+		slot.remove();
+		return;
+	}
+	slot.width = image.width;
+	slot.height = image.height;
+	slot.alt = typeof image.alt === 'string' ? image.alt : '';
+	slot.decoding = 'async';
+	slot.src = image.src;
+}
+
 /** Close a zone: nothing can be shown in it. */
 function close( zone ) {
 	zone.hidden = true;
@@ -599,7 +639,10 @@ function draw( zone, flight, preview = false ) {
 
 	const fields = flight.fields || {};
 	const content = style.content.cloneNode( true );
-	for ( const slot of content.querySelectorAll( '[data-flight]' ) ) {
+	for ( const slot of content.querySelectorAll( 'img[data-flight]' ) ) {
+		placeImage( slot, ( flight.images || {} )[ slot.dataset.flight ] );
+	}
+	for ( const slot of content.querySelectorAll( '[data-flight]:not(img)' ) ) {
 		const value = fields[ slot.dataset.flight ];
 		if ( typeof value !== 'string' || value === '' ) {
 			slot.remove();
@@ -720,7 +763,7 @@ function fillPreview( zone, answer ) {
 	const here = zones.map( ( one ) => [ one.dataset.flightZone, one.dataset.flightTarget ] );
 	const flights = Array.isArray( answer.flights ) ? answer.flights : [];
 	const which = previewCase( flights, zone.dataset.flightZone, zone.dataset.flightTarget, here );
-	const creative = { format: answer.format, fields: answer.fields, sponsor: answer.sponsor };
+	const creative = { format: answer.format, fields: answer.fields, images: answer.images, sponsor: answer.sponsor };
 	if ( ! which || ! draw( zone, creative, true ) ) {
 		close( zone );
 		return;

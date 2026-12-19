@@ -3,6 +3,42 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.14.0
+
+The image ad: the second standard format, for sponsors who bring a picture.
+
+- **A new format block, Image ad** (`freewp-flight/image`), with IAB OpenRTB
+  Native 1.2's names: sponsored by, title (90 characters), description
+  (optional), call to action, link, main image (`img`, 1.91 to 1) and icon
+  (optional, square). Images are picked from the media library.
+- **Warnings, never blocks**, in the editor's Format panel and the
+  Creatives list alike: a required field left empty, an image that is no
+  longer in the library, a main image or icon far from IAB's shape (a zone
+  may crop it), a main image with no alternative text.
+- **Served with its size.** The manifest carries each image's address (the
+  library's large size for the main image, medium for the icon), its width,
+  height and alternative text under `images`, apart from the text fields,
+  so nothing shifts when it loads. The script sets each as a property,
+  never as HTML, and takes a slot out when its image is missing.
+- **Only where a zone has a style for it.** The plain zone Flight ships
+  has one; FreeWP's category header doesn't yet, so nothing changes on
+  freewp.com until the theme adds an image style to a zone.
+- **Abilities**: `create-creative` and `update-creative` take `image`
+  (the same fields; `img` and `icon` are media library IDs) next to
+  `text`, and refuse an ID that is no image. `get-creative` shows the
+  images with their size and alternative text. Sponsor previews show
+  image ads too.
+
+Checked: `composer check` (new tests for reading an image ad, its
+warnings, the IDs a files field saves and what the manifest carries),
+`npm run test:unit` (which manifest images the script places) and the
+browser checks (`image.spec.js`: the panel and the list agree on a
+wrong-shaped image with no alternative text; an image ad written over the
+abilities fills a zone with its picture, icon and words, at the size the
+manifest names; a zone with no image style never lists it).
+
+After it deploys: `wp flight deploy`.
+
 ## 0.13.0
 
 Creatives can be written over REST and MCP, so a whole campaign (sponsor's

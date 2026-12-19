@@ -137,6 +137,123 @@ final class CreativeTest extends TestCase {
 		}
 	}
 
+	/**
+	 * A complete image ad's fields, and its images as of_post() finds them.
+	 *
+	 * @return array{kind: string, format: string, fields: array<string, string>, images: array<string, array{src: string, width: int, height: int, alt: string}>}
+	 */
+	private function image_ad(): array {
+		return [
+			'kind'   => 'standard',
+			'format' => 'image',
+			'fields' => [
+				'sponsored' => 'Kinsta',
+				'title'     => 'Managed WordPress hosting, first month free',
+				'desc'      => '',
+				'ctatext'   => 'Try Kinsta free',
+				'url'       => 'https://kinsta.com/',
+				'img'       => '41',
+				'icon'      => '',
+			],
+			'images' => [
+				'img' => [
+					'src'    => 'https://freewp.com/wp-content/uploads/kinsta.png',
+					'width'  => 1200,
+					'height' => 628,
+					'alt'    => 'The Kinsta dashboard',
+				],
+			],
+		];
+	}
+
+	public function test_one_image_ad_is_a_standard_creative_with_its_image_ids(): void {
+		$block              = $this->text_ad( [] );
+		$block['blockName'] = 'freewp-flight/image';
+		$block['attrs']     = [
+			'blockstudio' => [
+				'attributes' => [
+					'sponsored' => 'Kinsta',
+					'img'       => 41,
+					'icon'      => [ 'ID' => 7 ],
+				],
+			],
+		];
+		$creative           = Creative\read( [ $block ] );
+
+		$this->assertSame( 'standard', $creative['kind'] );
+		$this->assertSame( 'image', $creative['format'] );
+		$this->assertSame( '41', $creative['fields']['img'] );
+		$this->assertSame( '7', $creative['fields']['icon'] );
+		$this->assertSame( '', $creative['fields']['title'] );
+	}
+
+	public function test_an_image_ad_may_go_without_a_description_and_an_icon(): void {
+		$this->assertSame( [], Creative\problems( $this->image_ad() ) );
+
+		$empty           = $this->image_ad();
+		$empty['fields'] = array_map( fn(): string => '', $empty['fields'] );
+		$empty['images'] = [];
+		$this->assertSame( [ 'Sponsored by is empty.', 'Title is empty.', 'Call to action is empty.', 'Link is empty.', 'Main image is empty.' ], Creative\problems( $empty ) );
+	}
+
+	public function test_image_problems_are_warnings_about_the_library_the_shape_and_the_words(): void {
+		$creative                   = $this->image_ad();
+		$creative['fields']['icon'] = '9';
+		$creative['images']['img']  = [
+			'src'    => 'https://freewp.com/wp-content/uploads/kinsta.png',
+			'width'  => 1200,
+			'height' => 800,
+			'alt'    => '',
+		];
+		$problems                   = Creative\problems( $creative );
+
+		$this->assertCount( 3, $problems );
+		$this->assertStringContainsString( 'The main image is 1.5 to 1', $problems[0] );
+		$this->assertStringContainsString( 'alternative text', $problems[1] );
+		$this->assertStringContainsString( "Icon isn't an image in the media library", $problems[2] );
+
+		// Close enough to IAB's shape passes: 1200 by 630 is the common share size.
+		$creative['images']['img']['height'] = 630;
+		$creative['images']['img']['alt']    = 'The Kinsta dashboard';
+		$creative['images']['icon']          = [
+			'src'    => 'https://freewp.com/wp-content/uploads/k.png',
+			'width'  => 300,
+			'height' => 300,
+			'alt'    => '',
+		];
+		$this->assertSame( [], Creative\problems( $creative ) );
+
+		// read() alone can't look in the library, so it never says an image is gone.
+		$read = $creative;
+		unset( $read['images'] );
+		$this->assertSame( [], Creative\problems( $read ) );
+	}
+
+	public function test_image_ids_from_every_shape_a_files_field_saves(): void {
+		$this->assertSame( 41, Creative\image_id( 41 ) );
+		$this->assertSame( 41, Creative\image_id( '41' ) );
+		$this->assertSame( 41, Creative\image_id( [ 'ID' => 41 ] ) );
+		$this->assertSame( 41, Creative\image_id( [ 'id' => '41' ] ) );
+		$this->assertSame( 41, Creative\image_id( [ [ 'id' => 41 ] ] ) );
+		$this->assertSame( 41, Creative\image_id( [ 41 ] ) );
+		$this->assertSame( 0, Creative\image_id( 0 ) );
+		$this->assertSame( 0, Creative\image_id( 'https://x.com/a.png' ) );
+		$this->assertSame( 0, Creative\image_id( null ) );
+	}
+
+	public function test_what_is_served_leaves_out_empty_fields_image_ids_and_bad_links(): void {
+		$this->assertSame(
+			[
+				'sponsored' => 'Kinsta',
+				'title'     => 'Managed WordPress hosting, first month free',
+				'ctatext'   => 'Try Kinsta free',
+				'url'       => 'https://kinsta.com/',
+			],
+			Creative\served( $this->image_ad()['fields'] )
+		);
+		$this->assertSame( [ 'sponsored' => 'Kinsta' ], Creative\served( [ 'sponsored' => 'Kinsta', 'url' => 'kinsta.com' ] ) );
+	}
+
 	public function test_web_addresses(): void {
 		$this->assertTrue( Creative\is_web_address( 'https://kinsta.com/' ) );
 		$this->assertTrue( Creative\is_web_address( 'http://example.org/a?b=c&utm_source=freewp' ) );

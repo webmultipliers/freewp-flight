@@ -15,7 +15,7 @@
 	text-transform: uppercase;
 }
 
-.flight-zone [data-flight="desc"] {
+.flight-zone > [data-flight="desc"] {
 	flex: 1 1 20em;
 }
 
@@ -29,4 +29,47 @@
 	[data-flight-zone] {
 		display: none;
 	}
+}
+
+/* The image ad: the main image beside its words, wrapping on narrow screens.
+   Its width and height come with it, so nothing shifts when it loads. */
+.flight-zone:has(> .flight-zone__image) {
+	align-items: start;
+}
+
+.flight-zone:has(> .flight-zone__image) > .flight-zone__label {
+	flex-basis: 100%;
+}
+
+.flight-zone__image {
+	flex: 1 1 12em;
+	min-width: 0;
+	max-width: 24em;
+	height: auto;
+	aspect-ratio: 1.91;
+	object-fit: cover;
+}
+
+.flight-zone__words {
+	display: flex;
+	flex: 2 1 16em;
+	flex-direction: column;
+	min-width: 0;
+	gap: 0.25em;
+}
+
+.flight-zone__by {
+	display: flex;
+	gap: 0.5em;
+	align-items: center;
+}
+
+.flight-zone__icon {
+	width: 1.5em;
+	height: 1.5em;
+	object-fit: cover;
+}
+
+.flight-zone__title {
+	font-weight: 600;
 }

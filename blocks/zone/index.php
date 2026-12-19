@@ -35,4 +35,16 @@ if ( null === $freewp_flight_zone ) {
 		<a data-flight="ctatext"></a>
 	</template>
 	<?php endif; ?>
+	<?php if ( in_array( 'image', $freewp_flight_zone['formats'], true ) ) : ?>
+	<template data-flight-format="image">
+		<span class="flight-zone__label"><?php echo esc_html( $freewp_flight_zone['label'] ); ?></span>
+		<img data-flight="img" class="flight-zone__image" alt="">
+		<span class="flight-zone__words">
+			<span class="flight-zone__by"><img data-flight="icon" class="flight-zone__icon" alt=""><strong data-flight="sponsored"></strong></span>
+			<span data-flight="title" class="flight-zone__title"></span>
+			<span data-flight="desc"></span>
+			<a data-flight="ctatext"></a>
+		</span>
+	</template>
+	<?php endif; ?>
 <?php echo $freewp_flight_zone['landmark'] ? '</aside>' : '</div>'; ?>
