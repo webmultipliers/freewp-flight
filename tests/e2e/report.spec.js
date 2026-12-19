@@ -53,8 +53,8 @@ test.beforeAll( async () => {
 		flight_order_amount: '28000',
 		flight_order_currency: 'USD',
 		flight_order_status: 'authorized',
-		flight_order_starts: shift( -9 ),
-		flight_order_ends: shift( 18 ),
+		flight_order_starts: shift( -10 ),
+		flight_order_ends: shift( 17 ),
 	} );
 	order = Number( wp( `post create --post_type=flight_order --post_status=publish --post_title="Report test order" --meta_input='${ meta }' --porcelain` ).trim() );
 	made.posts.push( order );
@@ -126,7 +126,7 @@ test( 'an order in flight shows prorated figures, never blended', async ( { brow
 	await expect( page.locator( '.nav-tab-active' ) ).toHaveText( 'Orders' );
 	await expect( page.locator( '#flight-delivery' ) ).toHaveCount( 0 );
 	const row = page.locator( `#flight-orders [data-flight-order="${ order }"]` );
-	// 10 of 28 days have passed: 100.00 USD to date, over 5,000 served,
+	// 10 whole days of 28 have gone (today is not over yet): 100.00 USD to date, over 5,000 served,
 	// 2,500 viewable and 60 clicks.
 	await expect( row.locator( '[data-basis]' ) ).toHaveText( 'Prorated' );
 	await expect( row ).toContainText( '10 of 28 days' );

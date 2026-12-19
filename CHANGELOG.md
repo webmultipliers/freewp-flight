@@ -3,6 +3,18 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.18.12
+
+Order figures that move once a day and say when there is no honest number. From the outside code review of 0.17.1 (items 30 and 21).
+
+- **Proration counts whole days.** An order's amount to date counted today as a day already gone, so on its first day it showed a full day earned and every figure jumped at midnight. Now only whole days count: nothing on the first day, the last day once it is over. The spec always said "the days that have passed"; the code now does.
+- **A Paused order shows a dash.** A Paused order went on earning by the calendar. When it paused isn't part of the order, so its figure to date is now a dash, labelled Paused, until it runs again. Its agreed amount still counts in the totals.
+- **Sell-through keeps a trashed order's kind.** Delivery under an order that was later trashed moved to "no order". Now it keeps the order's kind. The kind is still the order's kind today, not when it ran (the totals keep the order, not its kind), and the code says so. Two categories with the same name were already kept apart in 0.18.4. A Completed order is final whatever its term, as the spec says.
+
+Checked: `composer check` (first day, last day, paused), and the report browser check with a term that has run ten whole days.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.18.11
 
 Refused messages can't load the database, and a shared address can't be shut out of previews for good. From the outside code review of 0.17.1 (item 20).

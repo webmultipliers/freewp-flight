@@ -23,6 +23,7 @@ namespace Freewp\Flight\Report\Orders;
 
 use Freewp\Flight\Counting;
 use Freewp\Flight\Orders;
+use Freewp\Flight\Records;
 use Freewp\Flight\Report;
 use Freewp\Flight\Schedule;
 
@@ -54,6 +55,7 @@ function basis_labels(): array {
 	return [
 		'final'       => __( 'Final', 'freewp-flight' ),
 		'prorated'    => __( 'Prorated', 'freewp-flight' ),
+		'paused'      => __( 'Paused', 'freewp-flight' ),
 		'not-started' => __( 'Not started', 'freewp-flight' ),
 		'no-term'     => __( 'No term', 'freewp-flight' ),
 		'cancelled'   => __( 'Cancelled', 'freewp-flight' ),
@@ -77,8 +79,10 @@ function figures( array $order, array $delivered, int $goal, string $today ): ar
 	$ends   = Report\is_day( $order['ends'] ) ? $order['ends'] : '';
 	$total  = '' !== $starts && '' !== $ends && $ends >= $starts ? Report\days( $starts, $ends ) : 0;
 	$gone   = 0;
-	if ( $total > 0 && $today >= $starts ) {
-		$gone = min( $total, Report\days( $starts, $today ) );
+	// Whole days gone: today counts once it is over, so a figure moves once
+	// a day and never jumps at midnight to a day that hasn't run yet.
+	if ( $total > 0 && $today > $starts ) {
+		$gone = min( $total, Report\days( $starts, $today ) - 1 );
 	}
 
 	$share = null;
@@ -89,6 +93,9 @@ function figures( array $order, array $delivered, int $goal, string $today ): ar
 	} elseif ( 'completed' === $order['state'] || ( '' !== $ends && $today > $ends ) ) {
 		$basis = 'final';
 		$share = 1.0;
+	} elseif ( 'paused' === $order['state'] ) {
+		// When it paused isn't part of the order, so there is no honest figure to date.
+		$basis = 'paused';
 	} elseif ( '' === $starts || $today < $starts ) {
 		$basis = 'not-started';
 	} elseif ( 0 === $total ) {
@@ -248,9 +255,12 @@ function categories( string $from, string $to, int $sponsor = 0 ): array {
 		return [];
 	}
 
+	// Every order counts, trashed ones too, so a trashed order's delivery
+	// keeps its kind. The kind is the order's kind now: the totals keep the
+	// order, not its kind, so changing an order's kind moves its past.
 	$kinds = [];
-	foreach ( Orders\load() as $order ) {
-		$kinds[ $order['id'] ] = $order['kind'];
+	foreach ( Records\every( Records\ORDER, [ 'publish', 'future', 'draft', 'pending', 'private', 'trash' ] ) as $post ) {
+		$kinds[ $post->ID ] = Orders\meta( $post->ID, Orders\KEYS['kind'] );
 	}
 
 	$rows = [];

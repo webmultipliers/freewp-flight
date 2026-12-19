@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 312, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 313, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -285,7 +285,7 @@ Flights and zones report delivery; orders report money. Every figure is worked o
 
 - **Three totals, never blended:** Cash (Paid orders), Assigned House Value (House orders) and Foregone Value (Comp orders). No rate is shown across kinds, and totals never add across currencies.
 - **Per order:** cost per thousand served (eCPM), cost per thousand viewable (vCPM), cost per click (eCPC), and progress through the term and delivery.
-- **Prorated or final, and labelled as such.** While an order is in flight its amount is prorated by the days of its term that have passed. A Completed or ended order shows final figures on the full amount. Before the term starts, or where there is nothing to divide by, the figure is a dash.
+- **Prorated or final, and labelled as such.** While an order is in flight its amount is prorated by the whole days of its term that have passed (today counts once it is over). A Paused order shows a dash, since when it paused isn’t part of the order. A Completed or ended order shows final figures on the full amount. Before the term starts, or where there is nothing to divide by, the figure is a dash.
 - **House value.** Valued House campaigns are separate orders per zone and category; the evergreen Any House flight stays unvalued. A House vCPM is always labelled “Implied vCPM at assigned value”, so it is never read as a market rate.
 - **Category sell-through** compares paid delivery with valued House delivery in each category, to inform pricing.
 - **Internal only.** Amounts, rates and assigned values never appear in a CSV meant for a sponsor. Financial exports stay in wp-admin.
