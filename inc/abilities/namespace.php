@@ -271,6 +271,63 @@ function insert_draft( string $type, array $post ): int|WP_Error {
 }
 
 /**
+ * An input refused as it stands, or null when nothing is wrong.
+ *
+ * @param string $why Why, or '' when nothing is wrong.
+ */
+function refusal( string $why ): ?WP_Error {
+	return '' === $why ? null : new WP_Error( 'freewp_flight_input', $why, [ 'status' => 400 ] );
+}
+
+/**
+ * The error for meta values that could not be written, or null.
+ *
+ * @param string[] $failed The keys, from write_meta().
+ */
+function unwritten( array $failed ): ?WP_Error {
+	return [] === $failed ? null : new WP_Error(
+		'freewp_flight_not_written',
+		/* translators: %s: meta keys. */
+		sprintf( __( 'These fields could not be written: %s.', 'freewp-flight' ), implode( ', ', $failed ) ),
+		[ 'status' => 500 ]
+	);
+}
+
+/**
+ * Take back a draft an ability just made when the rest of its write failed,
+ * so a retry doesn't leave a half-made copy behind.
+ *
+ * @param int $post_id The draft.
+ */
+function discard_draft( int $post_id ): void {
+	$post = get_post( $post_id );
+	if ( $post instanceof WP_Post && 'draft' === $post->post_status ) {
+		wp_delete_post( $post_id, true );
+	}
+}
+
+/**
+ * A write that failed after part of it was saved: says what was saved, so a
+ * program never mistakes it for nothing having changed. Pure.
+ *
+ * @param int      $post_id The record.
+ * @param string[] $saved   What was saved before the failure.
+ * @param WP_Error $error   What failed.
+ */
+function partly( int $post_id, array $saved, WP_Error $error ): WP_Error {
+	return new WP_Error(
+		'freewp_flight_partly_saved',
+		/* translators: 1: what was saved, 2: what went wrong. */
+		sprintf( __( 'Partly saved: %1$s changed, then this failed: %2$s', 'freewp-flight' ), implode( ', ', $saved ), $error->get_error_message() ),
+		[
+			'status' => 500,
+			'id'     => $post_id,
+			'saved'  => array_values( $saved ),
+		]
+	);
+}
+
+/**
  * Change a record's own fields, when any are given.
  *
  * @param int                                             $post_id The record.
@@ -311,22 +368,32 @@ function set_status( WP_Post $post, string $status ): ?WP_Error {
 
 /**
  * Write a record's meta values. An empty value removes the field, as an
- * emptied field in the panel does.
+ * emptied field in the panel does. Each is checked once written.
  *
  * @param int                   $post_id The record.
  * @param array<string, string> $meta    Meta values by key.
+ * @return string[] The keys that could not be written.
  */
-function write_meta( int $post_id, array $meta ): void {
+function write_meta( int $post_id, array $meta ): array {
+	$failed = [];
 	if ( $post_id < 1 ) {
-		return;
+		return array_keys( $meta );
 	}
 	foreach ( $meta as $key => $value ) {
 		if ( '' === $value ) {
 			delete_post_meta( $post_id, $key );
 		} else {
-			update_post_meta( $post_id, $key, $value );
+			// WordPress unslashes what it stores, so a backslash in a value survives only slashed.
+			update_post_meta( $post_id, $key, wp_slash( $value ) );
+		}
+		// update_post_meta() answers false for an unchanged value too, so
+		// what is stored afterwards is what tells.
+		if ( get_post_meta( $post_id, $key, true ) !== $value ) {
+			$failed[] = $key;
 		}
 	}
+
+	return $failed;
 }
 
 /**

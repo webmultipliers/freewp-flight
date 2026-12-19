@@ -215,6 +215,13 @@ test( 'a creative written, changed and published through the abilities fills its
 	await expect( visitor.locator( '[data-flight-zone="test-footer"]' ) ).toContainText( 'Changed over MCP.' );
 	expect( ( await run( 'end-flight', { id: flight.data.id } ) ).status ).toBe( 200 );
 
+	// Content and a format's fields together would leave one unused: refused, and nothing is made.
+	const both = await run( 'create-creative', { title: 'Abilities both creative', content: '<!-- wp:paragraph --><p>Both.</p><!-- /wp:paragraph -->', text: { sponsored: 'Both Co' } } );
+	expect( both.status ).toBe( 400 );
+	expect( wp( `post list --post_type=flight_creative --post_status=any --title="Abilities both creative" --format=count` ).trim() ).toBe( '0' );
+	// A negative ID never clears a sponsor.
+	expect( ( await run( 'create-creative', { title: 'Abilities negative creative', sponsor: -1 } ) ).status ).toBe( 400 );
+
 	const custom = await run( 'create-creative', { title: 'Abilities custom creative', content: '<!-- wp:paragraph --><p>A custom one.</p><!-- /wp:paragraph -->' } );
 	made.creatives.push( custom.data.id );
 	expect( custom.data.holds.kind ).toBe( 'custom' );

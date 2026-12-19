@@ -3,6 +3,19 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.18.13
+
+Abilities that check what they are given and say exactly what they saved. From the outside code review of 0.17.1 (item 23).
+
+- **Unclear input is refused before anything is written.** `create-creative` and `update-creative` given both `content` and a format's fields, or two formats' fields, quietly used one and dropped the other. They now answer 400 and change nothing. A negative sponsor or image ID quietly cleared the sponsor or image; the input schema now refuses it.
+- **A failed create leaves nothing behind.** `create-creative`, `create-flight` and `create-order` made the draft first and wrote its fields after, so a failure left a half-made draft that a retry would duplicate. Now the draft is taken back when the rest fails.
+- **A partly saved change says so.** When a change saved some fields and then failed (a sponsor that couldn't be set, a field that wasn't stored), it answered with a plain error, or for orders with success. Now every field written is checked, and such a change answers `freewp_flight_partly_saved`, naming what was saved.
+- **A value with a backslash is stored as given.** WordPress unslashes what it stores, so a backslash in a field written by an ability was lost. Values are now slashed before they are stored. A reference that is a link is cleaned before it is written, as the field itself does, so it isn't reported as a failure.
+
+Checked: `composer check`, and the abilities browser check that content and fields together are refused with nothing made, and that a negative sponsor is refused.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.18.12
 
 Order figures that move once a day and say when there is no honest number. From the outside code review of 0.17.1 (items 30 and 21).

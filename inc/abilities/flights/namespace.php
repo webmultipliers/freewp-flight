@@ -241,7 +241,11 @@ function create_flight( mixed $input ): array|WP_Error {
 	if ( $post_id instanceof WP_Error ) {
 		return $post_id;
 	}
-	Abilities\write_meta( $post_id, $changes['meta'] );
+	$failed = Abilities\unwritten( Abilities\write_meta( $post_id, $changes['meta'] ) );
+	if ( null !== $failed ) {
+		Abilities\discard_draft( $post_id );
+		return $failed;
+	}
 	Manifest\mark();
 
 	return Abilities\saved( $post_id, __NAMESPACE__ . '\\flight_data' );
@@ -264,8 +268,13 @@ function update_flight( mixed $input ): array|WP_Error {
 	if ( null !== $error ) {
 		return $error;
 	}
-	Abilities\write_meta( $post->ID, $changes['meta'] );
+	$failed = Abilities\write_meta( $post->ID, $changes['meta'] );
 	Manifest\mark();
+	if ( [] !== $failed ) {
+		$saved = array_merge( array_keys( $changes['post'] ), array_diff( array_keys( $changes['meta'] ), $failed ) );
+		$error = Abilities\unwritten( $failed ) ?? new WP_Error( 'freewp_flight_not_written', '' );
+		return [] === $saved ? $error : Abilities\partly( $post->ID, $saved, $error );
+	}
 
 	return Abilities\saved( $post->ID, __NAMESPACE__ . '\\flight_data' );
 }
