@@ -3,6 +3,18 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.18.11
+
+Refused messages can't load the database, and a shared address can't be shut out of previews for good. From the outside code review of 0.17.1 (item 20).
+
+- **Refused messages stop being written past a tally.** Every refused counting message wrote to the database, so a flood of bad messages meant a flood of writes. Now each day's tally for one reason and flight stops at 100,000. With an object cache, messages past it never reach the database; without one, the row stops changing.
+- **Preview limits use fixed five-minute windows.** The preview address allows 30 asks in five minutes from one sender, but each ask pushed the five minutes on, so steady asking kept a sender shut out for good. Now the window is fixed and the tally stops being written once a sender is over it.
+- **A host behind a CDN can name the visitor's address.** The repeat limits read REMOTE_ADDR, cut to its first half. Behind a CDN that doesn't pass the visitor's address on, every visitor would seem to come from the CDN and share one limit. The new filter `freewp_flight_sender_address` lets the site return the address its host vouches for. On freewp.com today (behind BunnyCDN) counting's repeat limit is off, because it needs an object cache and the site has none; the preview limit does run. Whether REMOTE_ADDR there is the visitor's or Bunny's still has to be checked with the host before an object cache is added.
+
+Checked: `composer check`.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.18.10
 
 The Overview lists every open problem, and orders warn about more. From the outside code review of 0.17.1 (items 28 and 29, and two smaller ones).

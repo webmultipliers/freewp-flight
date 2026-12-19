@@ -73,6 +73,13 @@ const CEILING = 'freewp_flight_ceiling';
 const DEFAULT_CEILING = 20000;
 
 /**
+ * The most refused messages tallied in a day for one reason and flight. Past
+ * it nothing more is written, so refused messages can't be used to load the
+ * database. A tally at this number means at least this many.
+ */
+const REFUSED_TALLY = 100000;
+
+/**
  * The kinds of message, and the column each adds to.
  */
 const KINDS = [
@@ -487,7 +494,17 @@ function once( array $message ): array {
 function sender(): string {
 	// phpcs:ignore WordPressVIPMinimum.Variables.ServerVariables.UserControlledHeaders, WordPressVIPMinimum.Variables.RestrictedVariables.cache_constraints___SERVER__REMOTE_ADDR__ -- Shortened and scrambled at once for a repeat limit; never stored or printed, and no response depends on it.
 	$address = isset( $_SERVER['REMOTE_ADDR'] ) && is_string( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-	$half    = shorten( $address );
+
+	/**
+	 * The visitor's network address. Behind a CDN or proxy that doesn't put
+	 * the visitor's address in REMOTE_ADDR, every visitor seems to come from
+	 * the CDN's few addresses and would share one repeat limit: a site there
+	 * returns the address its host vouches for. Only the first half is used.
+	 *
+	 * @param string $address REMOTE_ADDR.
+	 */
+	$address = apply_filters( 'freewp_flight_sender_address', $address );
+	$half    = shorten( is_string( $address ) ? $address : '' );
 
 	return '' === $half ? '' : substr( hash_hmac( 'sha256', $half . gmdate( 'Y-m-d' ), wp_salt( 'nonce' ) ), 0, 16 );
 }
@@ -610,16 +627,29 @@ function add( string $day, array $message ): void {
 
 /**
  * Count a refused message, by day and reason. The flight is recorded only
- * when the message named a real one, so a sender can't make rows up.
+ * when the message named a real one, so a sender can't make rows up. The
+ * tally stops at REFUSED_TALLY a day for each reason and flight.
  *
  * @param string $day    The day, Y-m-d.
  * @param string $reason One of REASONS.
  * @param int    $flight A real flight, or 0.
  */
 function refuse( string $day, string $reason, int $flight ): void {
+	// Past the day's tally for this reason and flight, a flood of refused
+	// messages writes nothing more: with an object cache it doesn't reach
+	// the database, and without one the row stops changing.
+	if ( wp_using_ext_object_cache() ) {
+		$tally = 'refused:' . $day . ':' . $reason . ':' . $flight;
+		wp_cache_add( $tally, 0, GROUP, DAY_IN_SECONDS );
+		$seen = wp_cache_incr( $tally, 1, GROUP );
+		if ( is_int( $seen ) && $seen > REFUSED_TALLY ) {
+			return;
+		}
+	}
+
 	$wpdb = db();
 
-	$sql = $wpdb->prepare( 'INSERT INTO %i (day, reason, flight_id, refused) VALUES (%s, %s, %d, 1) ON DUPLICATE KEY UPDATE refused = refused + 1', table( FILTERED ), $day, $reason, $flight );
+	$sql = $wpdb->prepare( 'INSERT INTO %i (day, reason, flight_id, refused) VALUES (%s, %s, %d, 1) ON DUPLICATE KEY UPDATE refused = IF(refused < %d, refused + 1, refused)', table( FILTERED ), $day, $reason, $flight, REFUSED_TALLY );
 	if ( is_string( $sql ) ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Flight's own table of refused messages: one atomic add; $sql is prepared above.
 		$wpdb->query( $sql );
