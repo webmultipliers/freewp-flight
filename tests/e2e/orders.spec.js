@@ -120,7 +120,7 @@ test( 'an order entered in its fields is saved exactly as chosen', async ( { bro
 	await page.fill( '#flight_order_currency', 'USD' );
 	await page.selectOption( '#flight_order_status', 'authorized' );
 	await page.selectOption( '#flight_order_payment', 'unpaid' );
-	await page.fill( '#flight_order_due', '2026-02-01' );
+	await page.fill( '#flight_order_due', '2099-02-01' );
 	await page.fill( '#flight_order_starts', '2026-01-01' );
 	await page.fill( '#flight_order_ends', '2099-12-31' );
 	await page.keyboard.press( 'Escape' );
@@ -146,7 +146,7 @@ test( 'an order entered in its fields is saved exactly as chosen', async ( { bro
 		flight_order_currency: 'USD',
 		flight_order_status: 'authorized',
 		flight_order_payment: 'unpaid',
-		flight_order_due: '2026-02-01',
+		flight_order_due: '2099-02-01',
 		flight_order_starts: '2026-01-01',
 		flight_order_ends: '2099-12-31',
 		flight_order_reference: 'IO-2026-014',
@@ -163,7 +163,7 @@ test( 'an order entered in its fields is saved exactly as chosen', async ( { bro
 	await expect( line.locator( '.column-flight_amount' ) ).toHaveText( '750.00 USD' );
 	await expect( line.locator( '[data-flight-order-status]' ) ).toHaveAttribute( 'data-flight-order-status', 'authorized' );
 	await expect( line.locator( '.column-flight_payment' ) ).toContainText( 'Unpaid' );
-	await expect( line.locator( '.column-flight_payment' ) ).toContainText( 'Due 2026-02-01' );
+	await expect( line.locator( '.column-flight_payment' ) ).toContainText( 'Due 2099-02-01' );
 	await expect( line.locator( '.column-flight_term' ) ).toHaveText( '2026-01-01 to 2099-12-31' );
 	await expect( line.locator( '.column-flight_flights' ) ).toHaveText( 'None' );
 	await expect( line.locator( '.column-flight_reference' ) ).toHaveText( 'IO-2026-014' );
@@ -283,7 +283,7 @@ test( 'the order\'s term bounds delivery: a flight shows only on days of both', 
 	expect( seen.state ).toBe( 'live' );
 	expect( seen.problems ).toContain( 'outside its order\'s term, 2026-03-01 to 2099-06-30' );
 
-	const over = makeOrder( { flight_order_starts: '2026-01-01', flight_order_ends: '2026-02-01' }, 'Ended term e2e', sponsor );
+	const over = makeOrder( { flight_order_starts: '2026-01-01', flight_order_ends: '2099-02-01' }, 'Ended term e2e', sponsor );
 	const late = flight( { flight_order: over }, 'Past its order term e2e' );
 	seen = await row( page, late );
 	expect( seen.state ).toBe( 'ended' );

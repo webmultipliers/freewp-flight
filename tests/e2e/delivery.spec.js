@@ -318,6 +318,9 @@ test( 'a change made while another rebuild holds the lock waits, and the next ma
 	} finally {
 		wp( 'option delete freewp_flight_manifest_lock' );
 	}
+	// A rebuild in the same second as the change keeps the mark, in case
+	// another change lands in that second; one a second later clears it.
+	await new Promise( ( resolve ) => setTimeout( resolve, 1100 ) );
 	expect( listed( await manifest( request ) ), 'the waiting change' ).toEqual( [ cover ] );
 	expect( () => wp( 'option get freewp_flight_manifest_dirty' ) ).toThrow();
 	wp( `post update ${ paid } --post_status=publish` );
