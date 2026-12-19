@@ -58,11 +58,6 @@ const STATES = [ 'draft', 'authorized', 'paused', 'completed', 'cancelled' ];
 const PAYMENTS = [ 'unpaid', 'paid', 'overdue' ];
 
 /**
- * The most orders read for a list or a check.
- */
-const LIMIT = 500;
-
-/**
  * Currencies whose smallest unit isn't a hundredth (ISO 4217).
  */
 const EXPONENTS = [
@@ -399,29 +394,15 @@ function get( int $order_id ): ?array {
 }
 
 /**
- * Every order that is not in the trash.
+ * Every order that is not in the trash: all of them (Records\every()).
  *
  * @return list<order_array>
  */
 function load(): array {
-	$posts = get_posts(
-		[
-			'post_type'        => Records\ORDER,
-			'post_status'      => [ 'publish', 'future', 'draft', 'pending', 'private' ],
-			'posts_per_page'   => LIMIT,
-			'no_found_rows'    => true,
-			'suppress_filters' => false,
-		]
+	return array_map(
+		__NAMESPACE__ . '\\from_post',
+		Records\every( Records\ORDER, [ 'publish', 'future', 'draft', 'pending', 'private' ] )
 	);
-
-	$orders = [];
-	foreach ( $posts as $post ) {
-		if ( $post instanceof \WP_Post ) {
-			$orders[] = from_post( $post );
-		}
-	}
-
-	return $orders;
 }
 
 /**

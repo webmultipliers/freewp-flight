@@ -462,6 +462,46 @@ function images( array $fields ): array {
 }
 
 /**
+ * Whether a custom creative's prepared HTML has anything to see: words, or
+ * an image. Pure.
+ *
+ * @param string $html Its prepared HTML.
+ */
+function has_something( string $html ): bool {
+	$words = html_entity_decode( (string) preg_replace( '/<[^>]*>/', '', $html ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+	return '' !== (string) preg_replace( '/[\s\x{a0}]+/u', '', $words ) || 1 === preg_match( '/<img\b/i', $html );
+}
+
+/**
+ * Whether a creative can fill a zone: a standard one with every field its
+ * format needs (its link a web address, its image there), or a custom one
+ * with something to see. Separate from problems(), which are warnings for
+ * the editor: this decides whether it is served and counted at all. Pure.
+ *
+ * @param array{kind: string, format: string, fields: array<string, string>, images?: array<string, mixed>, html?: string} $creative What it holds.
+ */
+function deliverable( array $creative ): bool {
+	if ( 'custom' === $creative['kind'] ) {
+		return has_something( $creative['html'] ?? '' );
+	}
+	if ( 'standard' !== $creative['kind'] || ! isset( FORMATS[ $creative['format'] ] ) ) {
+		return false;
+	}
+	$served = served( $creative['fields'] );
+	foreach ( array_keys( FORMATS[ $creative['format'] ] ) as $name ) {
+		if ( in_array( $name, OPTIONAL[ $creative['format'] ] ?? [], true ) ) {
+			continue;
+		}
+		if ( isset( IMAGES[ $name ] ) ? ! isset( $creative['images'][ $name ] ) : ! isset( $served[ $name ] ) ) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
  * What a creative holds, read from its saved content, with its images.
  *
  * @param \WP_Post $post The creative.
@@ -487,7 +527,7 @@ function of_post( \WP_Post $post ): array {
  */
 function custom_problems( string $html, array $zones ): array {
 	$problems = [];
-	if ( '' === trim( wp_strip_all_tags( $html ) ) && ! str_contains( $html, '<img' ) ) {
+	if ( ! has_something( $html ) ) {
 		$problems[] = __( 'Nothing in this custom creative is left once it is cleaned for serving, so it shows nothing.', 'freewp-flight' );
 	}
 	$zones = array_values( array_unique( $zones ) );

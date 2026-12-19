@@ -33,7 +33,9 @@ use Freewp\Flight\Zones;
 const WEBSITE = 'flight_website';
 
 /**
- * The most creatives offered in a flight's Creative field.
+ * How many creatives or orders a flight's Creative and Order fields load at a
+ * time. They load more as the list scrolls or a search is typed, and always
+ * hold the saved one, so none is ever out of reach.
  */
 const LIMIT = 200;
 
@@ -183,7 +185,8 @@ function meta_boxes( array $boxes ): array {
 				'type'        => 'post',
 				'post_type'   => [ Records\CREATIVE ],
 				'parent'      => true,
-				'field_type'  => 'select',
+				'field_type'  => 'select_advanced',
+				'ajax'        => true,
 				'placeholder' => __( 'Choose a creative', 'freewp-flight' ),
 				'query_args'  => [
 					'post_status'    => [ 'publish', 'future', 'draft', 'pending', 'private' ],
@@ -198,7 +201,8 @@ function meta_boxes( array $boxes ): array {
 				'name'        => __( 'Order', 'freewp-flight' ),
 				'type'        => 'post',
 				'post_type'   => [ Records\ORDER ],
-				'field_type'  => 'select',
+				'field_type'  => 'select_advanced',
+				'ajax'        => true,
 				'placeholder' => __( 'Choose an order', 'freewp-flight' ),
 				'query_args'  => [
 					'post_status'    => [ 'publish', 'future', 'draft', 'pending', 'private' ],

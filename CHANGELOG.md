@@ -3,6 +3,18 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.18.6
+
+No flight dropped by a hidden cap, and no blank creative in a zone. From the outside code review of 0.17.1 (items 11 and 12).
+
+- **Every flight and order is read.** Flights and orders were read 500 at most, newest first, so on a site with more an older one (an evergreen House flight, say) dropped out of the manifest, the status line and the Overview without a word. They are now read in pages of 100, up to 10,000 of each, and the manifest reads only published flights. The list abilities read every record before they filter, so a filter no longer misses a match past the first 200.
+- **The Creative and Order fields never lose the saved one.** A flight's Creative and Order fields listed only the first 200 by title, so a flight linked to one further down showed it unchosen and could save it empty. They now load as they are scrolled or searched, and always hold the saved one.
+- **A blank or linkless creative never fills a zone.** A text ad without its link or words, an image ad without its image, or a custom creative with nothing left once cleaned was served and counted. Now a creative fills a zone only when it has every field its format needs (optional ones aside), a link that is a web address, and for a custom one some words or an image. It still saves, with its warning, as before.
+
+Checked: `composer check` (a bad link, no link and blank words each keep a flight out of the manifest; a custom creative of empty markup has nothing to see), and the browser check of a flight's fields now picks its creative and order by searching.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.18.5
 
 Counting that never loses a real click to timing or to the host. From the outside code review of 0.17.1 (item 8).

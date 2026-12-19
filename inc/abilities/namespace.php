@@ -243,23 +243,14 @@ function find( mixed $input, string $type, string $missing ): WP_Post|WP_Error {
 }
 
 /**
- * Every record of one type not in the trash, up to LIMIT.
+ * Every record of one type not in the trash, newest first: all of them,
+ * so a list's filters are applied to every record, not to the newest few.
  *
  * @param string $type The post type.
  * @return list<WP_Post>
  */
 function records( string $type ): array {
-	$posts = get_posts(
-		[
-			'post_type'        => $type,
-			'post_status'      => LISTED,
-			'posts_per_page'   => LIMIT,
-			'no_found_rows'    => true,
-			'suppress_filters' => false,
-		]
-	);
-
-	return array_values( array_filter( $posts, static fn ( $post ): bool => $post instanceof WP_Post ) );
+	return Records\every( $type, LISTED );
 }
 
 /**

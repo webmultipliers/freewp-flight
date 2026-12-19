@@ -186,12 +186,16 @@ function verdict( array $flight, ?array $creative, array $zones, array $targets,
 		return 'later';
 	}
 
-	// A standard creative, or a custom one with something left to serve.
-	if ( null === $creative || ! ( 'standard' === $creative['kind'] || ( 'custom' === $creative['kind'] && '' !== ( $creative['html'] ?? '' ) ) ) ) {
+	if ( null === $creative ) {
 		return 'kind';
 	}
 	if ( ! in_array( $creative['format'], $zones[ $flight['zone'] ]['formats'], true ) ) {
 		return 'format';
+	}
+	// A standard creative with every field its format needs, or a custom one
+	// with something to see: an empty or linkless one never fills a zone.
+	if ( ! Creative\deliverable( $creative ) ) {
+		return 'kind';
 	}
 	if ( 1 !== count( $creative['sponsors'] ) ) {
 		return 'sponsor';
@@ -316,7 +320,8 @@ function creative( int $message_id ): ?array {
  * @return array{v: int, built: int, key: string, count: bool, flights: list<array<mixed>>}
  */
 function build( int $now ): array {
-	$flights   = Schedule\load();
+	// Only published flights can show, so only they are read: every one.
+	$flights   = Schedule\load( [ 'publish' ] );
 	$creatives = [];
 	foreach ( $flights as $flight ) {
 		if ( $flight['parent'] > 0 && ! isset( $creatives[ $flight['parent'] ] ) ) {
