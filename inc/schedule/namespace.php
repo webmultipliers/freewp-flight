@@ -125,11 +125,11 @@ function problems( array $flight, array $others, array $zones, array $targets ):
 	$problems = [];
 
 	if ( 0 === $flight['parent'] ) {
-		$problems[] = __( 'No sponsorship is chosen.', 'freewp-flight' );
+		$problems[] = __( 'No creative is chosen.', 'freewp-flight' );
 	} elseif ( 'trash' === $flight['parent_status'] ) {
-		$problems[] = __( 'Its sponsorship is in the trash, so it never shows.', 'freewp-flight' );
+		$problems[] = __( 'Its creative is in the trash, so it never shows.', 'freewp-flight' );
 	} elseif ( 'publish' !== $flight['parent_status'] ) {
-		$problems[] = __( 'Its sponsorship is not published, so it doesn\'t show yet.', 'freewp-flight' );
+		$problems[] = __( 'Its creative is not published, so it doesn\'t show yet.', 'freewp-flight' );
 	}
 
 	$zone = null;

@@ -1,6 +1,6 @@
-// 0.3.0: the standard creative. A new sponsorship opens with one empty
-// text ad; its fields stop at their limits; the Creative panel and the
-// Sponsorships list say the same thing about what is wrong.
+// 0.3.0: the standard creative. A new creative opens with one empty
+// text ad; its fields stop at their limits; the Format panel and the
+// Creatives list say the same thing about what is wrong.
 const { test, expect } = require( '@playwright/test' );
 const { wp, logIn } = require( './helpers' );
 
@@ -27,12 +27,12 @@ test.afterAll( () => {
 } );
 
 /**
- * Open a new sponsorship and close the welcome guide.
+ * Open a new creative and close the welcome guide.
  *
  * @param {import('@playwright/test').Page} page The page.
  */
-async function newSponsorship( page ) {
-	await page.goto( '/wp-admin/post-new.php?post_type=flight_message' );
+async function newCreative( page ) {
+	await page.goto( '/wp-admin/post-new.php?post_type=flight_creative' );
 	await page.waitForFunction( () => window.wp?.data?.select( 'core/editor' )?.getCurrentPostId() );
 	await page.evaluate( () => {
 		window.wp.data.dispatch( 'core/preferences' ).set( 'core/edit-post', 'welcomeGuide', false );
@@ -53,7 +53,7 @@ async function textAdInputs( page ) {
 }
 
 /**
- * Show the sponsorship's own sidebar tab, where the Creative panel is.
+ * Show the creative's own sidebar tab, where the Format panel is.
  *
  * @param {import('@playwright/test').Page} page The page.
  * @return {import('@playwright/test').Locator} The panel.
@@ -62,7 +62,7 @@ async function creativePanel( page ) {
 	await page.locator( '.editor-sidebar [role="tab"]' ).first().click();
 	const panel = page.locator( '.flight-creative-panel' );
 	await expect( panel ).toBeVisible();
-	const toggle = panel.getByRole( 'button', { name: 'Creative' } );
+	const toggle = panel.getByRole( 'button', { name: 'Format' } );
 	if ( 'false' === await toggle.getAttribute( 'aria-expanded' ) ) {
 		await toggle.click();
 	}
@@ -86,9 +86,9 @@ async function save( page ) {
 	return postId;
 }
 
-test( 'a new sponsorship opens with one empty text ad and says what is missing', async ( { browser } ) => {
+test( 'a new creative opens with one empty text ad and says what is missing', async ( { browser } ) => {
 	const page = await logIn( browser );
-	await newSponsorship( page );
+	await newCreative( page );
 	const names = await page.evaluate( () => window.wp.data.select( 'core/block-editor' ).getBlocks().map( ( block ) => block.name ) );
 	expect( names ).toEqual( [ 'freewp-flight/text' ] );
 
@@ -103,14 +103,14 @@ test( 'a new sponsorship opens with one empty text ad and says what is missing',
 	] );
 } );
 
-test( 'only format blocks go in a sponsorship, and a text ad goes nowhere else', async ( { browser } ) => {
+test( 'only format blocks go in a creative, and a text ad goes nowhere else', async ( { browser } ) => {
 	const page = await logIn( browser );
-	await newSponsorship( page );
-	const inSponsorship = await page.evaluate( () => {
+	await newCreative( page );
+	const inCreative = await page.evaluate( () => {
 		const editor = window.wp.data.select( 'core/block-editor' );
 		return { paragraph: editor.canInsertBlockType( 'core/paragraph' ), textAd: editor.canInsertBlockType( 'freewp-flight/text' ) };
 	} );
-	expect( inSponsorship ).toEqual( { paragraph: false, textAd: true } );
+	expect( inCreative ).toEqual( { paragraph: false, textAd: true } );
 
 	await page.goto( '/wp-admin/post-new.php' );
 	await page.waitForFunction( () => window.wp?.data?.select( 'core/block-editor' ) );
@@ -123,7 +123,7 @@ test( 'only format blocks go in a sponsorship, and a text ad goes nowhere else',
 
 test( 'fields stop at their limits, and the panel and the list agree on problems', async ( { browser } ) => {
 	const page = await logIn( browser );
-	await newSponsorship( page );
+	await newCreative( page );
 	await page.locator( '.editor-post-title__input, iframe[name="editor-canvas"]' ).first().waitFor();
 	await page.evaluate( () => window.wp.data.dispatch( 'core/editor' ).editPost( { title: 'Vague text ad e2e' } ) );
 
@@ -147,19 +147,19 @@ test( 'fields stop at their limits, and the panel and the list agree on problems
 	expect( content ).toContain( '<!-- wp:freewp-flight/text' );
 	expect( content ).toContain( 'mailto:hello@example.com' );
 
-	await page.goto( '/wp-admin/edit.php?post_type=flight_message' );
+	await page.goto( '/wp-admin/edit.php?post_type=flight_creative' );
 	const row = page.locator( `#post-${ postId }` );
 	await expect( row.locator( '[data-flight-kind]' ) ).toHaveText( 'Standard: Text ad' );
 	const problems = row.locator( 'td.column-flight_problems' );
 	for ( const problem of expected ) {
 		await expect( problems ).toContainText( problem );
 	}
-	await expect( problems ).toContainText( 'A sponsorship is filed under exactly one sponsor.' );
+	await expect( problems ).toContainText( 'A creative is filed under exactly one sponsor.' );
 } );
 
 test( 'a complete text ad under one sponsor has no problems', async ( { browser } ) => {
 	const page = await logIn( browser );
-	await newSponsorship( page );
+	await newCreative( page );
 	await page.evaluate( () => window.wp.data.dispatch( 'core/editor' ).editPost( { title: 'Good text ad e2e' } ) );
 	const [ sponsored, desc, cta, url ] = await textAdInputs( page );
 	await sponsored.fill( 'Kinsta' );
@@ -172,7 +172,7 @@ test( 'a complete text ad under one sponsor has no problems', async ( { browser 
 
 	const postId = await save( page );
 	wp( `post term set ${ postId } flight_brand ${ sponsor } --by=id` );
-	await page.goto( '/wp-admin/edit.php?post_type=flight_message' );
+	await page.goto( '/wp-admin/edit.php?post_type=flight_creative' );
 	const row = page.locator( `#post-${ postId }` );
 	await expect( row.locator( '[data-flight-kind]' ) ).toHaveText( 'Standard: Text ad' );
 	await expect( row.locator( 'td.column-flight_problems' ) ).not.toContainText( 'is empty' );
@@ -181,7 +181,7 @@ test( 'a complete text ad under one sponsor has no problems', async ( { browser 
 
 test( 'two text ads make a custom creative', async ( { browser } ) => {
 	const page = await logIn( browser );
-	await newSponsorship( page );
+	await newCreative( page );
 	await page.evaluate( () => {
 		const { createBlock } = window.wp.blocks;
 		window.wp.data.dispatch( 'core/block-editor' ).insertBlocks( createBlock( 'freewp-flight/text' ) );

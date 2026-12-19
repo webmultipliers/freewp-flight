@@ -17,13 +17,13 @@ use Freewp\Flight\Records;
 final class RecordsTest extends TestCase {
 
 	public function test_every_door_to_the_records_is_a_record_route(): void {
-		foreach ( [ '/wp/v2/flight-messages', '/wp/v2/flight-messages/12', '/wp/v2/flight-messages/12/revisions/3', '/wp/v2/flight-messages/12/autosaves', '/wp/v2/flight-brands', '/wp/v2/flight-brands/4' ] as $route ) {
+		foreach ( [ '/wp/v2/flight-creatives', '/wp/v2/flight-creatives/12', '/wp/v2/flight-creatives/12/revisions/3', '/wp/v2/flight-creatives/12/autosaves', '/wp/v2/flight-brands', '/wp/v2/flight-brands/4' ] as $route ) {
 			$this->assertTrue( Records\is_record_route( $route ), $route );
 		}
 	}
 
 	public function test_other_routes_are_not(): void {
-		foreach ( [ '/wp/v2/posts', '/wp/v2/flight-messagesx', '/wp/v2/types/flight_message', '/blockstudio/v1/fn/freewp-flight/zone/count' ] as $route ) {
+		foreach ( [ '/wp/v2/posts', '/wp/v2/flight-creativesx', '/wp/v2/types/flight_creative', '/blockstudio/v1/fn/freewp-flight/zone/count' ] as $route ) {
 			$this->assertFalse( Records\is_record_route( $route ), $route );
 		}
 	}

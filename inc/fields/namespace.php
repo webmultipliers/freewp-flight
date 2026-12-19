@@ -4,7 +4,7 @@
  *
  * A flight's schedule is entered in Meta Box field panels and stored as
  * plain post meta under Schedule\KEYS, so it reads with get_post_meta() and
- * survives Meta Box being switched off. The sponsorship is the flight's
+ * survives Meta Box being switched off. The creative is the flight's
  * parent. Nothing is filled in: every field starts empty, and what is saved
  * is what was chosen.
  *
@@ -32,7 +32,7 @@ use Freewp\Flight\Zones;
 const WEBSITE = 'flight_website';
 
 /**
- * The most sponsorships offered in a flight's Sponsorship field.
+ * The most creatives offered in a flight's Creative field.
  */
 const LIMIT = 200;
 
@@ -177,13 +177,13 @@ function meta_boxes( array $boxes ): array {
 		'priority'   => 'high',
 		'fields'     => [
 			[
-				'id'          => 'flight_sponsorship',
-				'name'        => __( 'Sponsorship', 'freewp-flight' ),
+				'id'          => 'flight_creative',
+				'name'        => __( 'Creative', 'freewp-flight' ),
 				'type'        => 'post',
-				'post_type'   => [ Records\MESSAGE ],
+				'post_type'   => [ Records\CREATIVE ],
 				'parent'      => true,
 				'field_type'  => 'select',
-				'placeholder' => __( 'Choose a sponsorship', 'freewp-flight' ),
+				'placeholder' => __( 'Choose a creative', 'freewp-flight' ),
 				'query_args'  => [
 					'post_status'    => [ 'publish', 'future', 'draft', 'pending', 'private' ],
 					'posts_per_page' => LIMIT,

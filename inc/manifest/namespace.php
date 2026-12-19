@@ -77,7 +77,7 @@ const ROUTE          = '/manifest';
 function bootstrap(): void {
 	add_action( 'rest_api_init', __NAMESPACE__ . '\\register_route' );
 
-	add_action( 'save_post_' . Records\MESSAGE, __NAMESPACE__ . '\\mark' );
+	add_action( 'save_post_' . Records\CREATIVE, __NAMESPACE__ . '\\mark' );
 	add_action( 'save_post_' . Records\PLACEMENT, __NAMESPACE__ . '\\mark' );
 	add_action( 'save_post_' . Records\ORDER, __NAMESPACE__ . '\\mark' );
 	add_action( 'deleted_post', __NAMESPACE__ . '\\on_deleted_post', 10, 2 );
@@ -133,19 +133,19 @@ function window( string $starts, string $ends, DateTimeZone $zone ): ?array {
  * listed. Pure.
  *
  * @param flight_array $flight The flight.
- * @param array{kind: string, format: string, fields: array<string, string>, sponsors: list<array{slug: string, name: string}>}|null $creative Its sponsorship's creative and sponsors.
+ * @param array{kind: string, format: string, fields: array<string, string>, sponsors: list<array{slug: string, name: string}>}|null $creative What its creative holds, and its sponsors.
  * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones Registered zones by slug.
  * @param array<int, string> $targets Taxonomy of each term a flight may name, by term ID.
  * @param DateTimeZone       $zone    The site's time zone.
  * @param int                $now     Unix time.
- * @return string draft, sponsorship, order, zone, target, tier, weight, dates, ended, later, creative, format, sponsor, or empty.
+ * @return string draft, creative, order, zone, target, tier, weight, dates, ended, later, kind, format, sponsor, or empty.
  */
 function verdict( array $flight, ?array $creative, array $zones, array $targets, DateTimeZone $zone, int $now ): string {
 	if ( 'publish' !== $flight['status'] ) {
 		return 'draft';
 	}
 	if ( 0 === $flight['parent'] || 'publish' !== $flight['parent_status'] ) {
-		return 'sponsorship';
+		return 'creative';
 	}
 	if ( '' !== $flight['gate'] ) {
 		return 'order';
@@ -178,7 +178,7 @@ function verdict( array $flight, ?array $creative, array $zones, array $targets,
 	}
 
 	if ( null === $creative || 'standard' !== $creative['kind'] ) {
-		return 'creative';
+		return 'kind';
 	}
 	if ( ! in_array( $creative['format'], $zones[ $flight['zone'] ]['formats'], true ) ) {
 		return 'format';
@@ -197,12 +197,12 @@ function verdict( array $flight, ?array $creative, array $zones, array $targets,
  * address: the saved content is never changed.
  *
  * @param list<flight_array> $flights Every flight.
- * @param array<int, array{kind: string, format: string, fields: array<string, string>, sponsors: list<array{slug: string, name: string}>}> $creatives Creative and sponsors by sponsorship ID.
+ * @param array<int, array{kind: string, format: string, fields: array<string, string>, sponsors: list<array{slug: string, name: string}>}> $creatives What each creative holds and its sponsors, by creative ID.
  * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones Registered zones by slug.
  * @param array<int, string> $targets Taxonomy of each term a flight may name, by term ID.
  * @param DateTimeZone       $zone    The site's time zone.
  * @param int                $now     Unix time.
- * @return list<array{id: int, zone: string, target: int|string, from: int, to: int, tier: string, weight: int, sponsorship: int, sponsor: string, name: string, format: string, fields: array<string, string>}>
+ * @return list<array{id: int, zone: string, target: int|string, from: int, to: int, tier: string, weight: int, creative: int, sponsor: string, name: string, format: string, fields: array<string, string>}>
  */
 function entries( array $flights, array $creatives, array $zones, array $targets, DateTimeZone $zone, int $now ): array {
 	$entries = [];
@@ -230,7 +230,7 @@ function entries( array $flights, array $creatives, array $zones, array $targets
 			'to'          => $window['to'],
 			'tier'        => $flight['tier'],
 			'weight'      => (int) $flight['weight'],
-			'sponsorship' => $flight['parent'],
+			'creative' => $flight['parent'],
 			'sponsor'     => $creative['sponsors'][0]['slug'],
 			'name'        => $creative['sponsors'][0]['name'],
 			'format'      => $creative['format'],
@@ -252,14 +252,14 @@ function key( int $built ): string {
 }
 
 /**
- * A sponsorship's creative and sponsors, as entries() reads them.
+ * What a creative holds and its sponsors, as entries() reads them.
  *
- * @param int $message_id The sponsorship.
+ * @param int $message_id The creative.
  * @return array{kind: string, format: string, fields: array<string, string>, sponsors: list<array{slug: string, name: string}>}|null
  */
 function creative( int $message_id ): ?array {
 	$post = get_post( $message_id );
-	if ( ! $post instanceof WP_Post || Records\MESSAGE !== $post->post_type ) {
+	if ( ! $post instanceof WP_Post || Records\CREATIVE !== $post->post_type ) {
 		return null;
 	}
 
@@ -428,7 +428,7 @@ function flush(): void {
  */
 function on_deleted_post( int $post_id, WP_Post $post ): void {
 	unset( $post_id );
-	if ( in_array( $post->post_type, [ Records\MESSAGE, Records\PLACEMENT, Records\ORDER ], true ) ) {
+	if ( in_array( $post->post_type, [ Records\CREATIVE, Records\PLACEMENT, Records\ORDER ], true ) ) {
 		mark();
 	}
 }
@@ -448,7 +448,7 @@ function on_meta( int|array $meta_id, int $post_id, string $meta_key ): void {
 }
 
 /**
- * A sponsorship or an order was filed under a sponsor.
+ * A creative or an order was filed under a sponsor.
  *
  * @param int                    $object_id The post.
  * @param array<int, int|string> $terms     The terms.

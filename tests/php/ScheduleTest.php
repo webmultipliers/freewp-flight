@@ -118,8 +118,8 @@ final class ScheduleTest extends TestCase {
 		$this->assertSame( [], $this->problems( [ 'zone' => 'footer', 'target' => 'any' ] ) );
 	}
 
-	public function test_sponsorship_problems(): void {
-		$this->assertStringContainsString( 'No sponsorship', $this->problems( [ 'parent' => 0 ] )[0] );
+	public function test_creative_problems(): void {
+		$this->assertStringContainsString( 'No creative', $this->problems( [ 'parent' => 0 ] )[0] );
 		$this->assertStringContainsString( 'trash', $this->problems( [ 'parent_status' => 'trash' ] )[0] );
 		$this->assertStringContainsString( 'not published', $this->problems( [ 'parent_status' => 'draft' ] )[0] );
 	}

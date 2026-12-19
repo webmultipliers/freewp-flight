@@ -137,12 +137,12 @@ function payment_labels(): array {
  * - Paid and Exclusive flights need an order, of kind paid or comp.
  * - A House flight may run without one.
  * - Any linked order must exist, be published and be Authorized, and be
- *   filed under a sponsor of the flight's sponsorship.
+ *   filed under a sponsor of the flight's creative.
  *
  * @param string        $tier     The flight's tier.
  * @param int           $order_id The order the flight names, or 0.
  * @param order_array|null $order    That order, or null when it doesn't exist.
- * @param int[]         $sponsors The sponsors of the flight's sponsorship.
+ * @param int[]         $sponsors The sponsors of the flight's creative.
  * @return string '', or missing, gone, trash, unpublished, unauthorized, kind, sponsor.
  */
 function gate( string $tier, int $order_id, ?array $order, array $sponsors ): string {
@@ -186,7 +186,7 @@ function gate_problem( string $gate ): string {
 		'unpublished'  => __( 'Its order is not published, so it doesn\'t show yet.', 'freewp-flight' ),
 		'unauthorized' => __( 'Its order is not Authorized, so it doesn\'t show.', 'freewp-flight' ),
 		'kind'         => __( 'A Paid or Exclusive flight needs a Paid or Comp order. Its order is another kind, so it never shows.', 'freewp-flight' ),
-		'sponsor'      => __( 'Its order belongs to a different sponsor than its sponsorship, so it never shows.', 'freewp-flight' ),
+		'sponsor'      => __( 'Its order belongs to a different sponsor than its creative, so it never shows.', 'freewp-flight' ),
 	];
 
 	return $problems[ $gate ] ?? '';
@@ -296,7 +296,7 @@ function meta( int $post_id, string $key ): string {
 /**
  * The sponsors a record is filed under.
  *
- * @param int $post_id A sponsorship or an order.
+ * @param int $post_id A creative or an order.
  * @return list<int>
  */
 function sponsors( int $post_id ): array {

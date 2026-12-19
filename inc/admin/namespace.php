@@ -28,10 +28,12 @@ const CAPABILITY = 'manage_options';
  * Hook in.
  */
 function bootstrap(): void {
-	// Before WordPress adds the record types' own entries at 10, so Overview comes first.
+	// Before WordPress adds Creatives and Flights at 10, so the menu reads
+	// Overview, Sponsors, Orders, Creatives, Flights: who, the deal, what
+	// is shown, where and when.
 	add_action( 'admin_menu', __NAMESPACE__ . '\\register_menu', 9 );
-	add_action( 'admin_menu', __NAMESPACE__ . '\\register_sponsors', 11 );
-	add_action( 'admin_menu', __NAMESPACE__ . '\\register_orders', 12 );
+	add_action( 'admin_menu', __NAMESPACE__ . '\\register_sponsors', 9 );
+	add_action( 'admin_menu', __NAMESPACE__ . '\\register_orders', 9 );
 	add_filter( 'parent_file', __NAMESPACE__ . '\\sponsors_parent' );
 }
 
@@ -41,11 +43,11 @@ function bootstrap(): void {
  * @return non-falsy-string
  */
 function sponsors_slug(): string {
-	return 'edit-tags.php?taxonomy=' . Records\BRAND . '&post_type=' . Records\MESSAGE;
+	return 'edit-tags.php?taxonomy=' . Records\BRAND . '&post_type=' . Records\CREATIVE;
 }
 
 /**
- * Add Sponsors after Flights and Sponsorships.
+ * Add Sponsors after Overview.
  */
 function register_sponsors(): void {
 	add_submenu_page(

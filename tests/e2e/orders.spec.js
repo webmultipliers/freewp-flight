@@ -81,7 +81,7 @@ test.beforeAll( () => {
 	sponsor = id( wp( 'term create flight_brand "Rocket e2e" --porcelain' ) );
 	other = id( wp( 'term create flight_brand "Other e2e" --porcelain' ) );
 	made.terms.push( [ 'flight_brand', sponsor ], [ 'flight_brand', other ] );
-	message = id( wp( 'post create --post_type=flight_message --post_status=publish --post_title="Rocket text ad e2e" --porcelain' ) );
+	message = id( wp( 'post create --post_type=flight_creative --post_status=publish --post_title="Rocket text ad e2e" --porcelain' ) );
 	made.messages.push( message );
 	wp( `post term set ${ message } flight_brand ${ sponsor } --by=id` );
 } );
@@ -316,6 +316,6 @@ test( 'an order with flights can be trashed but not deleted, and its flights say
 
 test( 'a sponsor with orders can not be deleted', async ( { browser } ) => {
 	const page = await logIn( browser );
-	await page.goto( '/wp-admin/edit-tags.php?taxonomy=flight_brand&post_type=flight_message' );
+	await page.goto( '/wp-admin/edit-tags.php?taxonomy=flight_brand&post_type=flight_creative' );
 	await expect( page.locator( `#tag-${ other } .row-actions .delete` ) ).toHaveCount( 0 );
 } );

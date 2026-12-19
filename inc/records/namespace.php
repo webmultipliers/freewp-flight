@@ -1,22 +1,22 @@
 <?php
 /**
- * Flight's records: sponsors, sponsorships, flights and orders.
+ * Flight's records: sponsors, creatives, flights and orders.
  *
- * - A sponsor is a term in FLIGHT_BRAND, filed on sponsorships.
- * - A sponsorship is a FLIGHT_MESSAGE post; its block editor content is the
+ * - A sponsor is a term in FLIGHT_BRAND, filed on creatives.
+ * - A creative is a FLIGHT_CREATIVE post; its block editor content is the
  *   creative.
- * - A flight is a FLIGHT_PLACEMENT post, the child of its sponsorship, with
+ * - A flight is a FLIGHT_PLACEMENT post, the child of its creative, with
  *   its schedule in post meta (inc/fields).
  * - An order is a FLIGHT_ORDER post filed under its sponsor, with its terms
  *   in post meta (inc/orders). A flight links to it by ID.
  *
  * The record type names are permanent and stored in the database. They say
  * "flight" and never "sponsor" or "ad", because blocker lists match those
- * words, and the block editor would then fail to load a sponsorship for an
+ * words, and the block editor would then fail to load a creative for an
  * administrator with a blocker on.
  *
  * Records are private: no public pages, archives, search or sitemap. The
- * block editor needs sponsorships and sponsors in the REST API, where
+ * block editor needs creatives and sponsors in the REST API, where
  * WordPress lets anyone read what is published, so every route of Flight's
  * records answers only administrators.
  *
@@ -37,9 +37,9 @@ use WP_REST_Server;
 const BRAND = 'flight_brand';
 
 /**
- * The sponsorship post type.
+ * The creative post type.
  */
-const MESSAGE = 'flight_message';
+const CREATIVE = 'flight_creative';
 
 /**
  * The flight post type.
@@ -59,7 +59,7 @@ const CAPABILITY = 'manage_options';
 /**
  * REST bases of Flight's records. Only administrators reach them.
  */
-const REST_BASES = [ 'flight-messages', 'flight-brands', 'flight-orders' ];
+const REST_BASES = [ 'flight-creatives', 'flight-brands', 'flight-orders' ];
 
 /**
  * Hook in.
@@ -104,7 +104,33 @@ function register(): void {
 		'capabilities'        => post_capabilities(),
 	];
 
-	// Flights first, so the menu lists Flights before Sponsorships.
+	// Creatives first, so the menu lists Creatives before Flights.
+	register_post_type(
+		CREATIVE,
+		$private + [
+			'labels'       => [
+				'name'               => __( 'Creatives', 'freewp-flight' ),
+				'singular_name'      => __( 'Creative', 'freewp-flight' ),
+				'add_new'            => __( 'Add creative', 'freewp-flight' ),
+				'add_new_item'       => __( 'Add creative', 'freewp-flight' ),
+				'edit_item'          => __( 'Edit creative', 'freewp-flight' ),
+				'new_item'           => __( 'New creative', 'freewp-flight' ),
+				'search_items'       => __( 'Search creatives', 'freewp-flight' ),
+				'not_found'          => __( 'No creatives yet.', 'freewp-flight' ),
+				'not_found_in_trash' => __( 'No creatives in the trash.', 'freewp-flight' ),
+				'all_items'          => __( 'Creatives', 'freewp-flight' ),
+				'menu_name'          => __( 'Creatives', 'freewp-flight' ),
+			],
+			'description'  => __( 'A sponsor\'s creative. What is built in the editor is what is served.', 'freewp-flight' ),
+			'show_in_menu' => 'flight',
+			'show_in_rest' => true,
+			'rest_base'    => 'flight-creatives',
+			'supports'     => [ 'title', 'editor', 'revisions' ],
+			'taxonomies'   => [ BRAND ],
+		]
+	);
+
+	// Orders have no REST route at all: they are edited on the classic screen.
 	register_post_type(
 		PLACEMENT,
 		$private + [
@@ -121,39 +147,13 @@ function register(): void {
 				'all_items'          => __( 'Flights', 'freewp-flight' ),
 				'menu_name'          => __( 'Flights', 'freewp-flight' ),
 			],
-			'description'  => __( 'One placing of a sponsorship: a zone, a target, dates, a tier and a weight.', 'freewp-flight' ),
+			'description'  => __( 'One placing of a creative: a zone, a target, dates, a tier and a weight.', 'freewp-flight' ),
 			'show_in_menu' => 'flight',
 			'show_in_rest' => false,
 			'supports'     => [ 'title' ],
 		]
 	);
 
-	register_post_type(
-		MESSAGE,
-		$private + [
-			'labels'       => [
-				'name'               => __( 'Sponsorships', 'freewp-flight' ),
-				'singular_name'      => __( 'Sponsorship', 'freewp-flight' ),
-				'add_new'            => __( 'Add sponsorship', 'freewp-flight' ),
-				'add_new_item'       => __( 'Add sponsorship', 'freewp-flight' ),
-				'edit_item'          => __( 'Edit sponsorship', 'freewp-flight' ),
-				'new_item'           => __( 'New sponsorship', 'freewp-flight' ),
-				'search_items'       => __( 'Search sponsorships', 'freewp-flight' ),
-				'not_found'          => __( 'No sponsorships yet.', 'freewp-flight' ),
-				'not_found_in_trash' => __( 'No sponsorships in the trash.', 'freewp-flight' ),
-				'all_items'          => __( 'Sponsorships', 'freewp-flight' ),
-				'menu_name'          => __( 'Sponsorships', 'freewp-flight' ),
-			],
-			'description'  => __( 'A sponsor\'s creative. What is built in the editor is what is served.', 'freewp-flight' ),
-			'show_in_menu' => 'flight',
-			'show_in_rest' => true,
-			'rest_base'    => 'flight-messages',
-			'supports'     => [ 'title', 'editor', 'revisions' ],
-			'taxonomies'   => [ BRAND ],
-		]
-	);
-
-	// Orders have no REST route at all: they are edited on the classic screen.
 	register_post_type(
 		ORDER,
 		$private + [
@@ -181,7 +181,7 @@ function register(): void {
 
 	register_taxonomy(
 		BRAND,
-		[ MESSAGE, ORDER ],
+		[ CREATIVE, ORDER ],
 		[
 			'labels'             => [
 				'name'          => __( 'Sponsors', 'freewp-flight' ),
@@ -196,7 +196,7 @@ function register(): void {
 				'menu_name'     => __( 'Sponsors', 'freewp-flight' ),
 				'back_to_items' => __( 'Back to sponsors', 'freewp-flight' ),
 			],
-			'description'        => __( 'The organizations behind sponsorships.', 'freewp-flight' ),
+			'description'        => __( 'The organizations behind creatives.', 'freewp-flight' ),
 			'public'             => false,
 			'publicly_queryable' => false,
 			'show_ui'            => true,
@@ -204,7 +204,7 @@ function register(): void {
 			'show_in_nav_menus'  => false,
 			'show_tagcloud'      => false,
 			'show_in_quick_edit' => true,
-			// An order's sponsor is chosen in its Meta Box panel; a sponsorship's in the block editor's own panel.
+			// An order's sponsor is chosen in its Meta Box panel; a creative's in the block editor's own panel.
 			'meta_box_cb'        => false,
 			'show_admin_column'  => true,
 			'show_in_rest'       => true,
@@ -225,7 +225,7 @@ function register(): void {
 /**
  * Whether a REST route belongs to Flight's records. Pure.
  *
- * @param string $route A REST route, such as /wp/v2/flight-messages/12/autosaves.
+ * @param string $route A REST route, such as /wp/v2/flight-creatives/12/autosaves.
  */
 function is_record_route( string $route ): bool {
 	return 1 === preg_match( '#^/wp/v2/(' . implode( '|', array_map( 'preg_quote', REST_BASES ) ) . ')(/|$)#', $route );
@@ -256,9 +256,9 @@ function guard_rest( mixed $result, WP_REST_Server $server, WP_REST_Request $req
 }
 
 /**
- * Whether any flight, trashed ones included, points at a sponsorship.
+ * Whether any flight, trashed ones included, points at a creative.
  *
- * @param int $message_id The sponsorship.
+ * @param int $message_id The creative.
  */
 function has_flights( int $message_id ): bool {
 	$found = get_posts(
@@ -277,7 +277,7 @@ function has_flights( int $message_id ): bool {
 }
 
 /**
- * A sponsorship or an order with flights can be trashed but never deleted
+ * A creative or an order with flights can be trashed but never deleted
  * for good.
  *
  * @param WP_Post|false|null $delete Whether to go ahead; null to let WordPress decide.
@@ -285,7 +285,7 @@ function has_flights( int $message_id ): bool {
  * @return WP_Post|false|null
  */
 function guard_delete_post( WP_Post|false|null $delete, WP_Post $post ): WP_Post|false|null {
-	if ( MESSAGE === $post->post_type && has_flights( $post->ID ) ) {
+	if ( CREATIVE === $post->post_type && has_flights( $post->ID ) ) {
 		return false;
 	}
 	if ( ORDER === $post->post_type && Orders\has_flights( $post->ID ) ) {
@@ -296,7 +296,7 @@ function guard_delete_post( WP_Post|false|null $delete, WP_Post $post ): WP_Post
 }
 
 /**
- * A sponsor that has sponsorships or orders can't be deleted.
+ * A sponsor that has creatives or orders can't be deleted.
  *
  * @param string[] $caps    Primitive capabilities required.
  * @param string   $cap     The capability checked.
@@ -317,7 +317,7 @@ function guard_delete_term( array $caps, string $cap, int $user_id, array $args 
 		return $caps;
 	}
 
-	// Term relationships remain for drafts and trashed sponsorships too.
+	// Term relationships remain for drafts and trashed creatives too.
 	$used = get_objects_in_term( $term->term_id, BRAND );
 
 	return is_array( $used ) && [] === $used ? $caps : [ 'do_not_allow' ];

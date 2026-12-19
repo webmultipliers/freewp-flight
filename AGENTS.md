@@ -7,7 +7,7 @@ code wins: fix this file in the same pull request.
 ## What this is
 
 Flight is FreeWP's own sponsorship engine: a WordPress plugin that keeps
-sponsors, sponsorships, orders and flights, decides in the browser what fills each
+sponsors, creatives, orders and flights, decides in the browser what fills each
 zone the theme places, counts served and viewable impressions and clicks
 first-party, and reports on them. No ad network, no outside script, no
 cookies. The theme (`webmultipliers/freewp-theme`) places zones and styles
@@ -26,7 +26,7 @@ them; Flight owns everything else.
   fills it and the hourly job (`cron.php`) that rebuilds the manifest.
 - `blocks/` holds Flight's format blocks (Blockstudio folders, names
   `freewp-flight/<format>`, field names from IAB OpenRTB Native 1.2's assets);
-  `inc/creative/` registers them and decides whether a sponsorship's
+  `inc/creative/` registers them and decides whether a creative's
   content is a standard or a custom creative.
 - Requires WordPress 7.1+, PHP 8.2+, Blockstudio 7.7.15+ (the theme's
   bundled copy) and Meta Box. Without one of them Flight runs nothing and
@@ -47,7 +47,7 @@ them; Flight owns everything else.
 | Change which flights the manifest lists, when it is rebuilt, or its address | `inc/manifest/namespace.php` (`window()`, `verdict()` and `entries()` are pure) | `tests/php/ManifestTest.php`, `tests/e2e/delivery.spec.js`; the spec's appendix, part 3: raise `Manifest\FORMAT` and the script's `VERSION` together when its shape changes |
 | Change how a zone is decided, filled or closed | `blocks/zone/zone.view.js` (`decide()`, `pool()` and `eligible()` are exported and pure) | `tests/js/decide.test.mjs` (`npm run test:unit`), `tests/e2e/delivery.spec.js` |
 | Change what a zone prints into the page | `blocks/zone/index.php`, `inc/delivery/namespace.php` | the spec's appendix, part 2: the `data-flight-*` hooks are the contract with the theme |
-| Change the Flights, Sponsorships, Orders or Sponsors lists | `inc/lists/namespace.php` | `tests/e2e/records.spec.js` |
+| Change the Flights, Creatives, Orders or Sponsors lists | `inc/lists/namespace.php` | `tests/e2e/records.spec.js` |
 | Change how a theme registers zones | `inc/zones/namespace.php`, `inc/functions.php` | the spec's appendix; it is the contract with the theme |
 | Change the status line (wp-admin and `wp flight status`) | `inc/status/namespace.php` | `tests/php/StatusTest.php` |
 | Change what Flight needs | `inc/dependencies/namespace.php` | the versions in `.github/workflows/ci.yml` |
@@ -76,7 +76,7 @@ them; Flight owns everything else.
 8. One version everywhere: the plugin header, `Freewp\Flight\VERSION` and
    the top entry of `CHANGELOG.md`. The check fails when they differ.
 9. Names stored in the database never change: post types
-   `flight_message` (sponsorships), `flight_placement` (flights) and
+   `flight_creative` (creatives), `flight_placement` (flights) and
    `flight_order` (orders), taxonomy `flight_brand` (sponsors), the meta
    keys in `Schedule\KEYS`, `Orders\KEYS`, `Orders\LINK` and
    `Fields\WEBSITE`, the values in `Orders\KINDS`, `STATES` and

@@ -1,6 +1,6 @@
 <?php
 /**
- * Reading a sponsorship's blocks, and what is wrong with a creative.
+ * Reading a creative's blocks, and what is wrong with a creative.
  *
  * @package freewp-flight
  */
