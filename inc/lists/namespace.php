@@ -1,0 +1,406 @@
+<?php
+/**
+ * The Flights, Sponsorships and Sponsors lists, and the warnings on the
+ * edit screens.
+ *
+ * Every key field has a column, so the schedule can be audited without
+ * opening a record. Problems (Schedule\problems()) show in the Flights list
+ * and above the flight's edit screen; they never stop a save.
+ *
+ * @package freewp-flight
+ */
+
+namespace Freewp\Flight\Lists;
+
+use Freewp\Flight\Fields;
+use Freewp\Flight\Records;
+use Freewp\Flight\Schedule;
+use Freewp\Flight\Zones;
+use WP_Query;
+
+/**
+ * Hook in.
+ */
+function bootstrap(): void {
+	add_filter( 'manage_' . Records\PLACEMENT . '_posts_columns', __NAMESPACE__ . '\\flight_columns' );
+	add_action( 'manage_' . Records\PLACEMENT . '_posts_custom_column', __NAMESPACE__ . '\\flight_cell', 10, 2 );
+	add_filter( 'manage_edit-' . Records\PLACEMENT . '_sortable_columns', __NAMESPACE__ . '\\flight_sortable' );
+	add_action( 'restrict_manage_posts', __NAMESPACE__ . '\\flight_filters' );
+	add_action( 'pre_get_posts', __NAMESPACE__ . '\\flight_query' );
+
+	add_filter( 'manage_' . Records\MESSAGE . '_posts_columns', __NAMESPACE__ . '\\message_columns' );
+	add_action( 'manage_' . Records\MESSAGE . '_posts_custom_column', __NAMESPACE__ . '\\message_cell', 10, 2 );
+
+	add_filter( 'manage_edit-' . Records\BRAND . '_columns', __NAMESPACE__ . '\\brand_columns' );
+	add_filter( 'manage_' . Records\BRAND . '_custom_column', __NAMESPACE__ . '\\brand_cell', 10, 3 );
+
+	add_action( 'admin_notices', __NAMESPACE__ . '\\edit_screen_notice' );
+}
+
+/**
+ * The flights and targets this request's checks run against, read once.
+ *
+ * @return array{flights: list<array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string}>, targets: array<int, string>}
+ */
+function context(): array {
+	return Context::get();
+}
+
+/**
+ * One flight's problems.
+ *
+ * @param int $post_id The flight.
+ * @return list<string>
+ */
+function flight_problems( int $post_id ): array {
+	$post = get_post( $post_id );
+	if ( ! $post instanceof \WP_Post ) {
+		return [];
+	}
+	$context = context();
+
+	return Schedule\problems( Schedule\from_post( $post ), $context['flights'], Zones\all(), $context['targets'] );
+}
+
+/**
+ * The Flights list's columns.
+ *
+ * @param array<string, string> $columns WordPress's columns.
+ * @return array<string, string>
+ */
+function flight_columns( array $columns ): array {
+	return [
+		'cb'                 => $columns['cb'] ?? '',
+		'title'              => __( 'Flight', 'freewp-flight' ),
+		'flight_sponsor'     => __( 'Sponsor', 'freewp-flight' ),
+		'flight_sponsorship' => __( 'Sponsorship', 'freewp-flight' ),
+		'flight_zone'        => __( 'Zone', 'freewp-flight' ),
+		'flight_target'      => __( 'Target', 'freewp-flight' ),
+		'flight_tier'        => __( 'Tier', 'freewp-flight' ),
+		'flight_weight'      => __( 'Weight', 'freewp-flight' ),
+		'flight_starts'      => __( 'Starts', 'freewp-flight' ),
+		'flight_ends'        => __( 'Ends', 'freewp-flight' ),
+		'flight_state'       => __( 'State', 'freewp-flight' ),
+		'flight_problems'    => __( 'Problems', 'freewp-flight' ),
+		'flight_changed'     => __( 'Last changed', 'freewp-flight' ),
+	];
+}
+
+/**
+ * The sponsor names a sponsorship is filed under.
+ *
+ * @param int $message_id The sponsorship.
+ */
+function sponsor_names( int $message_id ): string {
+	$terms = get_the_terms( $message_id, Records\BRAND );
+	if ( ! is_array( $terms ) ) {
+		return '';
+	}
+	$names = [];
+	foreach ( $terms as $term ) {
+		$names[] = $term->name;
+	}
+	return implode( ', ', $names );
+}
+
+/**
+ * Who changed a record last, and when.
+ *
+ * @param \WP_Post $post The record.
+ */
+function changed( \WP_Post $post ): string {
+	$user_id = get_post_meta( $post->ID, '_edit_last', true );
+	$user    = is_numeric( $user_id ) ? get_userdata( (int) $user_id ) : false;
+	$date    = get_option( 'date_format' );
+	$time    = get_option( 'time_format' );
+	$when    = get_post_modified_time( ( is_string( $date ) ? $date : 'Y-m-d' ) . ' ' . ( is_string( $time ) ? $time : 'H:i' ), false, $post );
+
+	return trim( ( $user instanceof \WP_User ? $user->display_name . ', ' : '' ) . ( is_string( $when ) ? $when : '' ), ', ' );
+}
+
+/**
+ * Print a cell of the Flights list.
+ *
+ * @param string $column  The column.
+ * @param int    $post_id The flight.
+ */
+function flight_cell( string $column, int $post_id ): void {
+	$post = get_post( $post_id );
+	if ( ! $post instanceof \WP_Post ) {
+		return;
+	}
+	$flight = Schedule\from_post( $post );
+
+	switch ( $column ) {
+		case 'flight_sponsor':
+			echo esc_html( $flight['parent'] > 0 ? sponsor_names( $flight['parent'] ) : '' );
+			break;
+
+		case 'flight_sponsorship':
+			if ( $flight['parent'] > 0 ) {
+				printf( '<a href="%1$s">%2$s</a>', esc_url( (string) get_edit_post_link( $flight['parent'] ) ), esc_html( get_the_title( $flight['parent'] ) ) );
+			}
+			break;
+
+		case 'flight_zone':
+			$zone = Zones\get( $flight['zone'] );
+			echo esc_html( null !== $zone ? $zone['label'] : $flight['zone'] );
+			break;
+
+		case 'flight_target':
+			echo esc_html( Fields\target_options()[ $flight['target'] ] ?? $flight['target'] );
+			break;
+
+		case 'flight_tier':
+			echo esc_html( Schedule\tier_labels()[ $flight['tier'] ] ?? $flight['tier'] );
+			break;
+
+		case 'flight_weight':
+		case 'flight_starts':
+		case 'flight_ends':
+			echo esc_html( $flight[ substr( $column, 7 ) ] );
+			break;
+
+		case 'flight_state':
+			$state = Schedule\state( $flight, Schedule\today() );
+			printf( '<span data-flight-state="%1$s">%2$s</span>', esc_attr( $state ), esc_html( Schedule\state_labels()[ $state ] ?? $state ) );
+			break;
+
+		case 'flight_problems':
+			$problems = flight_problems( $post_id );
+			if ( [] !== $problems ) {
+				echo '<ul class="flight-problems" style="margin:0">';
+				foreach ( $problems as $problem ) {
+					echo '<li>' . esc_html( $problem ) . '</li>';
+				}
+				echo '</ul>';
+			}
+			break;
+
+		case 'flight_changed':
+			echo esc_html( changed( $post ) );
+			break;
+	}
+}
+
+/**
+ * Sortable columns of the Flights list.
+ *
+ * @param array<string, string> $columns Sortable columns so far.
+ * @return array<string, string>
+ */
+function flight_sortable( array $columns ): array {
+	foreach ( [ 'zone', 'target', 'tier', 'weight', 'starts', 'ends' ] as $field ) {
+		$columns[ 'flight_' . $field ] = 'flight_' . $field;
+	}
+	$columns['flight_sponsorship'] = 'parent';
+	$columns['flight_changed']     = 'modified';
+	return $columns;
+}
+
+/**
+ * A filter value from the list's address, when it is one of the choices.
+ *
+ * @param string   $name    The query variable.
+ * @param string[] $choices What it may be.
+ */
+function filter_value( string $name, array $choices ): string {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list filter.
+	$value = isset( $_GET[ $name ] ) ? sanitize_key( wp_unslash( $_GET[ $name ] ) ) : '';
+	return in_array( $value, $choices, true ) ? $value : '';
+}
+
+/**
+ * Zone and tier filters above the Flights list.
+ *
+ * @param string $post_type The list's post type.
+ */
+function flight_filters( string $post_type ): void {
+	if ( Records\PLACEMENT !== $post_type ) {
+		return;
+	}
+
+	$zones = Fields\zone_options();
+	$zone  = filter_value( 'flight_zone', array_map( 'strval', array_keys( $zones ) ) );
+	echo '<label class="screen-reader-text" for="flight-filter-zone">' . esc_html__( 'Filter by zone', 'freewp-flight' ) . '</label>';
+	echo '<select name="flight_zone" id="flight-filter-zone"><option value="">' . esc_html__( 'All zones', 'freewp-flight' ) . '</option>';
+	foreach ( $zones as $slug => $label ) {
+		printf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( $slug ), selected( $zone, $slug, false ), esc_html( $label ) );
+	}
+	echo '</select>';
+
+	$tiers = Schedule\tier_labels();
+	$tier  = filter_value( 'flight_tier', array_keys( $tiers ) );
+	echo '<label class="screen-reader-text" for="flight-filter-tier">' . esc_html__( 'Filter by tier', 'freewp-flight' ) . '</label>';
+	echo '<select name="flight_tier" id="flight-filter-tier"><option value="">' . esc_html__( 'All tiers', 'freewp-flight' ) . '</option>';
+	foreach ( $tiers as $slug => $label ) {
+		printf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( $slug ), selected( $tier, $slug, false ), esc_html( $label ) );
+	}
+	echo '</select>';
+}
+
+/**
+ * Apply the Flights list's sorting and filters. wp-admin only.
+ *
+ * @param WP_Query $query The list's query.
+ */
+function flight_query( WP_Query $query ): void {
+	if ( ! is_admin() || ! $query->is_main_query() || Records\PLACEMENT !== $query->get( 'post_type' ) ) {
+		return;
+	}
+
+	$meta_query = [];
+	$zone       = filter_value( 'flight_zone', array_map( 'strval', array_keys( Zones\all() ) ) );
+	if ( '' !== $zone ) {
+		$meta_query[] = [
+			'key'   => Schedule\KEYS['zone'],
+			'value' => $zone,
+		];
+	}
+	$tier = filter_value( 'flight_tier', Schedule\TIERS );
+	if ( '' !== $tier ) {
+		$meta_query[] = [
+			'key'   => Schedule\KEYS['tier'],
+			'value' => $tier,
+		];
+	}
+	if ( [] !== $meta_query ) {
+		$query->set( 'meta_query', $meta_query ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- wp-admin list filter, never the front end.
+	}
+
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list filter.
+	$parent = isset( $_GET['flight_parent'] ) && is_scalar( $_GET['flight_parent'] ) ? absint( $_GET['flight_parent'] ) : 0;
+	if ( $parent > 0 ) {
+		$query->set( 'post_parent', $parent );
+	}
+
+	$orderby = $query->get( 'orderby' );
+	if ( is_string( $orderby ) && in_array( $orderby, array_values( Schedule\KEYS ), true ) ) {
+		$query->set( 'meta_key', $orderby ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- wp-admin list sorting, never the front end.
+		$query->set( 'orderby', Schedule\KEYS['weight'] === $orderby ? 'meta_value_num' : 'meta_value' );
+	}
+}
+
+/**
+ * The Sponsorships list's columns.
+ *
+ * @param array<string, string> $columns WordPress's columns.
+ * @return array<string, string>
+ */
+function message_columns( array $columns ): array {
+	unset( $columns['date'] );
+	$columns['flight_flights'] = __( 'Flights', 'freewp-flight' );
+	$columns['flight_changed'] = __( 'Last changed', 'freewp-flight' );
+	return $columns;
+}
+
+/**
+ * Print a cell of the Sponsorships list.
+ *
+ * @param string $column  The column.
+ * @param int    $post_id The sponsorship.
+ */
+function message_cell( string $column, int $post_id ): void {
+	if ( 'flight_changed' === $column ) {
+		$post = get_post( $post_id );
+		echo esc_html( $post instanceof \WP_Post ? changed( $post ) : '' );
+		return;
+	}
+	if ( 'flight_flights' !== $column ) {
+		return;
+	}
+
+	$counts = [];
+	$today  = Schedule\today();
+	foreach ( context()['flights'] as $flight ) {
+		if ( $flight['parent'] === $post_id ) {
+			$state            = Schedule\state( $flight, $today );
+			$counts[ $state ] = ( $counts[ $state ] ?? 0 ) + 1;
+		}
+	}
+	if ( [] === $counts ) {
+		esc_html_e( 'None', 'freewp-flight' );
+		return;
+	}
+
+	$parts  = [];
+	$labels = Schedule\state_labels();
+	foreach ( [ 'live', 'scheduled', 'ended', 'paused', 'draft' ] as $state ) {
+		if ( isset( $counts[ $state ] ) ) {
+			$parts[] = sprintf( '%1$s %2$d', $labels[ $state ], $counts[ $state ] );
+		}
+	}
+	printf(
+		'<a href="%1$s">%2$s</a>',
+		esc_url( add_query_arg( [
+			'post_type' => Records\PLACEMENT,
+			'flight_parent' => $post_id,
+		], admin_url( 'edit.php' ) ) ),
+		esc_html( implode( ', ', $parts ) )
+	);
+}
+
+/**
+ * The Sponsors list's columns.
+ *
+ * @param array<string, string> $columns WordPress's columns.
+ * @return array<string, string>
+ */
+function brand_columns( array $columns ): array {
+	unset( $columns['description'] );
+	$columns['flight_website'] = __( 'Website', 'freewp-flight' );
+	if ( isset( $columns['posts'] ) ) {
+		$columns['posts'] = __( 'Sponsorships', 'freewp-flight' );
+	}
+	return $columns;
+}
+
+/**
+ * A cell of the Sponsors list.
+ *
+ * @param string $content What is printed so far.
+ * @param string $column  The column.
+ * @param int    $term_id The sponsor.
+ */
+function brand_cell( string $content, string $column, int $term_id ): string {
+	if ( 'flight_website' !== $column ) {
+		return $content;
+	}
+	$website = get_term_meta( $term_id, Fields\WEBSITE, true );
+
+	return is_string( $website ) && '' !== $website ? esc_html( $website ) : $content;
+}
+
+/**
+ * Problems above a flight's or sponsorship's edit screen.
+ */
+function edit_screen_notice(): void {
+	$screen = get_current_screen();
+	if ( null === $screen || 'post' !== $screen->base || ! current_user_can( Records\CAPABILITY ) ) {
+		return;
+	}
+	$post = get_post();
+	if ( ! $post instanceof \WP_Post || 'auto-draft' === $post->post_status ) {
+		return;
+	}
+
+	$problems = [];
+	if ( Records\PLACEMENT === $screen->post_type ) {
+		$problems = flight_problems( $post->ID );
+	} elseif ( Records\MESSAGE === $screen->post_type ) {
+		$terms = get_the_terms( $post->ID, Records\BRAND );
+		if ( ! is_array( $terms ) || 1 !== count( $terms ) ) {
+			$problems[] = __( 'A sponsorship is filed under exactly one sponsor.', 'freewp-flight' );
+		}
+	}
+
+	if ( [] === $problems ) {
+		return;
+	}
+
+	echo '<div class="notice notice-warning" data-flight-problems><p><strong>' . esc_html__( 'Flight found problems. They don\'t stop a save.', 'freewp-flight' ) . '</strong></p><ul>';
+	foreach ( $problems as $problem ) {
+		echo '<li>' . esc_html( $problem ) . '</li>';
+	}
+	echo '</ul></div>';
+}

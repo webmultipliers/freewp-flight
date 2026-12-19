@@ -31,6 +31,11 @@ them; Flight owns everything else.
 | Anything | `docs/spec.md`, the section for the part you change | [Working rules](#working-rules) |
 | Add a feature | `freewp-flight.php`, `inc/namespace.php`, one existing feature | [PHP](#php) |
 | Change what an upgrade does to stored data | `inc/upgrade/namespace.php` | [Upgrades](#upgrades) |
+| Change the record types or who can reach them | `inc/records/namespace.php` | `tests/e2e/records.spec.js` |
+| Change a flight's or sponsor's fields | `inc/fields/namespace.php` (Meta Box panel, sponsor website) | `Schedule\KEYS` names the meta keys |
+| Change a flight's state or problems | `inc/schedule/namespace.php` (pure) | `tests/php/ScheduleTest.php` |
+| Change the Flights, Sponsorships or Sponsors lists | `inc/lists/namespace.php` | `tests/e2e/records.spec.js` |
+| Change how a theme registers zones | `inc/zones/namespace.php`, `inc/functions.php` | the spec's appendix; it is the contract with the theme |
 | Change the status line (wp-admin and `wp flight status`) | `inc/status/namespace.php` | `tests/php/StatusTest.php` |
 | Change what Flight needs | `inc/dependencies/namespace.php` | the versions in `.github/workflows/ci.yml` |
 | Change the post-deploy command | `inc/cli/class-command.php` | README, After a deploy |
@@ -57,7 +62,13 @@ them; Flight owns everything else.
 7. Counting happens only on production (`wp_get_environment_type()`).
 8. One version everywhere: the plugin header, `Freewp\Flight\VERSION` and
    the top entry of `CHANGELOG.md`. The check fails when they differ.
-9. Never loosen a check to get green. A `phpcs:ignore` names the sniff and
+9. Names stored in the database never change: post types
+   `flight_message` (sponsorships) and `flight_placement` (flights),
+   taxonomy `flight_brand` (sponsors), the meta keys in `Schedule\KEYS`
+   and `Fields\WEBSITE`, and zone slugs.
+10. Problems are warnings, never blocks: no field is required in a way that
+    stops a save. `Schedule\problems()` names what is wrong.
+11. Never loosen a check to get green. A `phpcs:ignore` names the sniff and
    says why. PHPStan has no baseline.
 
 ## PHP

@@ -1,0 +1,284 @@
+<?php
+/**
+ * Flight's records: sponsors, sponsorships and flights.
+ *
+ * - A sponsor is a term in FLIGHT_BRAND, filed on sponsorships.
+ * - A sponsorship is a FLIGHT_MESSAGE post; its block editor content is the
+ *   creative.
+ * - A flight is a FLIGHT_PLACEMENT post, the child of its sponsorship, with
+ *   its schedule in post meta (inc/fields).
+ *
+ * The record type names are permanent and stored in the database. They say
+ * "flight" and never "sponsor" or "ad", because blocker lists match those
+ * words, and the block editor would then fail to load a sponsorship for an
+ * administrator with a blocker on.
+ *
+ * Records are private: no public pages, archives, search or sitemap. The
+ * block editor needs sponsorships and sponsors in the REST API, where
+ * WordPress lets anyone read what is published, so every route of Flight's
+ * records answers only administrators.
+ *
+ * @package freewp-flight
+ */
+
+namespace Freewp\Flight\Records;
+
+use WP_Error;
+use WP_Post;
+use WP_REST_Request;
+use WP_REST_Server;
+
+/**
+ * The sponsor taxonomy.
+ */
+const BRAND = 'flight_brand';
+
+/**
+ * The sponsorship post type.
+ */
+const MESSAGE = 'flight_message';
+
+/**
+ * The flight post type.
+ */
+const PLACEMENT = 'flight_placement';
+
+/**
+ * The capability every record needs: administrators only.
+ */
+const CAPABILITY = 'manage_options';
+
+/**
+ * REST bases of Flight's records. Only administrators reach them.
+ */
+const REST_BASES = [ 'flight-messages', 'flight-brands' ];
+
+/**
+ * Hook in.
+ */
+function bootstrap(): void {
+	add_action( 'init', __NAMESPACE__ . '\\register' );
+	add_filter( 'rest_pre_dispatch', __NAMESPACE__ . '\\guard_rest', 10, 3 );
+	add_filter( 'pre_delete_post', __NAMESPACE__ . '\\guard_delete_post', 10, 2 );
+	add_filter( 'map_meta_cap', __NAMESPACE__ . '\\guard_delete_term', 10, 4 );
+}
+
+/**
+ * Every capability a post type checks, mapped to CAPABILITY.
+ *
+ * @return array<string, string>
+ */
+function post_capabilities(): array {
+	$caps = [];
+	foreach ( [ 'edit_post', 'read_post', 'delete_post', 'edit_posts', 'edit_others_posts', 'delete_posts', 'publish_posts', 'read_private_posts', 'read', 'delete_private_posts', 'delete_published_posts', 'delete_others_posts', 'edit_private_posts', 'edit_published_posts', 'create_posts' ] as $cap ) {
+		$caps[ $cap ] = CAPABILITY;
+	}
+	return $caps;
+}
+
+/**
+ * Register the sponsor taxonomy and the two post types.
+ */
+function register(): void {
+	$private = [
+		'public'              => false,
+		'publicly_queryable'  => false,
+		'exclude_from_search' => true,
+		'show_ui'             => true,
+		'show_in_nav_menus'   => false,
+		'show_in_admin_bar'   => false,
+		'has_archive'         => false,
+		'rewrite'             => false,
+		'query_var'           => false,
+		'can_export'          => true,
+		'delete_with_user'    => false,
+		'map_meta_cap'        => false,
+		'capabilities'        => post_capabilities(),
+	];
+
+	// Flights first, so the menu lists Flights before Sponsorships.
+	register_post_type(
+		PLACEMENT,
+		$private + [
+			'labels'       => [
+				'name'               => __( 'Flights', 'freewp-flight' ),
+				'singular_name'      => __( 'Flight', 'freewp-flight' ),
+				'add_new'            => __( 'Add flight', 'freewp-flight' ),
+				'add_new_item'       => __( 'Add flight', 'freewp-flight' ),
+				'edit_item'          => __( 'Edit flight', 'freewp-flight' ),
+				'new_item'           => __( 'New flight', 'freewp-flight' ),
+				'search_items'       => __( 'Search flights', 'freewp-flight' ),
+				'not_found'          => __( 'No flights yet.', 'freewp-flight' ),
+				'not_found_in_trash' => __( 'No flights in the trash.', 'freewp-flight' ),
+				'all_items'          => __( 'Flights', 'freewp-flight' ),
+				'menu_name'          => __( 'Flights', 'freewp-flight' ),
+			],
+			'description'  => __( 'One placing of a sponsorship: a zone, a target, dates, a tier and a weight.', 'freewp-flight' ),
+			'show_in_menu' => 'flight',
+			'show_in_rest' => false,
+			'supports'     => [ 'title' ],
+		]
+	);
+
+	register_post_type(
+		MESSAGE,
+		$private + [
+			'labels'       => [
+				'name'               => __( 'Sponsorships', 'freewp-flight' ),
+				'singular_name'      => __( 'Sponsorship', 'freewp-flight' ),
+				'add_new'            => __( 'Add sponsorship', 'freewp-flight' ),
+				'add_new_item'       => __( 'Add sponsorship', 'freewp-flight' ),
+				'edit_item'          => __( 'Edit sponsorship', 'freewp-flight' ),
+				'new_item'           => __( 'New sponsorship', 'freewp-flight' ),
+				'search_items'       => __( 'Search sponsorships', 'freewp-flight' ),
+				'not_found'          => __( 'No sponsorships yet.', 'freewp-flight' ),
+				'not_found_in_trash' => __( 'No sponsorships in the trash.', 'freewp-flight' ),
+				'all_items'          => __( 'Sponsorships', 'freewp-flight' ),
+				'menu_name'          => __( 'Sponsorships', 'freewp-flight' ),
+			],
+			'description'  => __( 'A sponsor\'s creative. What is built in the editor is what is served.', 'freewp-flight' ),
+			'show_in_menu' => 'flight',
+			'show_in_rest' => true,
+			'rest_base'    => 'flight-messages',
+			'supports'     => [ 'title', 'editor', 'revisions' ],
+			'taxonomies'   => [ BRAND ],
+		]
+	);
+
+	register_taxonomy(
+		BRAND,
+		[ MESSAGE ],
+		[
+			'labels'             => [
+				'name'          => __( 'Sponsors', 'freewp-flight' ),
+				'singular_name' => __( 'Sponsor', 'freewp-flight' ),
+				'search_items'  => __( 'Search sponsors', 'freewp-flight' ),
+				'all_items'     => __( 'All sponsors', 'freewp-flight' ),
+				'edit_item'     => __( 'Edit sponsor', 'freewp-flight' ),
+				'update_item'   => __( 'Update sponsor', 'freewp-flight' ),
+				'add_new_item'  => __( 'Add sponsor', 'freewp-flight' ),
+				'new_item_name' => __( 'New sponsor name', 'freewp-flight' ),
+				'not_found'     => __( 'No sponsors yet.', 'freewp-flight' ),
+				'menu_name'     => __( 'Sponsors', 'freewp-flight' ),
+				'back_to_items' => __( 'Back to sponsors', 'freewp-flight' ),
+			],
+			'description'        => __( 'The organizations behind sponsorships.', 'freewp-flight' ),
+			'public'             => false,
+			'publicly_queryable' => false,
+			'show_ui'            => true,
+			'show_in_menu'       => false,
+			'show_in_nav_menus'  => false,
+			'show_tagcloud'      => false,
+			'show_in_quick_edit' => true,
+			'show_admin_column'  => true,
+			'show_in_rest'       => true,
+			'rest_base'          => 'flight-brands',
+			'hierarchical'       => false,
+			'rewrite'            => false,
+			'query_var'          => false,
+			'capabilities'       => [
+				'manage_terms' => CAPABILITY,
+				'edit_terms'   => CAPABILITY,
+				'delete_terms' => CAPABILITY,
+				'assign_terms' => CAPABILITY,
+			],
+		]
+	);
+}
+
+/**
+ * Whether a REST route belongs to Flight's records. Pure.
+ *
+ * @param string $route A REST route, such as /wp/v2/flight-messages/12/autosaves.
+ */
+function is_record_route( string $route ): bool {
+	return 1 === preg_match( '#^/wp/v2/(' . implode( '|', array_map( 'preg_quote', REST_BASES ) ) . ')(/|$)#', $route );
+}
+
+/**
+ * Answer Flight's record routes only for administrators: the records, their
+ * revisions and autosaves, their fields and the sponsors.
+ *
+ * @param mixed           $result  A response already decided, or null.
+ * @param WP_REST_Server  $server  The server.
+ * @param WP_REST_Request $request The request.
+ * @return mixed
+ *
+ * phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- The filter passes the server.
+ */
+function guard_rest( mixed $result, WP_REST_Server $server, WP_REST_Request $request ): mixed {
+	// phpcs:enable Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed
+	if ( null !== $result || ! is_record_route( $request->get_route() ) || current_user_can( CAPABILITY ) ) {
+		return $result;
+	}
+
+	return new WP_Error(
+		'rest_forbidden',
+		__( 'Sorry, only administrators can see Flight\'s records.', 'freewp-flight' ),
+		[ 'status' => rest_authorization_required_code() ]
+	);
+}
+
+/**
+ * Whether any flight, trashed ones included, points at a sponsorship.
+ *
+ * @param int $message_id The sponsorship.
+ */
+function has_flights( int $message_id ): bool {
+	$found = get_posts(
+		[
+			'post_type'        => PLACEMENT,
+			'post_parent'      => $message_id,
+			'post_status'      => 'any,trash,auto-draft',
+			'posts_per_page'   => 1,
+			'fields'           => 'ids',
+			'no_found_rows'    => true,
+			'suppress_filters' => false,
+		]
+	);
+
+	return [] !== $found;
+}
+
+/**
+ * A sponsorship with flights can be trashed but never deleted for good.
+ *
+ * @param WP_Post|false|null $delete Whether to go ahead; null to let WordPress decide.
+ * @param WP_Post            $post   The post about to be deleted.
+ * @return WP_Post|false|null
+ */
+function guard_delete_post( WP_Post|false|null $delete, WP_Post $post ): WP_Post|false|null {
+	if ( MESSAGE === $post->post_type && has_flights( $post->ID ) ) {
+		return false;
+	}
+
+	return $delete;
+}
+
+/**
+ * A sponsor that has sponsorships can't be deleted.
+ *
+ * @param string[] $caps    Primitive capabilities required.
+ * @param string   $cap     The capability checked.
+ * @param int      $user_id The user.
+ * @param mixed[]  $args    The term ID, for delete_term.
+ * @return string[]
+ *
+ * phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- The filter passes the user.
+ */
+function guard_delete_term( array $caps, string $cap, int $user_id, array $args ): array {
+	// phpcs:enable Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed
+	if ( 'delete_term' !== $cap || ! isset( $args[0] ) || ! is_numeric( $args[0] ) ) {
+		return $caps;
+	}
+
+	$term = get_term( (int) $args[0] );
+	if ( ! $term instanceof \WP_Term || BRAND !== $term->taxonomy ) {
+		return $caps;
+	}
+
+	// Term relationships remain for drafts and trashed sponsorships too.
+	$used = get_objects_in_term( $term->term_id, BRAND );
+
+	return is_array( $used ) && [] === $used ? $caps : [ 'do_not_allow' ];
+}
