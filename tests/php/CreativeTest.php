@@ -267,6 +267,13 @@ final class CreativeTest extends TestCase {
 		$this->assertStringContainsString( 'category-header, test-footer', $problems[1] );
 	}
 
+	public function test_a_custom_creative_loses_scripts_and_their_code(): void {
+		$this->assertSame(
+			'<p>Spring offer <a href="https://x.com/">See</a></p>',
+			Creative\Custom\drop_hidden( '<p>Spring offer<script>window.flightBad = 1</SCRIPT> <a href="https://x.com/">See</a><style type="text/css">p{}</style></p>' )
+		);
+	}
+
 	public function test_web_addresses(): void {
 		$this->assertTrue( Creative\is_web_address( 'https://kinsta.com/' ) );
 		$this->assertTrue( Creative\is_web_address( 'http://example.org/a?b=c&utm_source=freewp' ) );

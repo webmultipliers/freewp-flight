@@ -13,7 +13,8 @@ Custom creatives: for what no format fits, built freely on the canvas.
   custom creatives now fly.
 - **Prepared once, when saved.** Flight renders the blocks to HTML, keeps
   only a short list of tags and attributes (no style, script, form, frame
-  or event attribute), keeps a link only when it goes to a web address and
+  or event attribute; a script or style goes with its code, not just its
+  tags), keeps a link only when it goes to a web address and
   marks it `rel="sponsored nofollow noopener"`, and stores the result in
   the new post meta `flight_html`. No page view renders a block.
 - **Served under `html`, in place of fields.** The zone script parses it

@@ -93,7 +93,18 @@ function prepare_saved( int $post_id, WP_Post $post ): void {
  * @param string $content Block content.
  */
 function prepare( string $content ): string {
-	return tighten( wp_kses( do_blocks( $content ), ALLOWED, [ 'http', 'https' ] ) );
+	return tighten( wp_kses( drop_hidden( do_blocks( $content ) ), ALLOWED, [ 'http', 'https' ] ) );
+}
+
+/**
+ * Take out elements whose content is never meant to be read, with that
+ * content: wp_kses() removes their tags but can leave a script's code as
+ * text. Pure.
+ *
+ * @param string $html Rendered HTML.
+ */
+function drop_hidden( string $html ): string {
+	return (string) preg_replace( '#<(script|style|template|noscript|iframe|object|textarea|title|svg|math)\b[^>]*>.*?</\1\s*>#is', '', $html );
 }
 
 /**
