@@ -3,6 +3,39 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.8.0
+
+Orders join the abilities, so the whole chain (sponsor, creative, order,
+flight) can be run by a program. Vinny's call (2026-12-19): connect the
+orders now, rather than later and read-only as the Orders addendum had it.
+
+- **Five order abilities.** `list-orders` (filter by status or sponsor) and
+  `get-order` read an order's terms, the amount written out ("750.00 USD"),
+  the flights linked to it and its problems. `create-order` (saved as a
+  draft), `update-order` (terms and status: Authorized lets its flights
+  show; Paused, Completed or Cancelled stops them) and `publish-order` write
+  them. A flight links to an order with `update-flight` (`order`), as before.
+- **Terms only, as on the screen.** They take the sponsor, kind, amount in
+  the currency's smallest unit, currency, status, payment state, due date,
+  term and a plain reference; never payment details, contacts, notes or
+  links (a reference that is a web address is not kept). Only the fields
+  sent are saved, and nothing about an order reaches the manifest or a page.
+- Saving an order through them rebuilds the manifest, so pausing an order
+  takes its flights off at the next manifest, as from wp-admin.
+- **The abilities code is split by area.** One namespace per area, each in
+  its own folder: `inc/abilities/` keeps registration and the helpers every
+  record shares (find, list, save as a draft, change, publish), and
+  `creatives/`, `flights/` and `orders/` keep their own abilities. Ability
+  names and what they take and return are unchanged.
+
+Checked with the repository check, PHPCS, PHPStan, PHPUnit (90) and the
+browser checks (53): an order made through the abilities lets a Paid flight
+show, its problems read as on the screen, and pausing it takes the flight
+off.
+
+After it deploys: `wp flight deploy` (or the `freewp-flight/deploy`
+ability). The five new abilities are switched on in Easy MCP AI > Tools.
+
 ## 0.7.1
 
 The status line said "1 clicks" on a day with one click. It now says

@@ -7,7 +7,8 @@ const { wp, logIn, closeAdmins } = require( './helpers' );
 test.describe.configure( { mode: 'serial' } );
 
 const RUN = ( name ) => `/wp-abilities/v1/abilities/freewp-flight/${ name }/run`;
-const made = { flights: [], creatives: [], terms: [] };
+const made = { flights: [], creatives: [], terms: [], orders: [] };
+let sponsor;
 let admin;
 let creative;
 
@@ -43,9 +44,10 @@ async function run( name, input, method = 'POST' ) {
 test.beforeAll( async ( { browser } ) => {
 	const term = Number( wp( `term create flight_brand "Abilities test sponsor" --porcelain` ).trim() );
 	made.terms.push( term );
+	sponsor = term;
 	creative = Number( wp( `post create --post_type=flight_creative --post_status=publish --post_title="Abilities test creative" --post_content='<!-- wp:freewp-flight/text {"blockstudio":{"attributes":{"sponsored":"Abilities Co","desc":"Made for the abilities check.","ctatext":"See Abilities Co","url":"https://example.com/abilities"}}} /-->' --porcelain` ).trim() );
 	made.creatives.push( creative );
-	wp( `post term set ${ creative } flight_brand ${ term }` );
+	wp( `post term set ${ creative } flight_brand ${ term } --by=id` );
 
 	admin = await logIn( browser );
 	await admin.goto( '/wp-admin/post-new.php?post_type=flight_creative' );
@@ -57,7 +59,7 @@ test.afterAll( async () => {
 	for ( const flight of made.flights ) {
 		wp( `post delete ${ flight } --force` );
 	}
-	for ( const post of made.creatives ) {
+	for ( const post of [ ...made.creatives, ...made.orders ] ) {
 		wp( `post delete ${ post } --force` );
 	}
 	for ( const term of made.terms ) {
@@ -73,7 +75,7 @@ test( 'the abilities are registered in the flight category and shown in REST', a
 	expect( status ).toBe( 200 );
 	const ours = data.filter( ( ability ) => ability.name.startsWith( 'freewp-flight/' ) );
 	expect( ours.map( ( ability ) => ability.name ).sort() ).toEqual(
-		[ 'create-flight', 'deploy', 'end-flight', 'get-creative', 'get-status', 'list-creatives', 'list-flights', 'list-sponsors', 'list-zones', 'publish-flight', 'update-flight' ].map( ( name ) => `freewp-flight/${ name }` )
+		[ 'create-flight', 'create-order', 'deploy', 'end-flight', 'get-creative', 'get-order', 'get-status', 'list-creatives', 'list-flights', 'list-orders', 'list-sponsors', 'list-zones', 'publish-flight', 'publish-order', 'update-flight', 'update-order' ].map( ( name ) => `freewp-flight/${ name }` )
 	);
 	for ( const ability of ours ) {
 		expect( ability.category ).toBe( 'flight' );
@@ -144,6 +146,43 @@ test( 'deploy runs the post-deploy steps and returns the status line', async () 
 
 	const status = await run( 'get-status', undefined, 'GET' );
 	expect( status.data.find( ( item ) => 'data' === item.key ).state ).toBe( 'ok' );
+} );
+
+test( 'an order made through the abilities lets a Paid flight show, and pausing it takes the flight off', async ( { browser } ) => {
+	const today = wp( `eval 'echo wp_date( "Y-m-d" );'` ).trim();
+	const ends = wp( `eval 'echo wp_date( "Y-m-d", time() + 30 * DAY_IN_SECONDS );'` ).trim();
+	const created = await run( 'create-order', { title: 'Abilities test order', sponsor, kind: 'paid', amount: 75000, currency: 'USD', status: 'authorized', payment: 'unpaid', starts: today, ends, reference: 'INV-1' } );
+	expect( created.status ).toBe( 200 );
+	made.orders.push( created.data.id );
+	expect( created.data ).toMatchObject( { post_status: 'draft', sponsor, kind: 'paid', amount: '75000', currency: 'USD', amount_shown: '750.00 USD', status: 'authorized', reference: 'INV-1', problems: [ 'It is Authorized but not published, so it authorizes nothing yet.' ] } );
+
+	const flight = await run( 'create-flight', { title: 'Abilities paid flight', creative, zone: 'test-header', target: 'any', starts: today, ends, tier: 'paid', weight: 1, order: created.data.id } );
+	made.flights.push( flight.data.id );
+	expect( flight.data.problems ).toContain( 'Its order is not published, so it doesn\'t show yet.' );
+
+	const published = await run( 'publish-order', { id: created.data.id } );
+	expect( published.data ).toMatchObject( { post_status: 'publish', flights: [ flight.data.id ], problems: [] } );
+
+	const live = await run( 'publish-flight', { id: flight.data.id } );
+	expect( live.data ).toMatchObject( { state: 'live', problems: [] } );
+
+	const listed = await run( 'list-orders', { status: 'authorized', sponsor }, 'GET' );
+	expect( listed.data.map( ( order ) => order.id ) ).toEqual( [ created.data.id ] );
+
+	const visitor = await ( await browser.newContext() ).newPage();
+	await visitor.goto( '/' );
+	await expect( visitor.locator( '[data-flight-zone="test-header"]' ) ).toHaveAttribute( 'data-flight-id', String( flight.data.id ) );
+
+	const paused = await run( 'update-order', { id: created.data.id, status: 'paused' } );
+	expect( paused.data.status ).toBe( 'paused' );
+	const stopped = await run( 'get-order', { id: created.data.id }, 'GET' );
+	expect( stopped.data.flights ).toEqual( [ flight.data.id ] );
+	const after = await ( await browser.newContext() ).newPage();
+	await after.goto( '/' );
+	await expect( after.locator( '[data-flight-zone="test-header"]' ) ).not.toHaveAttribute( 'data-flight-id', String( flight.data.id ) );
+
+	const notSponsor = await run( 'create-order', { title: 'Wrong sponsor', sponsor: 999999 } );
+	expect( notSponsor.status ).toBe( 400 );
 } );
 
 test( 'nobody but an administrator runs them', async ( { request } ) => {
