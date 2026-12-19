@@ -17,11 +17,13 @@ them; Flight owns everything else.
   It says what Flight does and why; when it and the code differ, ask
   before changing either.
 - PHP namespace `Freewp\Flight\`, text domain `freewp-flight`, hook and
-  option names `freewp_flight_`, block names `flight/`, WP-CLI `wp flight`.
+  option names `freewp_flight_`, block and ability names `freewp-flight/`
+  (never a bare `flight/`: the prefix keeps them from clashing), WP-CLI
+  `wp flight`.
   Technical names say "flight", never "sponsor" or "ad", because blocker
   lists match those words.
 - `blocks/` holds Flight's format blocks (Blockstudio folders, names
-  `flight/<format>`, field names from IAB OpenRTB Native 1.2's assets);
+  `freewp-flight/<format>`, field names from IAB OpenRTB Native 1.2's assets);
   `inc/creative/` registers them and decides whether a sponsorship's
   content is a standard or a custom creative.
 - Requires WordPress 7.1+, PHP 8.2+, Blockstudio 7.7.15+ (the theme's

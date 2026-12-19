@@ -22,7 +22,7 @@ final class CreativeTest extends TestCase {
 	 */
 	private function text_ad( array $fields ): array {
 		return [
-			'blockName'    => 'flight/text',
+			'blockName'    => 'freewp-flight/text',
 			'attrs'        => [ 'blockstudio' => [ 'attributes' => $fields ] ],
 			'innerBlocks'  => [],
 			'innerHTML'    => '',

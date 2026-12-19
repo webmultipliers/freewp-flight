@@ -90,7 +90,7 @@ test( 'a new sponsorship opens with one empty text ad and says what is missing',
 	const page = await logIn( browser );
 	await newSponsorship( page );
 	const names = await page.evaluate( () => window.wp.data.select( 'core/block-editor' ).getBlocks().map( ( block ) => block.name ) );
-	expect( names ).toEqual( [ 'flight/text' ] );
+	expect( names ).toEqual( [ 'freewp-flight/text' ] );
 
 	const panel = await creativePanel( page );
 	await expect( panel.locator( '[data-flight-kind]' ) ).toHaveAttribute( 'data-flight-kind', 'standard' );
@@ -108,7 +108,7 @@ test( 'only format blocks go in a sponsorship, and a text ad goes nowhere else',
 	await newSponsorship( page );
 	const inSponsorship = await page.evaluate( () => {
 		const editor = window.wp.data.select( 'core/block-editor' );
-		return { paragraph: editor.canInsertBlockType( 'core/paragraph' ), textAd: editor.canInsertBlockType( 'flight/text' ) };
+		return { paragraph: editor.canInsertBlockType( 'core/paragraph' ), textAd: editor.canInsertBlockType( 'freewp-flight/text' ) };
 	} );
 	expect( inSponsorship ).toEqual( { paragraph: false, textAd: true } );
 
@@ -116,7 +116,7 @@ test( 'only format blocks go in a sponsorship, and a text ad goes nowhere else',
 	await page.waitForFunction( () => window.wp?.data?.select( 'core/block-editor' ) );
 	const inPost = await page.evaluate( () => ( {
 		paragraph: window.wp.data.select( 'core/block-editor' ).canInsertBlockType( 'core/paragraph' ),
-		textAd: Boolean( window.wp.blocks.getBlockType( 'flight/text' ) ) && window.wp.data.select( 'core/block-editor' ).canInsertBlockType( 'flight/text' ),
+		textAd: Boolean( window.wp.blocks.getBlockType( 'freewp-flight/text' ) ) && window.wp.data.select( 'core/block-editor' ).canInsertBlockType( 'freewp-flight/text' ),
 	} ) );
 	expect( inPost ).toEqual( { paragraph: true, textAd: false } );
 } );
@@ -144,7 +144,7 @@ test( 'fields stop at their limits, and the panel and the list agree on problems
 
 	const postId = await save( page );
 	const content = wp( `post get ${ postId } --field=post_content` );
-	expect( content ).toContain( '<!-- wp:flight/text' );
+	expect( content ).toContain( '<!-- wp:freewp-flight/text' );
 	expect( content ).toContain( 'mailto:hello@example.com' );
 
 	await page.goto( '/wp-admin/edit.php?post_type=flight_message' );
@@ -184,7 +184,7 @@ test( 'two text ads make a custom creative', async ( { browser } ) => {
 	await newSponsorship( page );
 	await page.evaluate( () => {
 		const { createBlock } = window.wp.blocks;
-		window.wp.data.dispatch( 'core/block-editor' ).insertBlocks( createBlock( 'flight/text' ) );
+		window.wp.data.dispatch( 'core/block-editor' ).insertBlocks( createBlock( 'freewp-flight/text' ) );
 	} );
 	const panel = await creativePanel( page );
 	await expect( panel.locator( '[data-flight-kind]' ) ).toHaveAttribute( 'data-flight-kind', 'custom' );

@@ -9,7 +9,7 @@ The standard creative: a sponsorship's content is now its creative, written
 as a text ad. Nothing shows on the site yet; that comes with delivery.
 
 - **A new sponsorship opens with one empty text ad**, Flight's first format
-  block: a text-only native ad. Its fields use the names in IAB Tech Lab's
+  block (`freewp-flight/text`): a text-only native ad. Its fields use the names in IAB Tech Lab's
   OpenRTB Native 1.2 standard: Sponsored by (`sponsored`, 25 characters),
   Description (`desc`, 140), Call to action (`ctatext`, 25) and Link
   (`url`). The fields stop at their limits as you type. How a text ad looks

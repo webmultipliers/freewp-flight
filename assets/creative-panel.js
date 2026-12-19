@@ -44,7 +44,8 @@
 		if ( ! blocks.length ) {
 			return { kind: 'empty', format: '', fields: {} };
 		}
-		const format = blocks[ 0 ].name.startsWith( 'flight/' ) ? blocks[ 0 ].name.slice( 7 ) : '';
+		const prefix = 'freewp-flight/';
+		const format = blocks[ 0 ].name.startsWith( prefix ) ? blocks[ 0 ].name.slice( prefix.length ) : '';
 		if ( 1 === blocks.length && settings.formats[ format ] ) {
 			const fields = {};
 			const attributes = blocks[ 0 ].attributes.blockstudio?.attributes || blocks[ 0 ].attributes;

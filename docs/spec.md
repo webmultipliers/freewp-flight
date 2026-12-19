@@ -302,17 +302,17 @@ Flight registers its actions with WordPress’s [Abilities API](https://develope
 
 | Ability | What it does | Kind | On by default |
 | --- | --- | --- | --- |
-| `flight/list-zones` | Registered zones with formats, placement and House cover | Read | Yes |
-| `flight/list-sponsors`, `flight/list-sponsorships`, `flight/get-sponsorship` | The records, including a sponsorship’s prepared creative | Read | Yes |
-| `flight/list-flights` | The schedule, filtered by zone, target, status or dates | Read | Yes |
-| `flight/explain-decision` | For a zone, target and time: the same explanation the inspector shows | Read | Yes |
-| `flight/get-status` | Manifest health and every open problem | Read | Yes |
-| `flight/get-report` | Totals by sponsor, sponsorship, zone and dates | Read | Yes |
-| `flight/create-sponsorship`, `flight/update-sponsorship` | Write a creative as block content, saved as a draft | Write | Yes |
-| `flight/create-flight`, `flight/update-flight` | Schedule a flight, saved as a draft | Write | Yes |
-| `flight/create-preview-link`, `flight/revoke-preview-link` | Preview links | Write | Yes |
-| `flight/publish-flight`, `flight/end-flight` | Make a flight live, or end it now | Write | Yes, and can be switched off |
-| `flight/delete-flight`, `flight/delete-sponsorship` | Move a record to the trash, never past it; totals are kept | Destructive | No, until switched on |
+| `freewp-flight/list-zones` | Registered zones with formats, placement and House cover | Read | Yes |
+| `freewp-flight/list-sponsors`, `freewp-flight/list-sponsorships`, `freewp-flight/get-sponsorship` | The records, including a sponsorship’s prepared creative | Read | Yes |
+| `freewp-flight/list-flights` | The schedule, filtered by zone, target, status or dates | Read | Yes |
+| `freewp-flight/explain-decision` | For a zone, target and time: the same explanation the inspector shows | Read | Yes |
+| `freewp-flight/get-status` | Manifest health and every open problem | Read | Yes |
+| `freewp-flight/get-report` | Totals by sponsor, sponsorship, zone and dates | Read | Yes |
+| `freewp-flight/create-sponsorship`, `freewp-flight/update-sponsorship` | Write a creative as block content, saved as a draft | Write | Yes |
+| `freewp-flight/create-flight`, `freewp-flight/update-flight` | Schedule a flight, saved as a draft | Write | Yes |
+| `freewp-flight/create-preview-link`, `freewp-flight/revoke-preview-link` | Preview links | Write | Yes |
+| `freewp-flight/publish-flight`, `freewp-flight/end-flight` | Make a flight live, or end it now | Write | Yes, and can be switched off |
+| `freewp-flight/delete-flight`, `freewp-flight/delete-sponsorship` | Move a record to the trash, never past it; totals are kept | Destructive | No, until switched on |
 
 - **The same path as wp-admin.** An ability runs the same checks, returns the same warnings as data, and writes to the same change log, marked as made through an ability.
 - **What is sent is what is saved.** An ability never fills in a value that wasn’t given.
@@ -339,7 +339,7 @@ On the home list, the zone asks for Any until a category pill is picked. A fligh
 - **Under it, small:** “Sponsors don’t change this list. How sponsorship works”, linking to Disclosures.
 - **In a list,** the zone sits between two lists, never as a list item, so a screen reader doesn’t count it among the offers. It is never in “N live offers”, never saveable, never in the offer feed.
 - **Responsive.** The zone fills the width it is given and the theme’s CSS reserves its room at each width.
-- The theme gets this look by overriding Flight’s zone block, the Blockstudio way, without copying it. The theme’s Blockstudio settings gain `flight/*` in the allowed block tags.
+- The theme gets this look by overriding Flight’s zone block, the Blockstudio way, without copying it. The theme’s Blockstudio settings gain `freewp-flight/*` in the allowed block tags.
 - **Perfmatters, in code:** the theme excludes Flight’s script from Delay JS and turns Remove Unused CSS off on pages that hold a zone, as it already does for the Saved page.
 - **Fathom:** the theme’s listener turns Flight’s click event into the Fathom event.
 
@@ -367,11 +367,11 @@ Checked against Blockstudio 7.7.15’s docs and source.
 | Part | Built with | Note |
 | --- | --- | --- |
 | Record types | Registered by Flight’s own bootstrap on `init`: the sponsor term, the sponsorship post type and the flight post type, all private | Not in Blockstudio’s `init.php` files, which run too late |
-| Blocks | `Blockstudio\Build::init()` pointing at Flight’s own folder, called on a hook once Blockstudio exists | Block names start `flight/` |
+| Blocks | `Blockstudio\Build::init()` pointing at Flight’s own folder, called on a hook once Blockstudio exists | Block and ability names start `freewp-flight/` |
 | Sponsorship edit screen | The block editor canvas, started from a block template, limited to the format blocks and the custom canvas blocks | The content is the creative |
 | Flight and sponsor fields | Meta Box field panels: zone, target, dates, tier, weight, cap and goal on a flight; website on a sponsor | Stored as ordinary post and term meta. Zone and target choices are filled from the registered zones and the site’s categories. A flight is linked to its sponsorship as its parent |
 | Lists in wp-admin | WordPress’s own list screens under one Flight menu, with a sortable column for every key field | DataViews where a screen clearly gains from it |
-| Zone block | `flight/zone`, with its script beside it | Blockstudio adds a block’s assets only to pages that render it |
+| Zone block | `freewp-flight/zone`, with its script beside it | Blockstudio adds a block’s assets only to pages that render it |
 | Counting and preview addresses | Blockstudio `rpc.php`, two open functions: `count`, which takes the kind, and `read`, which answers a preview link | Open functions need no token, so a beacon works from a cached page. The script posts straight to the address and never uses Blockstudio’s own helper, which a browser can drop when a click leaves the page. Blockstudio adds a very small inline script to every page once any block has such a function |
 | Totals | Flight’s own table, one atomic statement per count | The only place Flight talks to the database directly |
 | Manifest | One stored value that isn’t autoloaded, served from a cacheable address. No file is written anywhere | Stops being served when Flight is switched off |
@@ -456,7 +456,7 @@ Flight is built as a series of small pull requests. Each one is a changelog entr
 | 2 | Records: sponsor term, sponsorship and flight post types, Meta Box fields, the Flight menu, list columns, the privacy checks, warnings | Flight | A schedule you can enter and audit |
 | 3 | Standard creative: the text ad format block, the block template, the standard-or-custom rule, field limits | Flight | Creatives you can write and preview in the editor |
 | 4 | Delivery: the deciding function, the manifest, the zone block and its script | Flight | A zone filled on the test theme |
-| 5 | The `category-header` zone, its style, the Perfmatters handling, `flight/*` allowed | Theme | A House message live on a category page |
+| 5 | The `category-header` zone, its style, the Perfmatters handling, `freewp-flight/*` allowed | Theme | A House message live on a category page |
 | 6 | Counting: the totals table, the counting address and its checks, the counting switch, production-only counting | Flight | Served, viewable and click totals landing |
 | 7 | Inspector and the read abilities | Flight | Every decision explained on the page and over MCP |
 | 8 | Report with CSV, and the Overview, Zones and Settings screens | Flight | Numbers you can read and send |

@@ -85,7 +85,7 @@ function register_blocks(): void {
 function format_blocks(): array {
 	$blocks = [];
 	foreach ( array_keys( FORMATS ) as $format ) {
-		$blocks[ 'flight/' . $format ] = $format;
+		$blocks[ 'freewp-flight/' . $format ] = $format;
 	}
 	return $blocks;
 }
@@ -100,7 +100,7 @@ function format_blocks(): array {
  */
 function starting_layout( array $args, string $post_type ): array {
 	if ( Records\MESSAGE === $post_type ) {
-		$args['template'] = [ [ 'flight/text', [] ] ];
+		$args['template'] = [ [ 'freewp-flight/text', [] ] ];
 	}
 	return $args;
 }

@@ -1,6 +1,6 @@
 {
 	"$schema": "https://blockstudio.dev/schema/block",
-	"name": "flight/text",
+	"name": "freewp-flight/text",
 	"title": "Text ad",
 	"category": "text",
 	"icon": "align-wide",
