@@ -3,6 +3,38 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.17.0
+
+Moving flights and creatives to the trash over MCP, and switches for the
+abilities that change what shows.
+
+- **New abilities `delete-flight` and `delete-creative`.** Each moves one
+  record to the trash, never past it: it can be restored from the trash in
+  wp-admin, and its totals stay in the report. Trashing a creative stops
+  its flights, as trashing it in wp-admin does. The flight's change log
+  records it as done through an ability. WordPress runs these two over
+  REST with DELETE.
+- **Switches in Settings > Abilities.** The tab is now a form. Four
+  abilities have a box: `publish-flight` and `end-flight` start on, and the
+  two trash abilities start off. A switched-off ability stays listed (in
+  Settings, REST and Easy MCP AI) and answers that it is off, naming where
+  to switch it on. Every other ability is always on for administrators.
+  The choices are kept in the new option `freewp_flight_abilities`, which
+  deleting Flight with its data removes.
+- The Kind column now reads Read, Write or Destructive.
+
+Checked: `composer check` (tests for the switches and the Settings form),
+`npm run test:unit`, and the browser checks (`trash.spec.js`: both trash
+abilities refuse while off and leave the record alone; switched on,
+`delete-flight` trashes the flight, keeps its totals and logs it; a second
+run finds nothing to move; `delete-creative` trashes only creatives;
+`publish-flight` and `end-flight` can be switched off; saving the switches
+needs the nonce).
+
+After it deploys: `wp flight deploy`. To use the trash abilities, switch
+them on in Flight > Settings > Abilities, then tick them in Easy MCP AI >
+Tools > Abilities.
+
 ## 0.16.0
 
 The audit trail: who changed a flight or an order's status, when, and why.
