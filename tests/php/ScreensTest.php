@@ -1,0 +1,202 @@
+<?php
+/**
+ * The admin screens' pure parts: the Overview's live, uncovered and coming
+ * lists, the Zones screen's booked months, and what Settings keeps.
+ *
+ * @package freewp-flight
+ */
+
+namespace Freewp\Flight\Tests;
+
+use Brain\Monkey\Functions;
+use Freewp\Flight\Admin\Overview;
+use Freewp\Flight\Settings;
+use Freewp\Flight\Zones\Screen;
+
+/**
+ * Overview\live(), uncovered(), coming(), Zones\Screen\months() and
+ * Settings\clean().
+ */
+final class ScreensTest extends TestCase {
+
+	private const TODAY = '2027-02-10';
+
+	/**
+	 * A live House flight on Any in the header, with changes.
+	 *
+	 * @param array<string, mixed> $changes Fields to change.
+	 * @return flight_array
+	 */
+	private function flight( array $changes = [] ): array {
+		$flight = [
+			'id'            => 1,
+			'title'         => 'House',
+			'status'        => 'publish',
+			'parent'        => 9,
+			'parent_status' => 'publish',
+			'zone'          => 'header',
+			'target'        => 'any',
+			'starts'        => '2027-01-01',
+			'ends'          => '',
+			'tier'          => 'house',
+			'weight'        => '1',
+			'order'         => 0,
+			'gate'          => '',
+			'order_starts'  => '',
+			'order_ends'    => '',
+		];
+
+		/** @var flight_array */
+		return array_merge( $flight, $changes );
+	}
+
+	public function test_live_lists_every_zone_and_only_live_flights(): void {
+		$live = Overview\live(
+			[
+				$this->flight(),
+				$this->flight(
+					[
+						'id'     => 2,
+						'starts' => '2027-03-01',
+					]
+				),
+				$this->flight(
+					[
+						'id'   => 3,
+						'zone' => 'gone',
+					]
+				),
+			],
+			[ 'header', 'footer' ],
+			self::TODAY
+		);
+
+		$this->assertSame( [ 'header', 'footer' ], array_keys( $live ) );
+		$this->assertSame( [ 1 ], array_column( $live['header'], 'id' ) );
+		$this->assertSame( [], $live['footer'] );
+	}
+
+	public function test_a_zone_without_a_live_house_flight_on_any_is_uncovered(): void {
+		$live = [
+			'header' => [ $this->flight() ],
+			'footer' => [ $this->flight( [ 'target' => '12' ] ) ],
+			'side'   => [ $this->flight( [ 'tier' => 'paid' ] ) ],
+			'empty'  => [],
+		];
+
+		$this->assertSame( [ 'footer', 'side', 'empty' ], Overview\uncovered( $live ) );
+	}
+
+	public function test_coming_lists_starts_and_ends_within_the_days_soonest_first(): void {
+		$coming = Overview\coming(
+			[
+				$this->flight(
+					[
+						'id'     => 1,
+						'starts' => '2027-02-20',
+						'ends'   => '2027-02-23', // The 14th day, still in.
+					]
+				),
+				$this->flight(
+					[
+						'id'     => 2,
+						'starts' => '2027-02-10',
+						'ends'   => '2027-04-01',
+					]
+				),
+				$this->flight(
+					[
+						'id'     => 3,
+						'status' => 'draft',
+						'starts' => '2027-02-11',
+					]
+				),
+			],
+			self::TODAY,
+			14
+		);
+
+		$this->assertSame(
+			[ '2027-02-10 starts 2', '2027-02-20 starts 1', '2027-02-23 ends 1' ],
+			array_map( static fn ( array $item ): string => $item['day'] . ' ' . $item['change'] . ' ' . $item['flight']['id'], $coming )
+		);
+	}
+
+	public function test_months_count_booked_paid_and_exclusive_flights(): void {
+		$months = Screen\months(
+			[
+				$this->flight(
+					[
+						'tier'   => 'paid',
+						'starts' => '2027-02-25',
+						'ends'   => '2027-03-05',
+					]
+				),
+				$this->flight(
+					[
+						'tier'   => 'exclusive',
+						'starts' => '2027-03-10',
+						'ends'   => '2027-03-12',
+					]
+				),
+				$this->flight(),
+				$this->flight(
+					[
+						'tier'   => 'paid',
+						'status' => 'draft',
+					]
+				),
+				$this->flight(
+					[
+						'tier' => 'paid',
+						'zone' => 'footer',
+					]
+				),
+			],
+			'header',
+			self::TODAY,
+			3
+		);
+
+		$this->assertSame(
+			[
+				[
+					'month'  => '2027-02',
+					'booked' => 1,
+				],
+				[
+					'month'  => '2027-03',
+					'booked' => 2,
+				],
+				[
+					'month'  => '2027-04',
+					'booked' => 0,
+				],
+			],
+			$months
+		);
+	}
+
+	public function test_settings_keep_only_the_tab_s_fields_made_safe(): void {
+		Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+
+		$this->assertSame( [ 'label' => 'Partner content' ], Settings\clean( 'label', [ 'label' => "  <b>Partner</b>\n content ", 'remove' => 'yes' ] ) );
+		$this->assertSame( Settings\LABEL_MAX, mb_strlen( Settings\clean( 'label', [ 'label' => str_repeat( 'é', 90 ) ] )['label'] ?? '' ) );
+		$this->assertSame(
+			[
+				'counting' => false,
+				'ceiling'  => 0,
+			],
+			Settings\clean(
+				'counting',
+				[
+					'counting' => 'off',
+					'ceiling'  => '-5',
+				]
+			)
+		);
+		$this->assertSame( [ 'remove' => true ], Settings\clean( 'data', [ 'remove' => 'yes' ] ) );
+		$this->assertSame( [ 'remove' => false ], Settings\clean( 'data', [] ) );
+		$this->assertSame( [], Settings\clean( 'abilities', [ 'label' => 'x' ] ) );
+	}
+}
