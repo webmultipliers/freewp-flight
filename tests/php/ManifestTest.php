@@ -10,6 +10,7 @@ namespace Freewp\Flight\Tests;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Freewp\Flight\Creative;
 use Freewp\Flight\Delivery;
 use Freewp\Flight\Manifest;
 
@@ -154,6 +155,16 @@ final class ManifestTest extends TestCase {
 		$this->assertNull( Manifest\window( '2027-02-10', '2027-02-01', $this->new_york() ) );
 	}
 
+	public function test_a_minute_address_names_a_minute_near_now(): void {
+		$now = 1800000000;
+		$this->assertTrue( Manifest\near( '30000000', $now ) );
+		$this->assertTrue( Manifest\near( '29999998', $now ) );
+		$this->assertTrue( Manifest\near( '30000002', $now ) );
+		$this->assertFalse( Manifest\near( '30000003', $now ) );
+		$this->assertFalse( Manifest\near( '999999', $now ) );
+		$this->assertFalse( Manifest\near( '-1', $now ) );
+	}
+
 	public function test_a_healthy_flight_is_listed(): void {
 		$this->assertSame( '', $this->verdict() );
 	}
@@ -231,28 +242,29 @@ final class ManifestTest extends TestCase {
 		}
 	}
 
-	public function test_a_link_that_is_not_a_web_address_and_empty_fields_are_left_out(): void {
-		$creative = $this->creative(
-			[
-				'fields' => [
-					'sponsored' => 'Kinsta',
-					'desc'      => '',
-					'ctatext'   => 'Try Kinsta free',
-					'url'       => 'javascript:alert(1)',
-				],
-			]
-		);
-		$entries  = Manifest\entries( [ $this->flight( [ 'target' => 'any' ] ) ], [ 381 => $creative ], self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
+	public function test_a_creative_missing_a_field_or_with_a_link_that_is_not_a_web_address_is_not_served(): void {
+		$fields = [
+			'sponsored' => 'Kinsta',
+			'desc'      => 'Managed WordPress hosting',
+			'ctatext'   => 'Try Kinsta free',
+			'url'       => 'https://kinsta.com/',
+		];
+		$cases  = [
+			'bad link'    => [ 'url' => 'javascript:alert(1)' ],
+			'no link'     => [ 'url' => '' ],
+			'blank words' => [ 'desc' => '' ],
+		];
+		foreach ( $cases as $case => $change ) {
+			$creative = $this->creative( [ 'fields' => array_merge( $fields, $change ) ] );
+			$entries  = Manifest\entries( [ $this->flight( [ 'target' => 'any' ] ) ], [ 381 => $creative ], self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
+			$this->assertSame( [], $entries, $case );
+		}
+	}
 
-		$this->assertCount( 1, $entries );
-		$this->assertSame( 'any', $entries[0]['target'] );
-		$this->assertSame(
-			[
-				'sponsored' => 'Kinsta',
-				'ctatext'   => 'Try Kinsta free',
-			],
-			$entries[0]['fields']
-		);
+	public function test_a_custom_creative_with_nothing_to_see_is_not_served(): void {
+		$this->assertFalse( Creative\has_something( '<div><p> &nbsp; </p></div>' ) );
+		$this->assertTrue( Creative\has_something( '<p>Hi</p>' ) );
+		$this->assertTrue( Creative\has_something( '<IMG src="https://freewp.com/a.png" alt="">' ) );
 	}
 
 	public function test_an_image_ad_carries_its_images_apart_from_its_fields(): void {

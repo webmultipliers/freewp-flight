@@ -167,4 +167,12 @@ final class AbilitiesTest extends TestCase {
 		$this->assertNull( $nothing['sponsor'] );
 		$this->assertNull( $nothing['format'] );
 	}
+
+	public function test_a_creative_input_that_would_leave_part_unused_is_refused(): void {
+		Functions\stubs( [ '__' ] );
+		$this->assertSame( '', Creatives\refused( [ 'content' => '<p>Hi</p>' ] ) );
+		$this->assertSame( '', Creatives\refused( [ 'text' => [ 'sponsored' => 'X' ] ] ) );
+		$this->assertStringContainsString( 'not both', Creatives\refused( [ 'content' => '<p>Hi</p>', 'text' => [] ] ) );
+		$this->assertStringContainsString( 'text and image', Creatives\refused( [ 'text' => [], 'image' => [] ] ) );
+	}
 }

@@ -199,17 +199,9 @@ final class ScreensTest extends TestCase {
 		$this->assertSame( [ 'remove' => true ], Settings\clean( 'data', [ 'remove' => 'yes' ] ) );
 		$this->assertSame( [ 'remove' => false ], Settings\clean( 'data', [] ) );
 		$this->assertSame( [], Settings\clean( 'unknown', [ 'label' => 'x' ] ) );
-		$this->assertSame(
-			[
-				'abilities' => [
-					'publish-flight'  => true,
-					'end-flight'      => false,
-					'delete-flight'   => true,
-					'delete-creative' => false,
-				],
-			],
-			Settings\clean( 'abilities', [ 'abilities' => [ 'publish-flight', 'delete-flight', 'get-status', 7 ], 'label' => 'x' ] )
-		);
+		$stored = Settings\clean( 'abilities', [ 'abilities' => [ 'publish-flight', 'delete-flight', 'get-status', 7 ], 'label' => 'x' ] );
+		$this->assertSame( array_keys( Switches\SWITCHABLE ), array_keys( $stored['abilities'] ) );
+		$this->assertSame( [ 'publish-flight', 'delete-flight' ], array_keys( array_filter( $stored['abilities'] ) ) );
 	}
 
 	/**
@@ -223,6 +215,21 @@ final class ScreensTest extends TestCase {
 		$this->assertFalse( Switches\is_on( 'end-flight', [ 'end-flight' => false ] ) );
 		$this->assertFalse( Switches\is_on( 'delete-creative', [ 'delete-creative' => 'yes' ] ) );
 		$this->assertTrue( Switches\is_on( 'get-status', [ 'get-status' => false ] ) );
-		$this->assertSame( [ 'publish-flight' => false, 'end-flight' => false, 'delete-flight' => false, 'delete-creative' => false ], Switches\clean( 'delete-flight' ) );
+		$this->assertSame( [], array_filter( Switches\clean( 'delete-flight' ) ) );
+		$this->assertTrue( Switches\is_on( 'update-order', [] ) );
+		$this->assertFalse( Switches\is_on( 'update-order', [ 'update-order' => false ] ) );
+	}
+
+	/**
+	 * Every ability that changes something can be switched off, so a switch
+	 * is a real boundary; the ones that only read can't.
+	 */
+	public function test_every_writing_ability_has_a_switch(): void {
+		foreach ( [ 'create-flight', 'update-flight', 'publish-flight', 'end-flight', 'delete-flight', 'create-creative', 'update-creative', 'publish-creative', 'delete-creative', 'create-order', 'update-order', 'publish-order', 'create-preview-link', 'revoke-preview-link', 'deploy' ] as $name ) {
+			$this->assertArrayHasKey( $name, Switches\SWITCHABLE, $name );
+		}
+		foreach ( [ 'get-status', 'list-flights', 'get-report', 'get-change-log', 'explain-decision' ] as $name ) {
+			$this->assertArrayNotHasKey( $name, Switches\SWITCHABLE, $name );
+		}
 	}
 }

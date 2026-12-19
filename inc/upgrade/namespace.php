@@ -42,6 +42,16 @@ const ERROR = 'freewp_flight_upgrade_error';
 const LOCK_TIMEOUT = 600;
 
 /**
+ * When the last upgrade failed, Unix time. Not autoloaded.
+ */
+const FAILED_AT = 'freewp_flight_upgrade_failed_at';
+
+/**
+ * How long wp-admin waits before trying a failed upgrade again, in seconds.
+ */
+const RETRY_AFTER = 300;
+
+/**
  * Hook in.
  */
 function bootstrap(): void {
@@ -57,6 +67,7 @@ function bootstrap(): void {
 function steps(): array {
 	return [
 		'0.6.0' => 'Freewp\\Flight\\Counting\\install',
+		'0.18.9' => 'Freewp\\Flight\\Creative\\Custom\\prepare_all',
 	];
 }
 
@@ -117,7 +128,8 @@ function run(): array {
 		return $result;
 	}
 
-	if ( ! lock() ) {
+	$token = Flight\take_lock( LOCK, LOCK_TIMEOUT );
+	if ( '' === $token ) {
 		$result['status'] = 'busy';
 		return $result;
 	}
@@ -133,6 +145,7 @@ function run(): array {
 
 		update_option( OPTION, Flight\VERSION, false );
 		delete_option( ERROR );
+		delete_option( FAILED_AT );
 		$result['status'] = 'upgraded';
 
 		/**
@@ -143,8 +156,9 @@ function run(): array {
 		$result['status'] = 'failed';
 		$result['error']  = $error->getMessage();
 		update_option( ERROR, $result['error'], false );
+		update_option( FAILED_AT, (string) time(), false );
 	} finally {
-		unlock();
+		Flight\release_lock( LOCK, $token );
 	}
 
 	return $result;
@@ -175,39 +189,33 @@ function last_error(): string {
 }
 
 /**
+ * When the last upgrade failed, Unix time, or 0.
+ */
+function failed_at(): int {
+	$at = get_option( FAILED_AT, 0 );
+
+	return is_numeric( $at ) ? (int) $at : 0;
+}
+
+/**
+ * Whether wp-admin waits before trying a failed upgrade again: for
+ * RETRY_AFTER seconds, so a failing step doesn't run on every page an
+ * administrator opens. `wp flight deploy` never waits. Pure.
+ *
+ * @param int $failed_at When it last failed, or 0.
+ * @param int $now       Unix time.
+ */
+function waiting( int $failed_at, int $now ): bool {
+	return $failed_at > 0 && $now - $failed_at < RETRY_AFTER;
+}
+
+/**
  * Run the upgrade when an administrator opens wp-admin and the data is behind.
  */
 function on_admin_init(): void {
-	if ( wp_doing_ajax() || ! current_user_can( 'manage_options' ) || ! needed() ) {
+	if ( wp_doing_ajax() || ! current_user_can( 'manage_options' ) || ! needed() || waiting( failed_at(), time() ) ) {
 		return;
 	}
 
 	run();
-}
-
-/**
- * Take the lock. Adding an option is atomic: it fails when the row exists.
- */
-function lock(): bool {
-	if ( add_option( LOCK, (string) time(), '', false ) ) {
-		return true;
-	}
-
-	$since = get_option( LOCK, '0' );
-	$since = is_numeric( $since ) ? (int) $since : 0;
-
-	if ( time() - $since < LOCK_TIMEOUT ) {
-		return false;
-	}
-
-	delete_option( LOCK );
-
-	return add_option( LOCK, (string) time(), '', false );
-}
-
-/**
- * Release the lock.
- */
-function unlock(): void {
-	delete_option( LOCK );
 }

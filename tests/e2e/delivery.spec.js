@@ -168,6 +168,11 @@ test( 'the manifest lists what can show, as the script needs it, and may be kept
 	const byMinute = await request.get( `${ MANIFEST }/${ Math.floor( Date.now() / 60000 ) }` );
 	expect( byMinute.status() ).toBe( 200 );
 	expect( listed( await byMinute.json() ) ).toEqual( listed( list ) );
+
+	// Only a minute near now: any other would let the address make endless copies.
+	const farOff = await request.get( `${ MANIFEST }/999999` );
+	expect( farOff.status() ).toBe( 404 );
+	expect( farOff.headers()[ 'cache-control' ] ).toBe( 'no-store' );
 } );
 
 test( 'nothing about an order, a draft or a far-off flight is ever in the manifest', async ( { request } ) => {
@@ -304,6 +309,24 @@ test( 'saving, trashing and restoring records rebuild the manifest', async ( { r
 	expect( listed( await manifest( request ) ), 'at the end' ).toEqual( [ paid, cover ].sort() );
 } );
 
+test( 'a change made while another rebuild holds the lock waits, and the next manifest has it', async ( { request } ) => {
+	const now = Math.floor( Date.now() / 1000 );
+	wp( `option add freewp_flight_manifest_lock "someone-else|${ now }" --autoload=no` );
+	try {
+		wp( `post update ${ paid } --post_status=draft` );
+		expect( Number( wp( 'option get freewp_flight_manifest_dirty' ).trim() ) ).toBeGreaterThanOrEqual( now );
+	} finally {
+		wp( 'option delete freewp_flight_manifest_lock' );
+	}
+	// A rebuild in the same second as the change keeps the mark, in case
+	// another change lands in that second; one a second later clears it.
+	await new Promise( ( resolve ) => setTimeout( resolve, 1100 ) );
+	expect( listed( await manifest( request ) ), 'the waiting change' ).toEqual( [ cover ] );
+	expect( () => wp( 'option get freewp_flight_manifest_dirty' ) ).toThrow();
+	wp( `post update ${ paid } --post_status=publish` );
+	expect( listed( await manifest( request ) ) ).toEqual( [ paid, cover ].sort() );
+} );
+
 test( 'the time comes from the server, and a flight starts on its second against an older manifest', async ( { page } ) => {
 	const now = Math.floor( Date.now() / 1000 );
 	let requests = 0;
@@ -396,6 +419,57 @@ test( 'a CDN that keeps the manifest too long is asked by the minute, in the pat
 	expect( asked ).toHaveLength( 2 );
 	expect( decodeURIComponent( asked[ 1 ] ) ).toMatch( /\/freewp-flight\/v1\/manifest\/\d{8,}$/ );
 	expect( asked[ 1 ] ).not.toMatch( /[?&](minute|t|ver|_)=/ );
+} );
+
+test( 'a flight whose time runs out while the page is open leaves its zone', async ( { page } ) => {
+	await page.route( ADDRESS, ( route ) => {
+		const now = Math.floor( Date.now() / 1000 );
+		return route.fulfill( {
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify( written( now, [ entry( { to: now + 2 } ) ] ) ),
+		} );
+	} );
+
+	await page.goto( '/' );
+	const zone = page.locator( '[data-flight-zone="test-header"]' );
+	await expect( zone ).toHaveAttribute( 'data-flight-state', 'filled' );
+	await expect( zone ).toHaveAttribute( 'data-flight-state', 'closed', { timeout: 10000 } );
+	await expect( zone.locator( '[data-flight-drawn]' ) ).toHaveCount( 0 );
+} );
+
+test( 'a zone the page hides is filled only once it shows', async ( { page } ) => {
+	await page.route( ADDRESS, ( route ) =>
+		route.fulfill( {
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify( written( Math.floor( Date.now() / 1000 ), [ entry( {} ) ] ) ),
+		} )
+	);
+
+	await page.goto( '/' );
+	await expect( page.locator( '[data-flight-zone="test-header"]' ).first() ).toHaveAttribute( 'data-flight-state', 'filled' );
+
+	// A second header zone arrives inside something hidden, as a zone for another screen size would sit.
+	await page.evaluate( () => {
+		const zone = document.querySelector( '[data-flight-zone="test-header"]' ).cloneNode( true );
+		zone.querySelectorAll( '[data-flight-drawn]' ).forEach( ( child ) => child.remove() );
+		delete zone.dataset.flightState;
+		delete zone.dataset.flightId;
+		delete zone.dataset.flightSeen;
+		const wrap = document.createElement( 'div' );
+		wrap.id = 'flight-later';
+		wrap.style.display = 'none';
+		wrap.append( zone );
+		document.body.append( wrap );
+	} );
+	const later = page.locator( '#flight-later [data-flight-zone]' );
+	await expect( later ).toHaveAttribute( 'data-flight-state', 'pending' );
+	await page.waitForTimeout( 1000 );
+	await expect( later ).toHaveAttribute( 'data-flight-state', 'pending' );
+
+	await page.evaluate( () => ( document.getElementById( 'flight-later' ).style.display = 'block' ) );
+	await expect( later ).not.toHaveAttribute( 'data-flight-state', 'pending' );
 } );
 
 test( 'the zones close when the manifest is unreachable or its version is unknown', async ( { page } ) => {

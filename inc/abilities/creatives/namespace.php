@@ -103,12 +103,18 @@ function register_abilities(): void {
 function creative_fields_schema(): array {
 	$schema = [
 		'title'   => [ 'type' => 'string' ],
-		'sponsor' => [ 'type' => 'integer' ],
+		'sponsor' => [
+			'type'    => 'integer',
+			'minimum' => 0,
+		],
 	];
 	foreach ( Creative\FORMATS as $format => $limits ) {
 		$properties = [];
 		foreach ( array_keys( $limits ) as $name ) {
-			$properties[ $name ] = [ 'type' => isset( Creative\IMAGES[ $name ] ) ? 'integer' : 'string' ];
+			$properties[ $name ] = isset( Creative\IMAGES[ $name ] ) ? [
+				'type'    => 'integer',
+				'minimum' => 0,
+			] : [ 'type' => 'string' ];
 		}
 		$schema[ $format ] = [
 			'type'                 => 'object',
@@ -119,6 +125,27 @@ function creative_fields_schema(): array {
 	$schema['content'] = [ 'type' => 'string' ];
 
 	return $schema;
+}
+
+/**
+ * Why an input can't be used as it stands, or '' when it can: content and a
+ * format's fields together, or more than one format, would leave one of
+ * them unused without a word. Pure.
+ *
+ * @param array<mixed> $input The ability's input.
+ */
+function refused( array $input ): string {
+	$formats = array_values( array_filter( array_keys( Creative\FORMATS ), static fn ( string $format ): bool => isset( $input[ $format ] ) ) );
+	if ( isset( $input['content'] ) && [] !== $formats ) {
+		/* translators: %s: format name. */
+		return sprintf( __( 'Give either content or %s, not both.', 'freewp-flight' ), $formats[0] );
+	}
+	if ( count( $formats ) > 1 ) {
+		/* translators: %s: format names. */
+		return sprintf( __( 'Give one format\'s fields, not %s together.', 'freewp-flight' ), implode( ' and ', $formats ) );
+	}
+
+	return '';
 }
 
 /**
@@ -244,7 +271,8 @@ function write_creative( int $post_id, array $changes ): array|WP_Error {
 	if ( null !== $changes['sponsor'] ) {
 		$filed = wp_set_object_terms( $post_id, 0 === $changes['sponsor'] ? [] : [ $changes['sponsor'] ], Records\BRAND );
 		if ( $filed instanceof WP_Error ) {
-			return $filed;
+			Manifest\mark();
+			return null === $changes['format'] ? $filed : Abilities\partly( $post_id, [ 'post_content' ], $filed );
 		}
 	}
 	Manifest\mark();
@@ -269,15 +297,24 @@ function creative_with_content( WP_Post $post ): array {
  * @return array<string, mixed>|WP_Error
  */
 function create_creative( mixed $input ): array|WP_Error {
-	$changes = changes( is_array( $input ) ? $input : [] );
-	$error   = Order_Abilities\check_sponsor( $changes['sponsor'] ?: null ) ?? check_images( $changes['fields'] );
+	$input   = is_array( $input ) ? $input : [];
+	$changes = changes( $input );
+	$error   = Abilities\refusal( refused( $input ) ) ?? Order_Abilities\check_sponsor( $changes['sponsor'] ?: null ) ?? check_images( $changes['fields'] );
 	if ( null !== $error ) {
 		return $error;
 	}
 
 	$post_id = Abilities\insert_draft( Records\CREATIVE, $changes['post'] );
+	if ( $post_id instanceof WP_Error ) {
+		return $post_id;
+	}
+	$written = write_creative( $post_id, $changes );
+	if ( $written instanceof WP_Error ) {
+		// Nothing half-made is left behind for a retry to duplicate.
+		Abilities\discard_draft( $post_id );
+	}
 
-	return $post_id instanceof WP_Error ? $post_id : write_creative( $post_id, $changes );
+	return $written;
 }
 
 /**
@@ -293,10 +330,15 @@ function update_creative( mixed $input ): array|WP_Error {
 		return $post;
 	}
 
-	$changes = changes( is_array( $input ) ? $input : [] );
-	$error   = Order_Abilities\check_sponsor( $changes['sponsor'] ?: null ) ?? check_images( $changes['fields'] ) ?? Abilities\update_fields( $post->ID, $changes['post'] );
+	$input   = is_array( $input ) ? $input : [];
+	$changes = changes( $input );
+	$error   = Abilities\refusal( refused( $input ) ) ?? Order_Abilities\check_sponsor( $changes['sponsor'] ?: null ) ?? check_images( $changes['fields'] ) ?? Abilities\update_fields( $post->ID, $changes['post'] );
+	if ( null !== $error ) {
+		return $error;
+	}
+	$written = write_creative( $post->ID, $changes );
 
-	return $error ?? write_creative( $post->ID, $changes );
+	return $written instanceof WP_Error && [] !== $changes['post'] ? Abilities\partly( $post->ID, array_keys( $changes['post'] ), $written ) : $written;
 }
 
 /**

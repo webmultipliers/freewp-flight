@@ -15,7 +15,10 @@
 namespace Freewp\Flight\Admin\Overview;
 
 use Freewp\Flight\Admin;
+use Freewp\Flight\Changes;
+use Freewp\Flight\Creative;
 use Freewp\Flight\Orders;
+use Freewp\Flight\Records;
 use Freewp\Flight\Report;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Status;
@@ -312,11 +315,21 @@ function problems(): array {
 		}
 	}
 	foreach ( Orders\load() as $order ) {
-		foreach ( Orders\problems( $order, $flights, $today ) as $problem ) {
+		foreach ( array_merge( Orders\problems( $order, $flights, $today ), Changes\status_problems( $order['id'] ) ) as $problem ) {
 			$found[] = [
 				'kind'    => 'order',
 				'id'      => $order['id'],
 				'title'   => $order['title'],
+				'problem' => $problem,
+			];
+		}
+	}
+	foreach ( Records\every( Records\CREATIVE, [ 'publish', 'future', 'draft', 'pending', 'private' ] ) as $post ) {
+		foreach ( Creative\post_problems( $post ) as $problem ) {
+			$found[] = [
+				'kind'    => 'creative',
+				'id'      => $post->ID,
+				'title'   => $post->post_title,
 				'problem' => $problem,
 			];
 		}
@@ -343,8 +356,9 @@ function render_problems(): void {
 	$kinds    = [
 		'zone'   => __( 'Zone', 'freewp-flight' ),
 		'flight' => __( 'Flight', 'freewp-flight' ),
-		'order'  => __( 'Order', 'freewp-flight' ),
-		'site'   => __( 'Flight', 'freewp-flight' ),
+		'order'    => __( 'Order', 'freewp-flight' ),
+		'creative' => __( 'Creative', 'freewp-flight' ),
+		'site'     => __( 'Flight', 'freewp-flight' ),
 	];
 
 	echo '<h2 id="flight-problems-heading">' . esc_html__( 'Problems', 'freewp-flight' ) . '</h2>';

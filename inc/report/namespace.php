@@ -284,40 +284,119 @@ function rows_from( mixed $found, array $columns ): array {
 }
 
 /**
- * Totals from the table, grouped, cached for five minutes.
+ * Totals from the table, grouped, at most ROWS groups, the most served
+ * first. Cached for five minutes.
  *
  * @param array<int, string> $columns The columns to group by, each a column of the totals table.
- * @param string       $from    The first day, Y-m-d.
- * @param string       $to      The last day, Y-m-d.
- * @param int          $sponsor Only this sponsor's rows, or 0 for every sponsor.
+ * @param string             $from    The first day, Y-m-d.
+ * @param string             $to      The last day, Y-m-d.
+ * @param int                $sponsor Only this sponsor's rows, or 0 for every sponsor.
+ * @param int                $limit   The most groups to return.
  * @return list<array{keys: array<string, string>, served: int, seen: int, clicks: int}>
  */
-function read( array $columns, string $from, string $to, int $sponsor = 0 ): array {
-	if ( ! Counting\installed() ) {
-		return [];
+function read( array $columns, string $from, string $to, int $sponsor = 0, int $limit = ROWS ): array {
+	return grouped( $columns, $from, $to, $sponsor, $limit )['rows'];
+}
+
+/**
+ * Totals from the table, grouped, with whether there were more groups than
+ * the limit. One more than the limit is read, so a cut is never silent.
+ * Cached for five minutes; a failed read is not cached.
+ *
+ * @param array<int, string> $columns The columns to group by, each a column of the totals table.
+ * @param string             $from    The first day, Y-m-d.
+ * @param string             $to      The last day, Y-m-d.
+ * @param int                $sponsor Only this sponsor's rows, or 0 for every sponsor.
+ * @param int                $limit   The most groups to return.
+ * @return array{rows: list<array{keys: array<string, string>, served: int, seen: int, clicks: int}>, more: bool}
+ */
+function grouped( array $columns, string $from, string $to, int $sponsor = 0, int $limit = ROWS ): array {
+	if ( ! Counting\installed() || [] === $columns ) {
+		return [
+			'rows' => [],
+			'more' => false,
+		];
 	}
 
-	$key    = 'totals:' . md5( (string) wp_json_encode( [ $columns, $from, $to, $sponsor ] ) );
+	$limit  = max( 1, $limit );
+	$key    = 'totals:' . md5( (string) wp_json_encode( [ $columns, $from, $to, $sponsor, $limit ] ) );
 	$cached = wp_cache_get( $key, CACHE_GROUP );
 	if ( is_array( $cached ) ) {
-		return rows_from( $cached, $columns );
+		$rows = rows_from( $cached, $columns );
+	} else {
+		$wpdb   = Counting\db();
+		$fields = implode( ', ', array_fill( 0, count( $columns ), '%i' ) );
+		$where  = 'day >= %s AND day <= %s' . ( $sponsor > 0 ? ' AND brand_id = %d' : '' );
+		$args   = array_merge( $columns, [ Counting\table( Counting\TABLE ), $from, $to ], $sponsor > 0 ? [ $sponsor ] : [], $columns, [ $limit + 1 ] );
+		$sql    = $wpdb->prepare( "SELECT {$fields}, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM %i WHERE {$where} GROUP BY {$fields} ORDER BY served DESC LIMIT %d", $args ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $fields is only %i placeholders and $where only fixed text with placeholders; every value is passed to prepare().
+
+		$found = [];
+		if ( is_string( $sql ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.NotPrepared -- Flight's own totals table, for administrators; cached below. $sql is prepared above.
+			$found = $wpdb->get_results( $sql, ARRAY_A );
+		}
+		$rows = rows_from( $found, $columns );
+		if ( '' === $wpdb->last_error ) {
+			wp_cache_set( $key, $rows, CACHE_GROUP, 5 * MINUTE_IN_SECONDS );
+		}
 	}
 
-	$wpdb   = Counting\db();
-	$fields = implode( ', ', array_fill( 0, count( $columns ), '%i' ) );
-	$where  = 'day >= %s AND day <= %s' . ( $sponsor > 0 ? ' AND brand_id = %d' : '' );
-	$args   = array_merge( $columns, [ Counting\table( Counting\TABLE ), $from, $to ], $sponsor > 0 ? [ $sponsor ] : [], $columns, [ ROWS ] );
-	$sql    = $wpdb->prepare( "SELECT {$fields}, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM %i WHERE {$where} GROUP BY {$fields} ORDER BY served DESC LIMIT %d", $args ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $fields is only %i placeholders and $where only fixed text with placeholders; every value is passed to prepare().
+	return [
+		'rows' => array_slice( $rows, 0, $limit ),
+		'more' => count( $rows ) > $limit,
+	];
+}
 
-	$found = [];
+/**
+ * The totals of a range of days, summed over every row, not only the
+ * groups a report lists. Cached for five minutes; a failed read is not
+ * cached.
+ *
+ * @param string $from    The first day, Y-m-d.
+ * @param string $to      The last day, Y-m-d.
+ * @param int    $sponsor Only this sponsor's rows, or 0 for every sponsor.
+ * @return array{served: int, seen: int, clicks: int}
+ */
+function totals( string $from, string $to, int $sponsor = 0 ): array {
+	$none = [
+		'served' => 0,
+		'seen'   => 0,
+		'clicks' => 0,
+	];
+	if ( ! Counting\installed() ) {
+		return $none;
+	}
+
+	$key    = 'sum:' . $from . ':' . $to . ':' . $sponsor;
+	$cached = wp_cache_get( $key, CACHE_GROUP );
+	if ( is_array( $cached ) ) {
+		return [
+			'served' => int_of( $cached, 'served' ),
+			'seen'   => int_of( $cached, 'seen' ),
+			'clicks' => int_of( $cached, 'clicks' ),
+		];
+	}
+
+	$wpdb  = Counting\db();
+	$where = 'day >= %s AND day <= %s' . ( $sponsor > 0 ? ' AND brand_id = %d' : '' );
+	$args  = array_merge( [ Counting\table( Counting\TABLE ), $from, $to ], $sponsor > 0 ? [ $sponsor ] : [] );
+	$sql   = $wpdb->prepare( "SELECT SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM %i WHERE {$where}", $args ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where is only fixed text with placeholders; every value is passed to prepare().
+
+	$found = null;
 	if ( is_string( $sql ) ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.NotPrepared -- Flight's own totals table, for administrators; cached below. $sql is prepared above.
-		$found = $wpdb->get_results( $sql, ARRAY_A );
+		$found = $wpdb->get_row( $sql, ARRAY_A );
 	}
-	$rows = rows_from( $found, $columns );
-	wp_cache_set( $key, $rows, CACHE_GROUP, 5 * MINUTE_IN_SECONDS );
+	$sum = is_array( $found ) ? [
+		'served' => int_of( $found, 'served' ),
+		'seen'   => int_of( $found, 'seen' ),
+		'clicks' => int_of( $found, 'clicks' ),
+	] : $none;
+	if ( '' === $wpdb->last_error ) {
+		wp_cache_set( $key, $sum, CACHE_GROUP, 5 * MINUTE_IN_SECONDS );
+	}
 
-	return $rows;
+	return $sum;
 }
 
 /**
@@ -360,7 +439,9 @@ function filtered( string $from, string $to ): array {
 	$wpdb = Counting\db();
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Flight's own table of refused messages, for administrators; cached below.
 	$reasons = reasons_from( $wpdb->get_results( $wpdb->prepare( 'SELECT reason, SUM(refused) AS refused FROM %i WHERE day >= %s AND day <= %s GROUP BY reason', Counting\table( Counting\FILTERED ), $from, $to ), ARRAY_A ) );
-	wp_cache_set( $key, $reasons, CACHE_GROUP, 5 * MINUTE_IN_SECONDS );
+	if ( '' === $wpdb->last_error ) {
+		wp_cache_set( $key, $reasons, CACHE_GROUP, 5 * MINUTE_IN_SECONDS );
+	}
 
 	return $reasons;
 }
@@ -438,11 +519,12 @@ function label( string $by, array $keys ): string {
  * @param string $from    The first day, Y-m-d.
  * @param string $to      The last day, Y-m-d.
  * @param int    $sponsor Only this sponsor, or 0.
- * @return array{by: string, from: string, to: string, sponsor: int, note: string, rows: list<array{key: string, label: string, served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}>, total: array{served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}, filtered: array<string, int>, counting_off: list<array{from: string, to: string}>}
+ * @return array{by: string, from: string, to: string, sponsor: int, note: string, rows: list<array{key: string, label: string, served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}>, more: bool, total: array{served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}, filtered: array<string, int>, counting_off: list<array{from: string, to: string}>}
  */
 function delivery( string $by, string $from, string $to, int $sponsor = 0 ): array {
-	$by   = isset( GROUPS[ $by ] ) ? $by : 'sponsor';
-	$read = read( GROUPS[ $by ], $from, $to, $sponsor );
+	$by     = isset( GROUPS[ $by ] ) ? $by : 'sponsor';
+	$grouped = grouped( GROUPS[ $by ], $from, $to, $sponsor );
+	$read    = $grouped['rows'];
 	if ( 'day' === $by ) {
 		usort( $read, static fn ( array $a, array $b ): int => strcmp( $a['keys']['day'] ?? '', $b['keys']['day'] ?? '' ) );
 	}
@@ -477,7 +559,8 @@ function delivery( string $by, string $from, string $to, int $sponsor = 0 ): arr
 		'sponsor'      => $sponsor,
 		'note'         => note(),
 		'rows'         => $rows,
-		'total'        => with_rates( sum( $read ) ),
+		'more'         => $grouped['more'],
+		'total'        => with_rates( totals( $from, $to, $sponsor ) ),
 		'filtered'     => filtered( $from, $to ),
 		'counting_off' => $off,
 	];

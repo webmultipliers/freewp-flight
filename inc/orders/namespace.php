@@ -58,11 +58,6 @@ const STATES = [ 'draft', 'authorized', 'paused', 'completed', 'cancelled' ];
 const PAYMENTS = [ 'unpaid', 'paid', 'overdue' ];
 
 /**
- * The most orders read for a list or a check.
- */
-const LIMIT = 500;
-
-/**
  * Currencies whose smallest unit isn't a hundredth (ISO 4217).
  */
 const EXPONENTS = [
@@ -275,7 +270,10 @@ function reference( mixed $value ): string {
 	}
 	$value = trim( (string) $value );
 
-	return 1 === preg_match( '#://|^www\.#i', $value ) ? '' : $value;
+	// One line: a link in any form (a scheme, //host, www.) is never kept.
+	$value = trim( (string) preg_replace( '/\s+/', ' ', $value ) );
+
+	return 1 === preg_match( '#://|^//|^www\.|^(?:https?|ftp|mailto|javascript|data|file|tel|sms):#i', $value ) ? '' : $value;
 }
 
 /**
@@ -306,6 +304,14 @@ function problems( array $order, array $flights, string $today ): array {
 	}
 	if ( 'paid' === $order['kind'] && ! in_array( $order['payment'], PAYMENTS, true ) ) {
 		$problems[] = __( 'No payment state is chosen.', 'freewp-flight' );
+	}
+	if ( 'paid' === $order['kind'] && ctype_digit( $order['amount'] ) && 0 === (int) $order['amount'] ) {
+		$problems[] = __( 'It is Paid but its amount is 0. Comp or barter is the kind for nothing charged.', 'freewp-flight' );
+	}
+	if ( '' !== $order['due'] && ! is_day( $order['due'] ) ) {
+		$problems[] = __( 'Its due date must be a real day, written YYYY-MM-DD.', 'freewp-flight' );
+	} elseif ( 'unpaid' === $order['payment'] && '' !== $order['due'] && $today > $order['due'] ) {
+		$problems[] = __( 'Its payment is past due and still marked Unpaid. Mark it Overdue or Paid. This never stops its flights.', 'freewp-flight' );
 	}
 
 	if ( '' === $order['starts'] || '' === $order['ends'] ) {
@@ -399,29 +405,15 @@ function get( int $order_id ): ?array {
 }
 
 /**
- * Every order that is not in the trash.
+ * Every order that is not in the trash: all of them (Records\every()).
  *
  * @return list<order_array>
  */
 function load(): array {
-	$posts = get_posts(
-		[
-			'post_type'        => Records\ORDER,
-			'post_status'      => [ 'publish', 'future', 'draft', 'pending', 'private' ],
-			'posts_per_page'   => LIMIT,
-			'no_found_rows'    => true,
-			'suppress_filters' => false,
-		]
+	return array_map(
+		__NAMESPACE__ . '\\from_post',
+		Records\every( Records\ORDER, [ 'publish', 'future', 'draft', 'pending', 'private' ] )
 	);
-
-	$orders = [];
-	foreach ( $posts as $post ) {
-		if ( $post instanceof \WP_Post ) {
-			$orders[] = from_post( $post );
-		}
-	}
-
-	return $orders;
 }
 
 /**

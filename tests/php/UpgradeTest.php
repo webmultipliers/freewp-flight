@@ -47,9 +47,21 @@ final class UpgradeTest extends TestCase {
 	}
 
 	public function test_every_step_names_a_function_flight_defines(): void {
-		$this->assertSame( [ '0.6.0' => 'Freewp\\Flight\\Counting\\install' ], Upgrade\steps() );
+		$this->assertSame(
+			[
+				'0.6.0'  => 'Freewp\\Flight\\Counting\\install',
+				'0.18.9' => 'Freewp\\Flight\\Creative\\Custom\\prepare_all',
+			],
+			Upgrade\steps()
+		);
 		foreach ( Upgrade\steps() as $step ) {
 			$this->assertTrue( function_exists( $step ), $step );
 		}
+	}
+
+	public function test_wp_admin_waits_before_trying_a_failed_upgrade_again(): void {
+		$this->assertFalse( Upgrade\waiting( 0, 1000 ), 'Nothing failed.' );
+		$this->assertTrue( Upgrade\waiting( 1000, 1000 + Upgrade\RETRY_AFTER - 1 ) );
+		$this->assertFalse( Upgrade\waiting( 1000, 1000 + Upgrade\RETRY_AFTER ) );
 	}
 }

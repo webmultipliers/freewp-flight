@@ -73,6 +73,13 @@ const CEILING = 'freewp_flight_ceiling';
 const DEFAULT_CEILING = 20000;
 
 /**
+ * The most refused messages tallied in a day for one reason and flight. Past
+ * it nothing more is written, so refused messages can't be used to load the
+ * database. A tally at this number means at least this many.
+ */
+const REFUSED_TALLY = 100000;
+
+/**
  * The kinds of message, and the column each adds to.
  */
 const KINDS = [
@@ -107,6 +114,12 @@ const GROUP = 'freewp_flight_counting';
  * shortened network address, so many visitors share one.
  */
 const SENDER_LIMIT = 600;
+
+/**
+ * A second click on one flight in one page view inside this many seconds
+ * is not counted: the script's CLICK_GAP, in seconds.
+ */
+const CLICK_GAP = 10;
 
 // The stretch of time SENDER_LIMIT covers is five minutes, and a page view
 // is remembered for a day: both are written in once() where they are used.
@@ -301,13 +314,25 @@ function verdict( array $message, array $facts ): string {
 		return 'unknown-target';
 	}
 
-	foreach ( $message['kinds'] as $kind ) {
-		if ( ( $facts['counted'][ $kind ] ?? 0 ) >= $facts['ceiling'] ) {
-			return 'ceiling';
-		}
+	if ( [] === under_ceiling( $message['kinds'], $facts['counted'], $facts['ceiling'] ) ) {
+		return 'ceiling';
 	}
 
 	return '';
+}
+
+/**
+ * The kinds of a message a flight can still count today: those under the
+ * daily ceiling. A kind at the ceiling is dropped, not the whole message, so
+ * a click is never lost because the flight's served count is full. Pure.
+ *
+ * @param string[]           $kinds   The message's kinds.
+ * @param array<string, int> $counted What the flight has counted today, by kind.
+ * @param int                $ceiling The ceiling.
+ * @return list<string>
+ */
+function under_ceiling( array $kinds, array $counted, int $ceiling ): array {
+	return array_values( array_filter( $kinds, static fn ( string $kind ): bool => ( $counted[ $kind ] ?? 0 ) < $ceiling ) );
 }
 
 /**
@@ -362,16 +387,28 @@ function count_message( array $params, int $now ): string {
 		]
 	);
 
-	if ( '' === $reason ) {
-		$reason = once( $message );
-	}
-
+	$flight = $real ? $message['flight'] : 0;
 	if ( '' !== $reason ) {
-		refuse( $day, $reason, $real ? $message['flight'] : 0 );
+		refuse( $day, $reason, $flight );
 		return $reason;
 	}
 
-	add( $day, $message );
+	// Kinds at today's ceiling, or already counted for this page view, are
+	// dropped one by one; the rest of the message still counts.
+	$counting = under_ceiling( $message['kinds'], counted( $day, $message['flight'] ), ceiling() );
+	if ( count( $counting ) < count( $message['kinds'] ) ) {
+		refuse( $day, 'ceiling', $flight );
+	}
+	$checked = once( [ 'kinds' => $counting ] + $message );
+	if ( [] === $checked['kinds'] ) {
+		refuse( $day, $checked['reason'], $flight );
+		return $checked['reason'];
+	}
+	if ( '' !== $checked['reason'] ) {
+		refuse( $day, $checked['reason'], $flight );
+	}
+
+	add( $day, [ 'kinds' => $checked['kinds'] ] + $message );
 
 	return '';
 }
@@ -390,16 +427,22 @@ function header_value( string $name ): string {
 /**
  * The checks only a persistent object cache makes possible, since they need
  * the server to remember a page view for a while: a page view counts a
- * flight once per kind, a click needs that page view's served message, and
- * one sender can't repeat without end. Without one they are skipped, and
- * the script alone keeps to them.
+ * flight served and seen once, and a click once per CLICK_GAP seconds, as
+ * the script does; a click needs that page view's served message (or brings
+ * served with it); and one sender can't repeat without end. Without one
+ * they are skipped, and the script alone keeps to them.
+ *
+ * A kind already counted is dropped and the rest still count.
  *
  * @param array{flight: int, zone: string, target: string, kinds: list<string>, key: string, view: string} $message The message.
- * @return string '' or the refusal reason.
+ * @return array{kinds: list<string>, reason: string} The kinds to count, and why any were dropped ('' when none were).
  */
-function once( array $message ): string {
+function once( array $message ): array {
 	if ( ! wp_using_ext_object_cache() ) {
-		return '';
+		return [
+			'kinds'  => $message['kinds'],
+			'reason' => '',
+		];
 	}
 
 	$sender = sender();
@@ -407,23 +450,40 @@ function once( array $message ): string {
 		wp_cache_add( 'sender:' . $sender, 0, GROUP, 5 * MINUTE_IN_SECONDS );
 		$sent = wp_cache_incr( 'sender:' . $sender, 1, GROUP );
 		if ( is_int( $sent ) && $sent > SENDER_LIMIT ) {
-			return 'repeat';
+			return [
+				'kinds'  => [],
+				'reason' => 'repeat',
+			];
 		}
 	}
 
 	$view = 'view:' . $message['view'] . ':' . $message['flight'] . ':';
 
 	if ( in_array( 'click', $message['kinds'], true ) && ! in_array( 'served', $message['kinds'], true ) && false === wp_cache_get( $view . 'served', GROUP ) ) {
-		return 'no-served';
+		return [
+			'kinds'  => [],
+			'reason' => 'no-served',
+		];
 	}
 
+	$kinds = [];
 	foreach ( $message['kinds'] as $kind ) {
-		if ( ! wp_cache_add( $view . $kind, 1, GROUP, DAY_IN_SECONDS ) ) {
-			return 'repeat';
+		if ( 'click' === $kind ) {
+			$last = wp_cache_get( $view . 'click', GROUP );
+			if ( is_int( $last ) && time() - $last < CLICK_GAP ) {
+				continue;
+			}
+			wp_cache_set( $view . 'click', time(), GROUP, DAY_IN_SECONDS );
+			$kinds[] = $kind;
+		} elseif ( wp_cache_add( $view . $kind, 1, GROUP, DAY_IN_SECONDS ) ) {
+			$kinds[] = $kind;
 		}
 	}
 
-	return '';
+	return [
+		'kinds'  => $kinds,
+		'reason' => count( $kinds ) < count( $message['kinds'] ) ? 'repeat' : '',
+	];
 }
 
 /**
@@ -434,7 +494,17 @@ function once( array $message ): string {
 function sender(): string {
 	// phpcs:ignore WordPressVIPMinimum.Variables.ServerVariables.UserControlledHeaders, WordPressVIPMinimum.Variables.RestrictedVariables.cache_constraints___SERVER__REMOTE_ADDR__ -- Shortened and scrambled at once for a repeat limit; never stored or printed, and no response depends on it.
 	$address = isset( $_SERVER['REMOTE_ADDR'] ) && is_string( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-	$half    = shorten( $address );
+
+	/**
+	 * The visitor's network address. Behind a CDN or proxy that doesn't put
+	 * the visitor's address in REMOTE_ADDR, every visitor seems to come from
+	 * the CDN's few addresses and would share one repeat limit: a site there
+	 * returns the address its host vouches for. Only the first half is used.
+	 *
+	 * @param string $address REMOTE_ADDR.
+	 */
+	$address = apply_filters( 'freewp_flight_sender_address', $address );
+	$half    = shorten( is_string( $address ) ? $address : '' );
 
 	return '' === $half ? '' : substr( hash_hmac( 'sha256', $half . gmdate( 'Y-m-d' ), wp_salt( 'nonce' ) ), 0, 16 );
 }
@@ -557,16 +627,29 @@ function add( string $day, array $message ): void {
 
 /**
  * Count a refused message, by day and reason. The flight is recorded only
- * when the message named a real one, so a sender can't make rows up.
+ * when the message named a real one, so a sender can't make rows up. The
+ * tally stops at REFUSED_TALLY a day for each reason and flight.
  *
  * @param string $day    The day, Y-m-d.
  * @param string $reason One of REASONS.
  * @param int    $flight A real flight, or 0.
  */
 function refuse( string $day, string $reason, int $flight ): void {
+	// Past the day's tally for this reason and flight, a flood of refused
+	// messages writes nothing more: with an object cache it doesn't reach
+	// the database, and without one the row stops changing.
+	if ( wp_using_ext_object_cache() ) {
+		$tally = 'refused:' . $day . ':' . $reason . ':' . $flight;
+		wp_cache_add( $tally, 0, GROUP, DAY_IN_SECONDS );
+		$seen = wp_cache_incr( $tally, 1, GROUP );
+		if ( is_int( $seen ) && $seen > REFUSED_TALLY ) {
+			return;
+		}
+	}
+
 	$wpdb = db();
 
-	$sql = $wpdb->prepare( 'INSERT INTO %i (day, reason, flight_id, refused) VALUES (%s, %s, %d, 1) ON DUPLICATE KEY UPDATE refused = refused + 1', table( FILTERED ), $day, $reason, $flight );
+	$sql = $wpdb->prepare( 'INSERT INTO %i (day, reason, flight_id, refused) VALUES (%s, %s, %d, 1) ON DUPLICATE KEY UPDATE refused = IF(refused < %d, refused + 1, refused)', table( FILTERED ), $day, $reason, $flight, REFUSED_TALLY );
 	if ( is_string( $sql ) ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Flight's own table of refused messages: one atomic add; $sql is prepared above.
 		$wpdb->query( $sql );

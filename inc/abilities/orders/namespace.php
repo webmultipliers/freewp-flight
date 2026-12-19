@@ -137,6 +137,9 @@ function changes( array $input ): array {
 		}
 		if ( 'post_title' === $stored ) {
 			$changes['post']['post_title'] = trim( (string) $input[ $field ] );
+		} elseif ( Orders\KEYS['reference'] === $stored ) {
+			// Stored as the field's own cleaning leaves it, so what is written is what is read back.
+			$changes['meta'][ $stored ] = Orders\reference( $input[ $field ] );
 		} else {
 			$changes['meta'][ $stored ] = trim( (string) $input[ $field ] );
 		}
@@ -254,11 +257,19 @@ function get_order( mixed $input ): array|WP_Error {
  * @return array<string, mixed>|WP_Error
  */
 function write_order( int $post_id, array $changes ): array|WP_Error {
-	Abilities\write_meta( $post_id, $changes['meta'] );
+	$failed = Abilities\write_meta( $post_id, $changes['meta'] );
 	if ( null !== $changes['sponsor'] ) {
-		wp_set_object_terms( $post_id, [ $changes['sponsor'] ], Records\BRAND );
+		$filed = wp_set_object_terms( $post_id, [ $changes['sponsor'] ], Records\BRAND );
+		if ( $filed instanceof WP_Error ) {
+			$failed[] = 'sponsor';
+		}
 	}
 	Manifest\mark();
+	if ( [] !== $failed ) {
+		$saved = array_diff( array_merge( array_keys( $changes['post'] ), array_keys( $changes['meta'] ), null === $changes['sponsor'] ? [] : [ 'sponsor' ] ), $failed );
+		$error = Abilities\unwritten( $failed ) ?? new WP_Error( 'freewp_flight_not_written', '' );
+		return [] === $saved ? $error : Abilities\partly( $post_id, $saved, $error );
+	}
 
 	return Abilities\saved( $post_id, __NAMESPACE__ . '\\order_data' );
 }
@@ -277,8 +288,16 @@ function create_order( mixed $input ): array|WP_Error {
 	}
 
 	$post_id = Abilities\insert_draft( Records\ORDER, $changes['post'] );
+	if ( $post_id instanceof WP_Error ) {
+		return $post_id;
+	}
+	$written = write_order( $post_id, $changes );
+	if ( $written instanceof WP_Error ) {
+		// Nothing half-made is left behind for a retry to duplicate.
+		Abilities\discard_draft( $post_id );
+	}
 
-	return $post_id instanceof WP_Error ? $post_id : write_order( $post_id, $changes );
+	return $written;
 }
 
 /**

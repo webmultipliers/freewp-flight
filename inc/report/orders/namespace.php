@@ -23,6 +23,7 @@ namespace Freewp\Flight\Report\Orders;
 
 use Freewp\Flight\Counting;
 use Freewp\Flight\Orders;
+use Freewp\Flight\Records;
 use Freewp\Flight\Report;
 use Freewp\Flight\Schedule;
 
@@ -54,6 +55,7 @@ function basis_labels(): array {
 	return [
 		'final'       => __( 'Final', 'freewp-flight' ),
 		'prorated'    => __( 'Prorated', 'freewp-flight' ),
+		'paused'      => __( 'Paused', 'freewp-flight' ),
 		'not-started' => __( 'Not started', 'freewp-flight' ),
 		'no-term'     => __( 'No term', 'freewp-flight' ),
 		'cancelled'   => __( 'Cancelled', 'freewp-flight' ),
@@ -77,8 +79,10 @@ function figures( array $order, array $delivered, int $goal, string $today ): ar
 	$ends   = Report\is_day( $order['ends'] ) ? $order['ends'] : '';
 	$total  = '' !== $starts && '' !== $ends && $ends >= $starts ? Report\days( $starts, $ends ) : 0;
 	$gone   = 0;
-	if ( $total > 0 && $today >= $starts ) {
-		$gone = min( $total, Report\days( $starts, $today ) );
+	// Whole days gone: today counts once it is over, so a figure moves once
+	// a day and never jumps at midnight to a day that hasn't run yet.
+	if ( $total > 0 && $today > $starts ) {
+		$gone = min( $total, Report\days( $starts, $today ) - 1 );
 	}
 
 	$share = null;
@@ -89,6 +93,9 @@ function figures( array $order, array $delivered, int $goal, string $today ): ar
 	} elseif ( 'completed' === $order['state'] || ( '' !== $ends && $today > $ends ) ) {
 		$basis = 'final';
 		$share = 1.0;
+	} elseif ( 'paused' === $order['state'] ) {
+		// When it paused isn't part of the order, so there is no honest figure to date.
+		$basis = 'paused';
 	} elseif ( '' === $starts || $today < $starts ) {
 		$basis = 'not-started';
 	} elseif ( 0 === $total ) {
@@ -184,13 +191,21 @@ function shown( ?int $amount, string $currency ): string {
 }
 
 /**
- * Every order with what it delivered and its figures.
+ * The most groups an order figure reads: every order, or every category
+ * and order, so a sum is never cut short.
+ */
+const ALL = 100000;
+
+/**
+ * Every order, or one sponsor's, with what it delivered and its figures.
+ * Figures run over each order's whole life, not a range of days.
  *
+ * @param int $sponsor Only this sponsor's orders, or 0 for every order.
  * @return list<array{order: order_array, delivered: array{served: int, seen: int, clicks: int}, figures: array{basis: string, amount: int|null, ecpm: int|null, vcpm: int|null, ecpc: int|null, term_days: int, term_elapsed: int, goal: int, delivery: float|null}}>
  */
-function report(): array {
+function report( int $sponsor = 0 ): array {
 	$delivered = [];
-	foreach ( Report\read( [ 'order_id' ], '1000-01-01', '9999-12-31' ) as $row ) {
+	foreach ( Report\read( [ 'order_id' ], '1000-01-01', '9999-12-31', 0, ALL ) as $row ) {
 		$delivered[ (int) ( $row['keys']['order_id'] ?? 0 ) ] = [
 			'served' => $row['served'],
 			'seen'   => $row['seen'],
@@ -208,6 +223,9 @@ function report(): array {
 	$today  = Schedule\today();
 	$orders = [];
 	foreach ( Orders\load() as $order ) {
+		if ( $sponsor > 0 && ! in_array( $sponsor, $order['sponsors'], true ) ) {
+			continue;
+		}
 		$counted  = $delivered[ $order['id'] ] ?? [
 			'served' => 0,
 			'seen'   => 0,
@@ -224,24 +242,29 @@ function report(): array {
 }
 
 /**
- * Category sell-through for a range of days, by category name.
+ * Category sell-through for a range of days, by category name (with its ID
+ * when two categories share a name).
  *
- * @param string $from The first day, Y-m-d.
- * @param string $to   The last day, Y-m-d.
+ * @param string $from    The first day, Y-m-d.
+ * @param string $to      The last day, Y-m-d.
+ * @param int    $sponsor Only this sponsor's viewable impressions, or 0 for every sponsor's.
  * @return array<string, array{paid: int, comp: int, house: int, none: int, paid_share: float|null}>
  */
-function categories( string $from, string $to ): array {
+function categories( string $from, string $to, int $sponsor = 0 ): array {
 	if ( ! Counting\installed() ) {
 		return [];
 	}
 
+	// Every order counts, trashed ones too, so a trashed order's delivery
+	// keeps its kind. The kind is the order's kind now: the totals keep the
+	// order, not its kind, so changing an order's kind moves its past.
 	$kinds = [];
-	foreach ( Orders\load() as $order ) {
-		$kinds[ $order['id'] ] = $order['kind'];
+	foreach ( Records\every( Records\ORDER, [ 'publish', 'future', 'draft', 'pending', 'private', 'trash' ] ) as $post ) {
+		$kinds[ $post->ID ] = Orders\meta( $post->ID, Orders\KEYS['kind'] );
 	}
 
 	$rows = [];
-	foreach ( Report\read( [ 'target', 'order_id' ], $from, $to ) as $row ) {
+	foreach ( Report\read( [ 'target', 'order_id' ], $from, $to, $sponsor, ALL ) as $row ) {
 		$rows[] = [
 			'target' => (int) ( $row['keys']['target'] ?? 0 ),
 			'kind'   => $kinds[ (int) ( $row['keys']['order_id'] ?? 0 ) ] ?? '',
@@ -251,7 +274,12 @@ function categories( string $from, string $to ): array {
 
 	$named = [];
 	foreach ( sell_through( $rows ) as $target => $counts ) {
-		$named[ Report\target_name( (string) $target ) ] = $counts;
+		$name = Report\target_name( (string) $target );
+		if ( isset( $named[ $name ] ) ) {
+			/* translators: 1: category name, 2: its ID. */
+			$name = sprintf( __( '%1$s (#%2$d)', 'freewp-flight' ), $name, $target );
+		}
+		$named[ $name ] = $counts;
 	}
 	ksort( $named );
 

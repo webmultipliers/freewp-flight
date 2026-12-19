@@ -62,6 +62,17 @@ const CAPABILITY = 'manage_options';
 const REST_BASES = [ 'flight-creatives', 'flight-brands', 'flight-orders' ];
 
 /**
+ * How many records are read in one query when every record is wanted.
+ */
+const BATCH = 100;
+
+/**
+ * The most records of one type ever read at once: far beyond what a site
+ * holds, so nothing is left out, and still a bound.
+ */
+const MOST = 10000;
+
+/**
  * Hook in.
  */
 function bootstrap(): void {
@@ -336,4 +347,41 @@ function guard_delete_term( array $caps, string $cap, int $user_id, array $args 
 	$used = get_objects_in_term( $term->term_id, BRAND );
 
 	return is_array( $used ) && [] === $used ? $caps : [ 'do_not_allow' ];
+}
+
+/**
+ * Every post a query finds, read in batches of BATCH, up to MOST. A list or
+ * a check built from it never leaves out the oldest records, as one capped
+ * query would.
+ *
+ * @param string       $type     The post type.
+ * @param string[]     $statuses The statuses to read.
+ * @return list<\WP_Post>
+ */
+function every( string $type, array $statuses ): array {
+	$found = [];
+	for ( $page = 1; count( $found ) < MOST; $page++ ) {
+		$posts = get_posts(
+			[
+				'post_type'        => $type,
+				'post_status'      => $statuses,
+				'posts_per_page'   => BATCH,
+				'paged'            => $page,
+				'orderby'          => 'ID',
+				'order'            => 'DESC',
+				'no_found_rows'    => true,
+				'suppress_filters' => false,
+			]
+		);
+		foreach ( $posts as $post ) {
+			if ( $post instanceof \WP_Post ) {
+				$found[] = $post;
+			}
+		}
+		if ( count( $posts ) < BATCH ) {
+			break;
+		}
+	}
+
+	return $found;
 }

@@ -89,9 +89,10 @@ function cell( string|int $value ): string {
  * @param string                                                                                                   $to      The last day.
  * @param string                                                                                                   $note    The note every report carries.
  * @param list<array{day: string, zone: string, page: string, creative: string, served: int, seen: int, clicks: int}> $rows    The rows.
+ * @param bool                                                                                                     $more    Whether there were more rows than the CSV holds.
  * @return list<list<string>>
  */
-function csv_rows( string $sponsor, string $from, string $to, string $note, array $rows ): array {
+function csv_rows( string $sponsor, string $from, string $to, string $note, array $rows, bool $more = false ): array {
 	$lines = [
 		[ __( 'Sponsor', 'freewp-flight' ), cell( $sponsor ) ],
 		[ __( 'Dates', 'freewp-flight' ), $from . ' – ' . $to ],
@@ -123,6 +124,12 @@ function csv_rows( string $sponsor, string $from, string $to, string $note, arra
 		];
 	}
 
+	if ( $more ) {
+		$lines[] = [];
+		/* translators: %s: the most rows a CSV holds. */
+		$lines[] = [ __( 'Note', 'freewp-flight' ), sprintf( __( 'This file holds only the %s rows with the most served impressions. Export fewer days to get the rest.', 'freewp-flight' ), (string) CSV_ROWS ) ];
+	}
+
 	return $lines;
 }
 
@@ -142,8 +149,9 @@ function download(): void {
 	}
 	$dates = Report\dates( asked( 'from' ), asked( 'to' ), Schedule\today() );
 
-	$rows = [];
-	foreach ( array_slice( Report\read( [ 'day', 'zone', 'target', 'creative_id' ], $dates['from'], $dates['to'], $sponsor ), 0, CSV_ROWS ) as $row ) {
+	$rows    = [];
+	$grouped = Report\grouped( [ 'day', 'zone', 'target', 'creative_id' ], $dates['from'], $dates['to'], $sponsor, CSV_ROWS );
+	foreach ( $grouped['rows'] as $row ) {
 		$rows[] = [
 			'day'      => $row['keys']['day'] ?? '',
 			'zone'     => Report\zone_name( $row['keys']['zone'] ?? '' ),
@@ -163,7 +171,7 @@ function download(): void {
 	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Streams the CSV to the response; nothing is written to disk.
 	$out = fopen( 'php://output', 'w' );
 	if ( false !== $out ) {
-		foreach ( csv_rows( $term->name, $dates['from'], $dates['to'], Report\note(), $rows ) as $line ) {
+		foreach ( csv_rows( $term->name, $dates['from'], $dates['to'], Report\note(), $rows, $grouped['more'] ) as $line ) {
 			// phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_fputcsv -- Writes to the response stream, not to disk.
 			fputcsv( $out, $line, ',', '"', '' );
 		}
@@ -301,7 +309,7 @@ function render_delivery_tab( array $dates ): void {
 /**
  * Print the delivery table.
  *
- * @param array{by: string, rows: list<array{key: string, label: string, served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}>, total: array{served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}, counting_off: list<array{from: string, to: string}>} $report The report.
+ * @param array{by: string, rows: list<array{key: string, label: string, served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}>, more: bool, total: array{served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}, counting_off: list<array{from: string, to: string}>} $report The report.
  */
 function render_delivery( array $report ): void {
 	echo '<h2 id="flight-delivery-heading">' . esc_html__( 'Delivery', 'freewp-flight' ) . '</h2>';
@@ -335,6 +343,10 @@ function render_delivery( array $report ): void {
 	printf( '<th scope="row">%s</th>', esc_html__( 'Total', 'freewp-flight' ) );
 	print_numbers( $report['total'] );
 	echo '</tr></tfoot></table>';
+	if ( $report['more'] ) {
+		/* translators: %s: the most rows shown. */
+		echo '<p class="notice notice-warning inline" data-flight-more>' . esc_html( sprintf( __( 'Only the %s rows with the most served impressions are listed. The total counts every row. Choose fewer days to see the rest.', 'freewp-flight' ), number_format_i18n( Report\ROWS ) ) ) . '</p>';
+	}
 }
 
 /**

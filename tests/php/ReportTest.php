@@ -138,14 +138,23 @@ final class ReportTest extends TestCase {
 	public function test_an_order_in_flight_is_prorated_by_the_days_passed(): void {
 		$figures = Money\figures( $this->order(), $this->delivered( 4000, 2000, 50 ), 0, self::TODAY );
 
-		// 10 of 28 days: 280.00 USD of 100 a day is 100.00.
+		// 9 whole days of 28 have gone (today is not over): 280.00 USD of 10.00 a day is 90.00.
 		$this->assertSame( 'prorated', $figures['basis'] );
-		$this->assertSame( 10000, $figures['amount'] );
-		$this->assertSame( 2500, $figures['ecpm'] );
-		$this->assertSame( 5000, $figures['vcpm'] );
-		$this->assertSame( 200, $figures['ecpc'] );
+		$this->assertSame( 9000, $figures['amount'] );
+		$this->assertSame( 2250, $figures['ecpm'] );
+		$this->assertSame( 4500, $figures['vcpm'] );
+		$this->assertSame( 180, $figures['ecpc'] );
 		$this->assertSame( 28, $figures['term_days'] );
-		$this->assertSame( 10, $figures['term_elapsed'] );
+		$this->assertSame( 9, $figures['term_elapsed'] );
+
+		$first = Money\figures( $this->order(), $this->delivered( 10, 10, 1 ), 0, '2027-02-01' );
+		$this->assertSame( 0, $first['amount'], 'Nothing has gone on its first day.' );
+		$last = Money\figures( $this->order(), $this->delivered( 10, 10, 1 ), 0, '2027-02-28' );
+		$this->assertSame( 27, $last['term_elapsed'], 'Its last day counts once it is over.' );
+
+		$paused = Money\figures( $this->order( [ 'state' => 'paused' ] ), $this->delivered( 10, 10, 1 ), 0, self::TODAY );
+		$this->assertSame( 'paused', $paused['basis'] );
+		$this->assertNull( $paused['amount'] );
 	}
 
 	public function test_a_completed_or_ended_order_is_final_on_the_full_amount(): void {
@@ -269,5 +278,9 @@ final class ReportTest extends TestCase {
 		$this->assertNotContains( 'Tier', $lines[4] );
 		$this->assertNotContains( 'Flight', $lines[4] );
 		$this->assertNotContains( 'Amount', $lines[4] );
+		$this->assertCount( 6, $lines, 'Nothing cut, nothing said.' );
+
+		$cut = Screen\csv_rows( 'Kinsta', '2027-02-01', '2027-02-10', 'A note.', [], true );
+		$this->assertStringContainsString( (string) Screen\CSV_ROWS, end( $cut )[1] ?? '' );
 	}
 }

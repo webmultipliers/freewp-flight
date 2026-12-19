@@ -19,6 +19,7 @@ namespace Freewp\Flight\Manifest;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Freewp\Flight;
 use Freewp\Flight\Counting;
 use Freewp\Flight\Creative;
 use Freewp\Flight\Dependencies;
@@ -27,6 +28,7 @@ use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Zones;
 use WP_Post;
+use WP_REST_Request;
 use WP_REST_Response;
 
 /**
@@ -38,6 +40,12 @@ const OPTION = 'freewp_flight_manifest';
  * The option that is the rebuild lock.
  */
 const LOCK = 'freewp_flight_manifest_lock';
+
+/**
+ * The option that says a change is waiting for a rebuild (dirty()). Not
+ * autoloaded.
+ */
+const DIRTY = 'freewp_flight_manifest_dirty';
 
 /**
  * The manifest's version number. The script closes its zones on a number
@@ -65,6 +73,13 @@ const LOCK_FOR = 60;
  * How long the CDN and browsers may keep the manifest, in seconds.
  */
 const KEEP = 60;
+
+/**
+ * How many minutes either side of the server's own a minute address may name.
+ * Any other minute is refused, so the address can't be used to make the CDN
+ * keep endless copies.
+ */
+const NEAR = 2;
 
 /**
  * The REST namespace and route of the manifest's address.
@@ -179,12 +194,16 @@ function verdict( array $flight, ?array $creative, array $zones, array $targets,
 		return 'later';
 	}
 
-	// A standard creative, or a custom one with something left to serve.
-	if ( null === $creative || ! ( 'standard' === $creative['kind'] || ( 'custom' === $creative['kind'] && '' !== ( $creative['html'] ?? '' ) ) ) ) {
+	if ( null === $creative ) {
 		return 'kind';
 	}
 	if ( ! in_array( $creative['format'], $zones[ $flight['zone'] ]['formats'], true ) ) {
 		return 'format';
+	}
+	// A standard creative with every field its format needs, or a custom one
+	// with something to see: an empty or linkless one never fills a zone.
+	if ( ! Creative\deliverable( $creative ) ) {
+		return 'kind';
 	}
 	if ( 1 !== count( $creative['sponsors'] ) ) {
 		return 'sponsor';
@@ -309,7 +328,8 @@ function creative( int $message_id ): ?array {
  * @return array{v: int, built: int, key: string, count: bool, flights: list<array<mixed>>}
  */
 function build( int $now ): array {
-	$flights   = Schedule\load();
+	// Only published flights can show, so only they are read: every one.
+	$flights   = Schedule\load( [ 'publish' ] );
 	$creatives = [];
 	foreach ( $flights as $flight ) {
 		if ( $flight['parent'] > 0 && ! isset( $creatives[ $flight['parent'] ] ) ) {
@@ -337,35 +357,36 @@ function build( int $now ): array {
  * @return bool Whether this call rebuilt it.
  */
 function rebuild(): bool {
-	if ( ! Dependencies\ready() || ! lock() ) {
+	if ( ! Dependencies\ready() ) {
+		return false;
+	}
+	$token = Flight\take_lock( LOCK, LOCK_FOR );
+	if ( '' === $token ) {
 		return false;
 	}
 
 	try {
-		update_option( OPTION, build( time() ), false );
+		$now = time();
+		update_option( OPTION, build( $now ), false );
+		// A change marked while this one was building waits for the next.
+		if ( dirty() < $now ) {
+			delete_option( DIRTY );
+		}
 	} finally {
-		delete_option( LOCK );
+		Flight\release_lock( LOCK, $token );
 	}
 
 	return true;
 }
 
 /**
- * Take the rebuild lock. Adding an option is atomic: it fails when the row
- * exists. A lock older than LOCK_FOR was left by a request that died.
+ * When a change the stored manifest may not have yet was made, Unix time,
+ * or 0 when there is none.
  */
-function lock(): bool {
-	if ( add_option( LOCK, (string) time(), '', false ) ) {
-		return true;
-	}
+function dirty(): int {
+	$since = get_option( DIRTY, 0 );
 
-	$taken = get_option( LOCK );
-	if ( is_numeric( $taken ) && (int) $taken < time() - LOCK_FOR ) {
-		update_option( LOCK, (string) time(), false );
-		return true;
-	}
-
-	return false;
+	return is_numeric( $since ) ? (int) $since : 0;
 }
 
 /**
@@ -398,14 +419,15 @@ function stored(): ?array {
 }
 
 /**
- * The manifest to serve: the stored one, rebuilt first when there is none
- * or it is more than STALE old.
+ * The manifest to serve: the stored one, rebuilt first when there is none,
+ * it is more than STALE old, or a change it doesn't have is waiting
+ * (dirty()).
  *
  * @return array{v: int, built: int, key: string, count: bool, flights: list<array<mixed>>}|null
  */
 function current(): ?array {
 	$manifest = stored();
-	if ( ( null === $manifest || $manifest['built'] < time() - STALE ) && rebuild() ) {
+	if ( ( null === $manifest || $manifest['built'] < time() - STALE || $manifest['built'] <= dirty() ) && rebuild() ) {
 		$manifest = stored();
 	}
 
@@ -439,9 +461,14 @@ function mark(): void {
  * Rebuild at the end of a request that changed something.
  */
 function flush(): void {
-	if ( pending() ) {
-		pending( false );
-		rebuild();
+	if ( ! pending() ) {
+		return;
+	}
+	pending( false );
+	if ( ! rebuild() && Dependencies\ready() ) {
+		// Another rebuild held the lock and may have read the records before
+		// this change: the next manifest request, or the next flush, rebuilds.
+		update_option( DIRTY, (string) time(), false );
 	}
 }
 
@@ -530,8 +557,17 @@ function register_route(): void {
 
 /**
  * Answer the manifest's address.
+ *
+ * @param WP_REST_Request $request The request, with the minute when the path names one.
  */
-function serve(): WP_REST_Response {
+function serve( WP_REST_Request $request ): WP_REST_Response {
+	$minute = $request->get_param( 'minute' );
+	if ( null !== $minute && ! ( is_string( $minute ) && near( $minute, time() ) ) ) {
+		$response = new WP_REST_Response( [ 'v' => 0 ], 404 );
+		$response->header( 'Cache-Control', 'no-store' );
+		return $response;
+	}
+
 	$manifest = current();
 	if ( null === $manifest ) {
 		$response = new WP_REST_Response( [ 'v' => 0 ], 503 );
@@ -543,6 +579,17 @@ function serve(): WP_REST_Response {
 	$response->header( 'Cache-Control', sprintf( 'public, max-age=%1$d, s-maxage=%1$d', KEEP ) );
 
 	return $response;
+}
+
+/**
+ * Whether a minute address names a minute close to now: the script names the
+ * server's minute, from the clock offset it read off the first answer. Pure.
+ *
+ * @param string $minute The minute in the address, counted from 1970.
+ * @param int    $now    The time now.
+ */
+function near( string $minute, int $now ): bool {
+	return ctype_digit( $minute ) && abs( (int) $minute - intdiv( $now, 60 ) ) <= NEAR;
 }
 
 /**

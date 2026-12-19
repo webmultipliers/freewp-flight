@@ -39,9 +39,9 @@ const KEYS = [
 const TIERS = [ 'exclusive', 'paid', 'house' ];
 
 /**
- * The most flights read at once for the Flights list's checks.
+ * The most target terms read at once.
  */
-const LIMIT = 500;
+const LIMIT = 5000;
 
 /**
  * The names of the tiers, for screens.
@@ -254,29 +254,17 @@ function from_post( \WP_Post $post ): array {
 }
 
 /**
- * Every flight not in the trash, up to LIMIT, for checks in wp-admin.
+ * Every flight not in the trash, or only those with some statuses: all of
+ * them, newest first (Records\every()), never only the newest few.
  *
+ * @param string[] $statuses The statuses to read.
  * @return list<flight_array>
  */
-function load(): array {
-	$posts = get_posts(
-		[
-			'post_type'        => Records\PLACEMENT,
-			'post_status'      => [ 'publish', 'future', 'draft', 'pending', 'private' ],
-			'posts_per_page'   => LIMIT,
-			'no_found_rows'    => true,
-			'suppress_filters' => false,
-		]
+function load( array $statuses = [ 'publish', 'future', 'draft', 'pending', 'private' ] ): array {
+	return array_map(
+		__NAMESPACE__ . '\\from_post',
+		Records\every( Records\PLACEMENT, $statuses )
 	);
-
-	$flights = [];
-	foreach ( $posts as $post ) {
-		if ( $post instanceof \WP_Post ) {
-			$flights[] = from_post( $post );
-		}
-	}
-
-	return $flights;
 }
 
 /**

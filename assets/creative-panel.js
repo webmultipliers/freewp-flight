@@ -36,7 +36,9 @@
 		return Number.isInteger( id ) && id > 0 ? id : 0;
 	};
 
-	const isWebAddress = ( url ) => /^https?:\/\/[^\s/?#]+\.[^\s]*$/i.test( url );
+	// The same text as Creative\WEB_ADDRESS and the zone script's: change all three.
+	const WEB_ADDRESS = String.raw`^https?://(?:(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})|(?:\d{1,3}\.){3}\d{1,3})(?::\d{1,5})?(?:[/?#][^\s\x22\x27\x3c\x3e\x5c\x60]*)?$`;
+	const isWebAddress = ( url ) => new RegExp( WEB_ADDRESS, 'i' ).test( url );
 
 	const isVague = ( words ) => {
 		const plain = words

@@ -303,12 +303,22 @@ function read( array $blocks ): array {
 }
 
 /**
+ * What a web address looks like, the one rule for every link and image:
+ * http or https, a host that is a domain name or an IPv4 address and nothing
+ * before it (no `name@`), an optional port, and no spaces, quotes, angle
+ * brackets, backslashes or backticks. The zone script and the editor panel
+ * hold the same text (WEB_ADDRESS); tests/fixtures/web-addresses.json holds
+ * the cases both are checked against.
+ */
+const WEB_ADDRESS = '^https?://(?:(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})|(?:\d{1,3}\.){3}\d{1,3})(?::\d{1,5})?(?:[/?#][^\s\x22\x27\x3c\x3e\x5c\x60]*)?$';
+
+/**
  * Whether an address is a web address. Pure.
  *
  * @param string $url The address.
  */
 function is_web_address( string $url ): bool {
-	return 1 === preg_match( '#^https?://[^\s/?\#]+\.[^\s]*$#i', $url );
+	return 1 === preg_match( '~' . WEB_ADDRESS . '~iD', $url );
 }
 
 /**
@@ -462,6 +472,46 @@ function images( array $fields ): array {
 }
 
 /**
+ * Whether a custom creative's prepared HTML has anything to see: words, or
+ * an image. Pure.
+ *
+ * @param string $html Its prepared HTML.
+ */
+function has_something( string $html ): bool {
+	$words = html_entity_decode( (string) preg_replace( '/<[^>]*>/', '', $html ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+	return '' !== (string) preg_replace( '/[\s\x{a0}]+/u', '', $words ) || 1 === preg_match( '/<img\b/i', $html );
+}
+
+/**
+ * Whether a creative can fill a zone: a standard one with every field its
+ * format needs (its link a web address, its image there), or a custom one
+ * with something to see. Separate from problems(), which are warnings for
+ * the editor: this decides whether it is served and counted at all. Pure.
+ *
+ * @param array{kind: string, format: string, fields: array<string, string>, images?: array<string, mixed>, html?: string} $creative What it holds.
+ */
+function deliverable( array $creative ): bool {
+	if ( 'custom' === $creative['kind'] ) {
+		return has_something( $creative['html'] ?? '' );
+	}
+	if ( 'standard' !== $creative['kind'] || ! isset( FORMATS[ $creative['format'] ] ) ) {
+		return false;
+	}
+	$served = served( $creative['fields'] );
+	foreach ( array_keys( FORMATS[ $creative['format'] ] ) as $name ) {
+		if ( in_array( $name, OPTIONAL[ $creative['format'] ] ?? [], true ) ) {
+			continue;
+		}
+		if ( isset( IMAGES[ $name ] ) ? ! isset( $creative['images'][ $name ] ) : ! isset( $served[ $name ] ) ) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
  * What a creative holds, read from its saved content, with its images.
  *
  * @param \WP_Post $post The creative.
@@ -483,11 +533,16 @@ function of_post( \WP_Post $post ): array {
  *
  * @param string       $html  Its prepared HTML.
  * @param string[]     $zones The zone of each of its flights.
+ * @param string[]     $left_out The blocks left out when it is prepared (Custom\left_out()).
  * @return list<string>
  */
-function custom_problems( string $html, array $zones ): array {
+function custom_problems( string $html, array $zones, array $left_out = [] ): array {
 	$problems = [];
-	if ( '' === trim( wp_strip_all_tags( $html ) ) && ! str_contains( $html, '<img' ) ) {
+	if ( [] !== $left_out ) {
+		/* translators: %s: block names. */
+		$problems[] = sprintf( __( 'These blocks are left out of a custom creative when it is served: %s. A custom creative takes paragraphs, headings, images, buttons and groups; a text ad or image ad is served only on its own.', 'freewp-flight' ), implode( ', ', $left_out ) );
+	}
+	if ( ! has_something( $html ) ) {
 		$problems[] = __( 'Nothing in this custom creative is left once it is cleaned for serving, so it shows nothing.', 'freewp-flight' );
 	}
 	$zones = array_values( array_unique( $zones ) );
@@ -508,7 +563,7 @@ function post_problems( \WP_Post $post ): array {
 	$creative = of_post( $post );
 	$problems = problems( $creative );
 	if ( 'custom' === $creative['kind'] ) {
-		$problems = array_merge( $problems, custom_problems( $creative['html'], array_column( Flight\Preview\aims( $post->ID ), 'zone' ) ) );
+		$problems = array_merge( $problems, custom_problems( $creative['html'], array_column( Flight\Preview\aims( $post->ID ), 'zone' ), Custom\left_out( parse_blocks( $post->post_content ) ) ) );
 	}
 	$terms = get_the_terms( $post->ID, Records\BRAND );
 	if ( ! is_array( $terms ) || 1 !== count( $terms ) ) {

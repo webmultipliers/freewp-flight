@@ -1,13 +1,19 @@
 <?php
 /**
- * The audit trail: each flight's change log and each order's status log.
+ * The audit trail: each flight's and order's change log, and each order's
+ * status log.
  *
- * A flight's log records who changed which field, when, from which value
- * to which, and how (in wp-admin, through an ability, or from WP-CLI). An
- * order's log records each change of its status with its reason. Both are
- * written from WordPress's own meta and post hooks, so every path that
- * saves (the Meta Box panel, the abilities, WP-CLI) is logged the same way.
- * Each entry is one post meta row; rows are only ever added.
+ * A change log records who changed which field, when, from which value to
+ * which, and how (in wp-admin, through an ability, or from WP-CLI). For an
+ * order that is every field but its status (amount, kind, currency,
+ * payment, term, reference, sponsor, title, publishing status); its status
+ * goes to the status log, with its reason. All are written from WordPress's
+ * own meta, term and post hooks, so every path that saves (the Meta Box
+ * panel, the abilities, WP-CLI) is logged the same way. A meta change is
+ * logged only once it has been written: the value before is noted before
+ * the write, and the row added after it, so a write that was stopped or
+ * changed nothing leaves no row. Each entry is one post meta row; rows are
+ * only ever added.
  *
  * entry(), status_entry(), rows(), field_label() and reason() are pure.
  *
@@ -62,9 +68,13 @@ const NONE = [
  * Hook in.
  */
 function bootstrap(): void {
-	add_filter( 'add_post_metadata', __NAMESPACE__ . '\\before_add', 10, 4 );
-	add_filter( 'update_post_metadata', __NAMESPACE__ . '\\before_update', 10, 4 );
+	add_filter( 'add_post_metadata', __NAMESPACE__ . '\\before_add', 10, 3 );
+	add_filter( 'update_post_metadata', __NAMESPACE__ . '\\before_update', 10, 3 );
 	add_filter( 'delete_post_metadata', __NAMESPACE__ . '\\before_delete', 10, 3 );
+	add_action( 'added_post_meta', __NAMESPACE__ . '\\after_write', 10, 4 );
+	add_action( 'updated_post_meta', __NAMESPACE__ . '\\after_write', 10, 4 );
+	add_action( 'deleted_post_meta', __NAMESPACE__ . '\\after_delete', 10, 3 );
+	add_action( 'set_object_terms', __NAMESPACE__ . '\\terms_set', 10, 6 );
 	add_action( 'post_updated', __NAMESPACE__ . '\\post_changed', 10, 3 );
 	add_action( 'wp_insert_post', __NAMESPACE__ . '\\post_created', 10, 3 );
 	add_action( 'wp_before_execute_ability', __NAMESPACE__ . '\\ability_starts' );
@@ -232,12 +242,32 @@ function watched(): array {
 }
 
 /**
+ * The fields of an order that its change log follows, by meta key. Its
+ * status is not one: it has the status log.
+ *
+ * @return array<string, string> Label by meta key.
+ */
+function watched_order(): array {
+	return [
+		Orders\KEYS['kind']      => __( 'Kind', 'freewp-flight' ),
+		Orders\KEYS['amount']    => __( 'Amount', 'freewp-flight' ),
+		Orders\KEYS['currency']  => __( 'Currency', 'freewp-flight' ),
+		Orders\KEYS['payment']   => __( 'Payment', 'freewp-flight' ),
+		Orders\KEYS['due']       => __( 'Due', 'freewp-flight' ),
+		Orders\KEYS['starts']    => __( 'Term starts', 'freewp-flight' ),
+		Orders\KEYS['ends']      => __( 'Term ends', 'freewp-flight' ),
+		Orders\KEYS['reference'] => __( 'Reference', 'freewp-flight' ),
+	];
+}
+
+/**
  * A logged field's name for people.
  *
  * @param string $field The field.
  */
 function field_label( string $field ): string {
-	$labels = watched() + [
+	$labels = watched() + watched_order() + [
+		'sponsor'  => __( 'Sponsor', 'freewp-flight' ),
 		'status'   => __( 'Status', 'freewp-flight' ),
 		'creative' => __( 'Creative', 'freewp-flight' ),
 		'title'    => __( 'Title', 'freewp-flight' ),
@@ -266,30 +296,83 @@ function kind( int $post_id ): string {
 }
 
 /**
- * Log a change to a meta value of a flight or an order, when it changes.
+ * Whether a meta key of a post is followed, and into which log: LOG,
+ * STATUS_LOG, or '' when it isn't. Pure.
+ *
+ * @param string $type The post type.
+ * @param string $key  The meta key.
+ */
+function log_for( string $type, string $key ): string {
+	if ( Records\PLACEMENT === $type && isset( watched()[ $key ] ) ) {
+		return LOG;
+	}
+	if ( Records\ORDER === $type && Orders\KEYS['state'] === $key ) {
+		return STATUS_LOG;
+	}
+	if ( Records\ORDER === $type && isset( watched_order()[ $key ] ) ) {
+		return LOG;
+	}
+
+	return '';
+}
+
+/**
+ * The values followed fields had before the write being made now, by post
+ * and key. Static, for this request only.
+ *
+ * @param string      $slot  Post ID and key.
+ * @param string|null $value The value before, to note it; null to take it.
+ * @return string|null The noted value when taken, or null when none was noted.
+ */
+function before( string $slot, ?string $value = null ): ?string {
+	/**
+	 * Values noted, by slot.
+	 *
+	 * @var array<string, string> $noted
+	 */
+	static $noted = [];
+	if ( null !== $value ) {
+		// Updating a missing key passes the update filter, then the add filter: both note the same value.
+		$noted[ $slot ] = $value;
+		return null;
+	}
+	$found = $noted[ $slot ] ?? null;
+	unset( $noted[ $slot ] );
+
+	return $found;
+}
+
+/**
+ * Note a followed field's value before it is written.
  *
  * @param int    $post_id The post.
  * @param string $key     The meta key.
- * @param string $to      The new value.
  */
-function meta_changing( int $post_id, string $key, string $to ): void {
-	$kind = kind( $post_id );
-	if ( '' === $kind ) {
-		return;
+function note( int $post_id, string $key ): void {
+	if ( '' !== log_for( kind( $post_id ), $key ) ) {
+		before( $post_id . ':' . $key, text( get_post_meta( $post_id, $key, true ) ) );
 	}
-	if ( Records\ORDER === $kind && Orders\KEYS['state'] !== $key ) {
-		return;
-	}
-	if ( Records\PLACEMENT === $kind && ! isset( watched()[ $key ] ) ) {
-		return;
-	}
+}
 
-	$from = text( get_post_meta( $post_id, $key, true ) );
+/**
+ * Log a written change to a followed field, when its value changed.
+ *
+ * @param int    $post_id The post.
+ * @param string $key     The meta key.
+ * @param string $to      The value now.
+ */
+function logged( int $post_id, string $key, string $to ): void {
+	$log  = log_for( kind( $post_id ), $key );
+	$from = before( $post_id . ':' . $key );
+	if ( '' === $log ) {
+		return;
+	}
+	$from ??= '';
 	if ( $from === $to ) {
 		return;
 	}
 
-	if ( Records\ORDER === $kind ) {
+	if ( STATUS_LOG === $log ) {
 		$reason = now()['reason'];
 		if ( '' === $reason ) {
 			$reason = posted_reason( $post_id );
@@ -316,40 +399,37 @@ function posted_reason( int $post_id ): string {
 }
 
 /**
- * Before a meta value is added.
+ * Before a meta value is added: note the value before.
  *
  * @param mixed  $check   Whether to short-circuit; passed on as it is.
  * @param int    $post_id The post.
  * @param string $key     The meta key.
- * @param mixed  $value   The value.
  * @return mixed
  */
-function before_add( mixed $check, int $post_id, string $key, mixed $value ): mixed {
-	if ( LOG !== $key && STATUS_LOG !== $key ) {
-		meta_changing( $post_id, $key, text( $value ) );
+function before_add( mixed $check, int $post_id, string $key ): mixed {
+	if ( null === $check ) {
+		note( $post_id, $key );
 	}
 	return $check;
 }
 
 /**
- * Before a meta value is updated. Updating a key the post doesn't have yet
- * adds it, and the add filter logs that, so it is left to that one.
+ * Before a meta value is updated: note the value before.
  *
  * @param mixed  $check   Whether to short-circuit; passed on as it is.
  * @param int    $post_id The post.
  * @param string $key     The meta key.
- * @param mixed  $value   The value.
  * @return mixed
  */
-function before_update( mixed $check, int $post_id, string $key, mixed $value ): mixed {
-	if ( metadata_exists( 'post', $post_id, $key ) ) {
-		meta_changing( $post_id, $key, text( $value ) );
+function before_update( mixed $check, int $post_id, string $key ): mixed {
+	if ( null === $check ) {
+		note( $post_id, $key );
 	}
 	return $check;
 }
 
 /**
- * Before a meta value is removed.
+ * Before a meta value is removed: note the value before.
  *
  * @param mixed  $check   Whether to short-circuit; passed on as it is.
  * @param int    $post_id The post.
@@ -357,28 +437,96 @@ function before_update( mixed $check, int $post_id, string $key, mixed $value ):
  * @return mixed
  */
 function before_delete( mixed $check, int $post_id, string $key ): mixed {
-	if ( LOG !== $key && STATUS_LOG !== $key ) {
-		meta_changing( $post_id, $key, '' );
+	if ( null === $check ) {
+		note( $post_id, $key );
 	}
 	return $check;
 }
 
 /**
- * A flight's status, creative or title changed.
+ * A meta value was added or updated.
+ *
+ * @param int    $meta_id The row.
+ * @param int    $post_id The post.
+ * @param string $key     The meta key.
+ * @param mixed  $value   The value written.
+ */
+function after_write( int $meta_id, int $post_id, string $key, mixed $value ): void {
+	unset( $meta_id );
+	logged( $post_id, $key, text( $value ) );
+}
+
+/**
+ * A meta value was removed.
+ *
+ * @param mixed  $meta_ids The rows.
+ * @param int    $post_id  The post.
+ * @param string $key      The meta key.
+ */
+function after_delete( mixed $meta_ids, int $post_id, string $key ): void {
+	unset( $meta_ids );
+	logged( $post_id, $key, '' );
+}
+
+/**
+ * An order's sponsor changed: log it, by sponsor term ID.
+ *
+ * @param int          $object_id The post.
+ * @param array<mixed> $terms     The terms given.
+ * @param array<mixed> $tt_ids    The term taxonomy IDs now set.
+ * @param string       $taxonomy  The taxonomy.
+ * @param bool         $append    Whether they were added to the old ones.
+ * @param array<mixed> $old_tt_ids The term taxonomy IDs before.
+ */
+function terms_set( int $object_id, array $terms, array $tt_ids, string $taxonomy, bool $append, array $old_tt_ids ): void {
+	unset( $terms, $append );
+	if ( Records\BRAND !== $taxonomy || Records\ORDER !== kind( $object_id ) ) {
+		return;
+	}
+	$from = term_list( $old_tt_ids );
+	$to   = term_list( $tt_ids );
+	if ( $from !== $to ) {
+		add_post_meta( $object_id, LOG, entry( 'sponsor', $from, $to, get_current_user_id(), via(), time() ) );
+	}
+}
+
+/**
+ * Sponsor term taxonomy IDs as their term IDs, sorted, comma separated.
+ *
+ * @param array<mixed> $tt_ids Term taxonomy IDs.
+ */
+function term_list( array $tt_ids ): string {
+	$ids = [];
+	foreach ( $tt_ids as $tt_id ) {
+		$term = is_numeric( $tt_id ) ? get_term_by( 'term_taxonomy_id', (int) $tt_id, Records\BRAND ) : false;
+		if ( $term instanceof \WP_Term ) {
+			$ids[] = $term->term_id;
+		}
+	}
+	sort( $ids );
+
+	return implode( ',', $ids );
+}
+
+/**
+ * A flight's status, creative or title changed, or an order's status or
+ * title.
  *
  * @param int     $post_id The post.
  * @param WP_Post $after   The post now.
  * @param WP_Post $before  The post before.
  */
 function post_changed( int $post_id, WP_Post $after, WP_Post $before ): void {
-	if ( Records\PLACEMENT !== $after->post_type ) {
+	if ( Records\PLACEMENT !== $after->post_type && Records\ORDER !== $after->post_type ) {
 		return;
 	}
 	$fields = [
-		'status'   => [ $before->post_status, $after->post_status ],
-		'creative' => [ (string) $before->post_parent, (string) $after->post_parent ],
-		'title'    => [ $before->post_title, $after->post_title ],
+		'status' => [ $before->post_status, $after->post_status ],
+		'title'  => [ $before->post_title, $after->post_title ],
 	];
+	if ( Records\PLACEMENT === $after->post_type ) {
+		$fields['creative'] = [ (string) $before->post_parent, (string) $after->post_parent ];
+	}
 	foreach ( $fields as $field => [ $from, $to ] ) {
 		if ( $from !== $to && 'auto-draft' !== $from ) {
 			add_post_meta( $post_id, LOG, entry( $field, $from, $to, get_current_user_id(), via(), time() ) );
@@ -387,23 +535,23 @@ function post_changed( int $post_id, WP_Post $after, WP_Post $before ): void {
 }
 
 /**
- * A flight is created: the first row of its log.
+ * A flight or an order is created: the first row of its log.
  *
  * @param int     $post_id The post.
  * @param WP_Post $post    The post.
  * @param bool    $update  Whether this is an update.
  */
 function post_created( int $post_id, WP_Post $post, bool $update ): void {
-	if ( $update || Records\PLACEMENT !== $post->post_type || 'auto-draft' === $post->post_status ) {
+	if ( $update || ( Records\PLACEMENT !== $post->post_type && Records\ORDER !== $post->post_type ) || 'auto-draft' === $post->post_status ) {
 		return;
 	}
 	add_post_meta( $post_id, LOG, entry( 'created', '', $post->post_status, get_current_user_id(), via(), time() ) );
 }
 
 /**
- * A flight's change log, newest first.
+ * A flight's or an order's change log, newest first.
  *
- * @param int $post_id The flight.
+ * @param int $post_id The flight or order.
  * @return list<array<string, int|string>>
  */
 function flight_log( int $post_id ): array {
@@ -453,6 +601,7 @@ function status_problems( int $post_id ): array {
 function meta_boxes(): void {
 	add_meta_box( 'flight-change-log', __( 'Change log', 'freewp-flight' ), __NAMESPACE__ . '\\print_flight_log', Records\PLACEMENT, 'normal', 'low' );
 	add_meta_box( 'flight-status-log', __( 'Status log', 'freewp-flight' ), __NAMESPACE__ . '\\print_status_log', Records\ORDER, 'normal', 'low' );
+	add_meta_box( 'flight-change-log', __( 'Change log', 'freewp-flight' ), __NAMESPACE__ . '\\print_flight_log', Records\ORDER, 'normal', 'low' );
 }
 
 /**
@@ -481,9 +630,9 @@ function when( array $row ): string {
 }
 
 /**
- * The flight's change log box.
+ * The change log box of a flight or an order.
  *
- * @param WP_Post $post The flight.
+ * @param WP_Post $post The flight or order.
  */
 function print_flight_log( WP_Post $post ): void {
 	$log = flight_log( $post->ID );

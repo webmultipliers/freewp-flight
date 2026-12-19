@@ -120,7 +120,7 @@ test( 'an order entered in its fields is saved exactly as chosen', async ( { bro
 	await page.fill( '#flight_order_currency', 'USD' );
 	await page.selectOption( '#flight_order_status', 'authorized' );
 	await page.selectOption( '#flight_order_payment', 'unpaid' );
-	await page.fill( '#flight_order_due', '2026-02-01' );
+	await page.fill( '#flight_order_due', '2099-02-01' );
 	await page.fill( '#flight_order_starts', '2026-01-01' );
 	await page.fill( '#flight_order_ends', '2099-12-31' );
 	await page.keyboard.press( 'Escape' );
@@ -131,18 +131,22 @@ test( 'an order entered in its fields is saved exactly as chosen', async ( { bro
 	order = new URL( page.url() ).searchParams.get( 'post' );
 	made.orders.push( order );
 	const meta = JSON.parse( wp( `post meta list ${ order } --format=json` ) );
-	const values = Object.fromEntries( meta.filter( ( line ) => line.meta_key.startsWith( 'flight_' ) && line.meta_key !== 'flight_order_status_log' ).map( ( line ) => [ line.meta_key, line.meta_value ] ) );
+	const values = Object.fromEntries( meta.filter( ( line ) => line.meta_key.startsWith( 'flight_order_' ) && line.meta_key !== 'flight_order_status_log' ).map( ( line ) => [ line.meta_key, line.meta_value ] ) );
 	// The first status is logged, from nothing, and needs no reason.
 	const log = meta.filter( ( line ) => line.meta_key === 'flight_order_status_log' );
 	expect( log ).toHaveLength( 1 );
 	expect( log[ 0 ].meta_value ).toContain( 's:10:"authorized"' );
+	// Each field it was given is in its change log too, from nothing.
+	const changes = meta.filter( ( line ) => line.meta_key === 'flight_change' ).map( ( line ) => line.meta_value ).join( ' ' );
+	expect( changes ).toContain( 's:22:"flight_order_reference"' );
+	expect( changes ).toContain( 's:19:"flight_order_amount"' );
 	expect( values ).toEqual( {
 		flight_order_kind: 'paid',
 		flight_order_amount: '75000',
 		flight_order_currency: 'USD',
 		flight_order_status: 'authorized',
 		flight_order_payment: 'unpaid',
-		flight_order_due: '2026-02-01',
+		flight_order_due: '2099-02-01',
 		flight_order_starts: '2026-01-01',
 		flight_order_ends: '2099-12-31',
 		flight_order_reference: 'IO-2026-014',
@@ -159,7 +163,7 @@ test( 'an order entered in its fields is saved exactly as chosen', async ( { bro
 	await expect( line.locator( '.column-flight_amount' ) ).toHaveText( '750.00 USD' );
 	await expect( line.locator( '[data-flight-order-status]' ) ).toHaveAttribute( 'data-flight-order-status', 'authorized' );
 	await expect( line.locator( '.column-flight_payment' ) ).toContainText( 'Unpaid' );
-	await expect( line.locator( '.column-flight_payment' ) ).toContainText( 'Due 2026-02-01' );
+	await expect( line.locator( '.column-flight_payment' ) ).toContainText( 'Due 2099-02-01' );
 	await expect( line.locator( '.column-flight_term' ) ).toHaveText( '2026-01-01 to 2099-12-31' );
 	await expect( line.locator( '.column-flight_flights' ) ).toHaveText( 'None' );
 	await expect( line.locator( '.column-flight_reference' ) ).toHaveText( 'IO-2026-014' );

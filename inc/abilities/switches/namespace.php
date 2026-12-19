@@ -23,13 +23,27 @@ const OPTION = 'freewp_flight_abilities';
 
 /**
  * The abilities that can be switched, by name without `freewp-flight/`, and
- * whether each is on before anyone chooses.
+ * whether each is on before anyone chooses: every one that changes
+ * something, so switching one off closes that door whichever way it is
+ * reached (writing a flight, a creative or an order, publishing, minting a
+ * preview link, the deploy). Those that only read are always on.
  */
 const SWITCHABLE = [
-	'publish-flight'  => true,
-	'end-flight'      => true,
-	'delete-flight'   => false,
-	'delete-creative' => false,
+	'create-flight'       => true,
+	'update-flight'       => true,
+	'publish-flight'      => true,
+	'end-flight'          => true,
+	'delete-flight'       => false,
+	'create-creative'     => true,
+	'update-creative'     => true,
+	'publish-creative'    => true,
+	'delete-creative'     => false,
+	'create-order'        => true,
+	'update-order'        => true,
+	'publish-order'       => true,
+	'create-preview-link' => true,
+	'revoke-preview-link' => true,
+	'deploy'              => true,
 ];
 
 /**

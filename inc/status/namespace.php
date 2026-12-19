@@ -13,6 +13,7 @@
 namespace Freewp\Flight\Status;
 
 use Freewp\Flight;
+use Freewp\Flight\Changes;
 use Freewp\Flight\Counting;
 use Freewp\Flight\Dependencies;
 use Freewp\Flight\Manifest;
@@ -42,7 +43,7 @@ function facts(): array {
 	$today   = Schedule\today();
 	$unsound = 0;
 	foreach ( $orders as $order ) {
-		if ( [] !== Orders\problems( $order, $flights, $today ) ) {
+		if ( [] !== Orders\problems( $order, $flights, $today ) || [] !== Changes\status_problems( $order['id'] ) ) {
 			++$unsound;
 		}
 	}

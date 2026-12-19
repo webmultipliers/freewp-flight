@@ -175,14 +175,18 @@ function save(): void {
 /**
  * Open a tab's form.
  *
- * @param string $tab A key of tabs().
+ * @param string $tab   A key of tabs().
+ * @param bool   $table Whether to open the settings table too; a tab that
+ *                      prints its own table passes false.
  */
-function open_form( string $tab ): void {
+function open_form( string $tab, bool $table = true ): void {
 	printf( '<form method="post" action="%1$s" id="flight-settings-%2$s">', esc_url( admin_url( 'admin-post.php' ) ), esc_attr( $tab ) );
 	printf( '<input type="hidden" name="action" value="%s" />', esc_attr( SAVE ) );
 	printf( '<input type="hidden" name="tab" value="%s" />', esc_attr( $tab ) );
 	wp_nonce_field( SAVE );
-	echo '<table class="form-table" role="presentation"><tbody>';
+	if ( $table ) {
+		echo '<table class="form-table" role="presentation"><tbody>';
+	}
 }
 
 /**
@@ -291,15 +295,15 @@ function render_counting(): void {
 }
 
 /**
- * Print the Abilities tab: Flight's abilities, with a switch for the ones
- * that make a flight live, end it or move a record to the trash.
+ * Print the Abilities tab: Flight's abilities, with a switch for each one
+ * that changes something.
  */
 function render_abilities(): void {
-	echo '<p>' . esc_html__( 'What programs, the REST API and the MCP connector can do with Flight. Each checks for an administrator. The MCP connector lists an ability only once it is switched on in Easy MCP AI > Tools > Abilities. The ones with a box can also be switched off here; a switched-off ability says so when run.', 'freewp-flight' ) . '</p>';
+	echo '<p>' . esc_html__( 'What programs, the REST API and the MCP connector can do with Flight. Each checks for an administrator. The MCP connector lists an ability only once it is switched on in Easy MCP AI > Tools > Abilities. Every ability that changes something has a box and can be switched off here; a switched-off ability says so when run. Those that only read are always on.', 'freewp-flight' ) . '</p>';
 
 	$abilities = function_exists( 'wp_get_abilities' ) ? wp_get_abilities() : [];
-	open_form( 'abilities' );
-	echo '</tbody></table><table class="widefat striped" id="flight-abilities"><thead><tr>';
+	open_form( 'abilities', false );
+	echo '<table class="widefat striped" id="flight-abilities"><thead><tr>';
 	foreach ( [ __( 'On', 'freewp-flight' ), __( 'Ability', 'freewp-flight' ), __( 'What it does', 'freewp-flight' ), __( 'Kind', 'freewp-flight' ) ] as $heading ) {
 		printf( '<th scope="col">%s</th>', esc_html( $heading ) );
 	}

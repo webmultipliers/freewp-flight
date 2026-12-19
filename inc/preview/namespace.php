@@ -419,9 +419,10 @@ function receive( array $params ): array {
 }
 
 /**
- * Whether this sender has asked too often in the last five minutes. A
+ * Whether this sender has asked too often in this five-minute window. A
  * sender is Counting\sender(): a shortened, scrambled network address that
- * changes daily. The tally expires on its own.
+ * changes daily. The tally expires on its own, and stops being written once
+ * the sender is over the limit.
  */
 function busy(): bool {
 	$sender = Counting\sender();
@@ -429,10 +430,15 @@ function busy(): bool {
 		return false;
 	}
 
-	$key   = 'freewp_flight_preview_' . $sender;
-	$asked = get_transient( $key );
-	$asked = is_numeric( $asked ) ? (int) $asked + 1 : 1;
-	set_transient( $key, $asked, 5 * MINUTE_IN_SECONDS );
+	// A fixed five minutes from the first ask, so steady asking can't keep a
+	// shared address shut out for good: the window is never pushed on.
+	$window = (int) floor( time() / ( 5 * MINUTE_IN_SECONDS ) );
+	$key    = 'freewp_flight_preview_' . $sender . '_' . $window;
+	$asked  = get_transient( $key );
+	$asked  = is_numeric( $asked ) ? (int) $asked + 1 : 1;
+	if ( $asked <= LIMIT + 1 ) {
+		set_transient( $key, $asked, 5 * MINUTE_IN_SECONDS );
+	}
 
 	return $asked > LIMIT;
 }

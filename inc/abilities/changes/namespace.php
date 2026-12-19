@@ -19,7 +19,7 @@ function register_abilities(): void {
 	Abilities\register(
 		'get-change-log',
 		__( 'Get a change log', 'freewp-flight' ),
-		__( 'For a flight: who changed which field, when, from which value to which, and how (admin, ability or cli). For an order: each status change with its reason. Newest first, at most 100.', 'freewp-flight' ),
+		__( 'For a flight: who changed which field, when, from which value to which, and how (admin, ability or cli). For an order: each status change with its reason (log), and every other field change (changes). Newest first, at most 100.', 'freewp-flight' ),
 		Abilities\by_id(),
 		[ 'type' => 'object' ],
 		__NAMESPACE__ . '\\get_change_log',
@@ -46,8 +46,9 @@ function get_change_log( mixed $input ): array|WP_Error {
 	if ( Records\ORDER === $type ) {
 		return [
 			'id'   => $id,
-			'type' => 'order',
-			'log'  => Changes\status_log( $id ),
+			'type'    => 'order',
+			'log'     => Changes\status_log( $id ),
+			'changes' => Changes\flight_log( $id ),
 		];
 	}
 

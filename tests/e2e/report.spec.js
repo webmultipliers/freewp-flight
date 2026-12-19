@@ -53,8 +53,8 @@ test.beforeAll( async () => {
 		flight_order_amount: '28000',
 		flight_order_currency: 'USD',
 		flight_order_status: 'authorized',
-		flight_order_starts: shift( -9 ),
-		flight_order_ends: shift( 18 ),
+		flight_order_starts: shift( -10 ),
+		flight_order_ends: shift( 17 ),
 	} );
 	order = Number( wp( `post create --post_type=flight_order --post_status=publish --post_title="Report test order" --meta_input='${ meta }' --porcelain` ).trim() );
 	made.posts.push( order );
@@ -126,7 +126,7 @@ test( 'an order in flight shows prorated figures, never blended', async ( { brow
 	await expect( page.locator( '.nav-tab-active' ) ).toHaveText( 'Orders' );
 	await expect( page.locator( '#flight-delivery' ) ).toHaveCount( 0 );
 	const row = page.locator( `#flight-orders [data-flight-order="${ order }"]` );
-	// 10 of 28 days have passed: 100.00 USD to date, over 5,000 served,
+	// 10 whole days of 28 have gone (today is not over yet): 100.00 USD to date, over 5,000 served,
 	// 2,500 viewable and 60 clicks.
 	await expect( row.locator( '[data-basis]' ) ).toHaveText( 'Prorated' );
 	await expect( row ).toContainText( '10 of 28 days' );
@@ -167,4 +167,22 @@ test( 'get-report returns the same delivery, and the orders when asked', async (
 	const mine = report.data.orders.find( ( item ) => item.id === order );
 	expect( mine ).toEqual( expect.objectContaining( { basis: 'prorated', ecpm: '20.00 USD', vcpm_label: 'vCPM' } ) );
 	expect( report.data.sell_through[ 'Report test category' ] ).toEqual( expect.objectContaining( { paid: 2000 } ) );
+	expect( report.data.more ).toBe( false );
+	expect( report.data.total ).toEqual( expect.objectContaining( { served: 5000, seen: 2500, clicks: 60 } ) );
+
+	// Asked for one sponsor, it never hands over another sponsor's orders or money.
+	const other = Number( wp( 'term create flight_brand "Report other sponsor" --porcelain' ).trim() );
+	made.terms.push( [ 'flight_brand', other ] );
+	const theirs = Number( wp( `post create --post_type=flight_order --post_status=publish --post_title="Report other order" --meta_input='{"flight_order_kind":"paid","flight_order_amount":"99900","flight_order_currency":"USD","flight_order_status":"authorized"}' --porcelain` ).trim() );
+	made.posts.push( theirs );
+	wp( `post term set ${ theirs } flight_brand ${ other } --by=id` );
+	const again = await page.evaluate(
+		async ( { path } ) => {
+			const nonce = window.wpApiSettings?.nonce || window.wp.apiFetch.nonceMiddleware.nonce;
+			return ( await fetch( '/?rest_route=' + path, { headers: { 'X-WP-Nonce': nonce } } ) ).json();
+		},
+		{ path: `${ RUN( 'get-report' ) }&input[sponsor]=${ sponsor }&input[orders]=true` }
+	);
+	expect( again.orders.map( ( item ) => item.id ) ).toEqual( [ order ] );
+	expect( JSON.stringify( again.order_totals ) ).not.toContain( '999.00' );
 } );

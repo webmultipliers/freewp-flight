@@ -62,6 +62,21 @@ test.afterAll( () => {
 	}
 } );
 
+/**
+ * Picks a record in a field that loads its choices as they are searched.
+ *
+ * @param {import('@playwright/test').Page} page  The editor.
+ * @param {string}                          field The field's ID.
+ * @param {string}                          title The record's title, typed as a search.
+ * @param {string}                          value The record's ID.
+ */
+async function choose( page, field, title, value ) {
+	await page.locator( `#${ field } + .select2 .select2-selection` ).click();
+	await page.locator( '.select2-container--open .select2-search__field' ).fill( title );
+	await page.locator( '.select2-container--open .select2-results__option', { hasText: title } ).first().click();
+	await expect( page.locator( `#${ field }` ) ).toHaveValue( value );
+}
+
 test( 'the Flight menu lists Overview, Sponsors, Orders, Creatives, Flights, Zones, Report and Settings', async ( { browser } ) => {
 	const page = await logIn( browser );
 	await page.goto( '/wp-admin/admin.php?page=flight' );
@@ -81,8 +96,10 @@ test( 'a flight entered in its fields is saved exactly as chosen', async ( { bro
 	await expect( page.locator( '#flight_weight' ) ).toHaveValue( '' );
 
 	await page.fill( '#title', 'Kinsta in the header e2e' );
-	await page.selectOption( '#flight_creative', message );
-	await page.selectOption( '#flight_order', order );
+	// The Creative and Order fields load their choices as they are searched,
+	// so none is ever left out of a long list.
+	await choose( page, 'flight_creative', 'Kinsta band e2e', message );
+	await choose( page, 'flight_order', 'Kinsta order e2e', order );
 	await page.selectOption( '#flight_zone', 'test-header' );
 	await page.selectOption( '#flight_target', category );
 	await page.fill( '#flight_starts', '2026-01-01' );

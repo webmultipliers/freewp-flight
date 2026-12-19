@@ -8,6 +8,7 @@ const made = { posts: [], terms: [] };
 let flight;
 let broken;
 let today;
+let loose;
 
 /**
  * A day moved from today, Y-m-d.
@@ -52,6 +53,10 @@ test.beforeAll( () => {
 	wp( `post term set ${ order } flight_brand ${ sponsor } --by=id` );
 	const booked = JSON.stringify( { flight_zone: 'test-footer', flight_target: 'any', flight_tier: 'paid', flight_weight: '1', flight_starts: shift( 3 ), flight_ends: shift( 10 ), flight_order: String( order ) } );
 	made.posts.push( order, Number( wp( `post create --post_type=flight_placement --post_status=publish --post_title="Screens test Paid booked" --post_parent=${ creative } --meta_input='${ booked }' --porcelain` ).trim() ) );
+
+	// A creative filed under no sponsor: a problem the Overview lists too.
+	loose = Number( wp( `post create --post_type=flight_creative --post_status=draft --post_title="Screens test loose creative" --post_content='<!-- wp:freewp-flight/text {"blockstudio":{"attributes":{"sponsored":"Loose Co","desc":"No sponsor yet.","ctatext":"See Loose Co","url":"https://example.com/loose"}}} /-->' --porcelain` ).trim() );
+	made.posts.push( loose );
 } );
 
 test.afterEach( closeAdmins );
@@ -86,6 +91,7 @@ test( 'the Overview is four tabs: status, live now, coming up and problems', asy
 
 	await page.click( '[data-flight-tab="problems"]' );
 	await expect( page.locator( `[data-flight-problem^="flight-${ broken }"]` ).first() ).toContainText( 'order' );
+	await expect( page.locator( `[data-flight-problem="creative-${ loose }"]` ).first() ).toContainText( 'exactly one sponsor' );
 } );
 
 test( 'the Zones screen lists each zone with its cover and the months ahead', async ( { browser } ) => {

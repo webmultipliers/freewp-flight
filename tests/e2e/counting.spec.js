@@ -178,6 +178,27 @@ test( 'a click before the one-second rule sends seen with it', async ( { page } 
 	await expect.poll( () => totals()[ 0 ] ).toMatchObject( { served: before.served + 1, seen: before.seen + 1, clicks: before.clicks + 1 } );
 } );
 
+test( 'a click while the served message is still on its way waits for it, so it is never refused', async ( { page } ) => {
+	const before = totals()[ 0 ];
+	const events = [];
+	await page.route( COUNTING, async ( route ) => {
+		const kinds = route.request().postDataJSON().params.k;
+		events.push( `sent ${ kinds }` );
+		if ( kinds.includes( 'served' ) ) {
+			await new Promise( ( done ) => setTimeout( done, 1500 ) );
+		}
+		await route.continue();
+		events.push( `answered ${ kinds }` );
+	} );
+	await page.route( 'https://counted.example/**', ( route ) => route.fulfill( { status: 200, body: 'ok' } ) );
+	await page.goto( '/' );
+	const zone = page.locator( '[data-flight-zone="test-header"]' );
+	await expect( zone ).toHaveAttribute( 'data-flight-state', 'filled' );
+	await zone.locator( 'a[data-flight="ctatext"]' ).click( { modifiers: [ 'ControlOrMeta' ] } );
+	await expect.poll( () => events, { timeout: 5000 } ).toEqual( [ 'sent served', 'answered served', 'sent seen,click', 'answered seen,click' ] );
+	await expect.poll( () => totals()[ 0 ] ).toMatchObject( { served: before.served + 1, clicks: before.clicks + 1 } );
+} );
+
 test( 'the server refuses what the script would never send, counts each by reason, and answers the same', async ( { request } ) => {
 	const list = await ( await request.get( MANIFEST ) ).json();
 	const good = { f: Number( cover ), z: 'test-header', t: 'any', k: [ 'served' ], key: list.key, n: 'f'.repeat( 32 ) };

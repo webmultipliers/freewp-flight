@@ -3,6 +3,168 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.18.13
+
+Abilities that check what they are given and say exactly what they saved. From the outside code review of 0.17.1 (item 23).
+
+- **Unclear input is refused before anything is written.** `create-creative` and `update-creative` given both `content` and a format's fields, or two formats' fields, quietly used one and dropped the other. They now answer 400 and change nothing. A negative sponsor or image ID quietly cleared the sponsor or image; the input schema now refuses it.
+- **A failed create leaves nothing behind.** `create-creative`, `create-flight` and `create-order` made the draft first and wrote its fields after, so a failure left a half-made draft that a retry would duplicate. Now the draft is taken back when the rest fails.
+- **A partly saved change says so.** When a change saved some fields and then failed (a sponsor that couldn't be set, a field that wasn't stored), it answered with a plain error, or for orders with success. Now every field written is checked, and such a change answers `freewp_flight_partly_saved`, naming what was saved.
+- **A value with a backslash is stored as given.** WordPress unslashes what it stores, so a backslash in a field written by an ability was lost. Values are now slashed before they are stored. A reference that is a link is cleaned before it is written, as the field itself does, so it isn't reported as a failure.
+
+Checked: `composer check`, and the abilities browser check that content and fields together are refused with nothing made, and that a negative sponsor is refused.
+
+After it deploys: `wp flight deploy`.
+
+## 0.18.12
+
+Order figures that move once a day and say when there is no honest number. From the outside code review of 0.17.1 (items 30 and 21).
+
+- **Proration counts whole days.** An order's amount to date counted today as a day already gone, so on its first day it showed a full day earned and every figure jumped at midnight. Now only whole days count: nothing on the first day, the last day once it is over. The spec always said "the days that have passed"; the code now does.
+- **A Paused order shows a dash.** A Paused order went on earning by the calendar. When it paused isn't part of the order, so its figure to date is now a dash, labelled Paused, until it runs again. Its agreed amount still counts in the totals.
+- **Sell-through keeps a trashed order's kind.** Delivery under an order that was later trashed moved to "no order". Now it keeps the order's kind. The kind is still the order's kind today, not when it ran (the totals keep the order, not its kind), and the code says so. Two categories with the same name were already kept apart in 0.18.4. A Completed order is final whatever its term, as the spec says.
+
+Checked: `composer check` (first day, last day, paused), and the report browser check with a term that has run ten whole days.
+
+After it deploys: `wp flight deploy`.
+
+## 0.18.11
+
+Refused messages can't load the database, and a shared address can't be shut out of previews for good. From the outside code review of 0.17.1 (item 20).
+
+- **Refused messages stop being written past a tally.** Every refused counting message wrote to the database, so a flood of bad messages meant a flood of writes. Now each day's tally for one reason and flight stops at 100,000. With an object cache, messages past it never reach the database; without one, the row stops changing.
+- **Preview limits use fixed five-minute windows.** The preview address allows 30 asks in five minutes from one sender, but each ask pushed the five minutes on, so steady asking kept a sender shut out for good. Now the window is fixed and the tally stops being written once a sender is over it.
+- **A host behind a CDN can name the visitor's address.** The repeat limits read REMOTE_ADDR, cut to its first half. Behind a CDN that doesn't pass the visitor's address on, every visitor would seem to come from the CDN and share one limit. The new filter `freewp_flight_sender_address` lets the site return the address its host vouches for. On freewp.com today (behind BunnyCDN) counting's repeat limit is off, because it needs an object cache and the site has none; the preview limit does run. Whether REMOTE_ADDR there is the visitor's or Bunny's still has to be checked with the host before an object cache is added.
+
+Checked: `composer check`.
+
+After it deploys: `wp flight deploy`.
+
+## 0.18.10
+
+The Overview lists every open problem, and orders warn about more. From the outside code review of 0.17.1 (items 28 and 29, and two smaller ones).
+
+- **Overview's Problems tab lists creatives' problems and unexplained status changes.** It said it listed every open problem, but a creative's problems (no sponsor, a missing field, a link that isn't a web address, blocks left out) showed only on the Creatives list, and an order status changed without a reason only on the Orders list. Both are on the Problems tab now, and the status line counts an order with an unexplained change among orders with problems.
+- **More order warnings.** A Paid order whose amount is 0 (Comp or barter is the kind for nothing charged), a due date that isn't a real day, and a payment past its due date still marked Unpaid are now listed as problems. As always they are warnings: the payment state never stops a flight.
+- **A reference is one line and never a link in any form.** It already refused `https://` and `www.` addresses. It now also refuses `//host` addresses and `mailto:`, `javascript:`, `data:` and similar, and keeps a reference on one line.
+- **Stored values stay as entered.** The review suggested cleaning every field as it is saved. Flight keeps what an administrator or a program writes, as this site's rule is that code never overwrites a chosen value, and instead names every value it can't use as a problem and never acts on it. The checks above close the gaps the review found.
+
+Checked: `composer check` (the new order problems and references), and the Overview browser check lists a creative filed under no sponsor.
+
+After it deploys: `wp flight deploy`.
+
+## 0.18.9
+
+Custom creatives that run only their own blocks, can't call other sites or borrow the theme's look, and never go stale. From the outside code review of 0.17.1 (items 13, 14, 15 and 16).
+
+- **Only the canvas's own blocks are rendered.** Preparing a custom creative rendered every block in its content. The editor offers only paragraph, heading, image, buttons and group, but content written through an ability, the REST API or an import could hold an embed, a shortcode or any dynamic block, and its render code ran on save. Now every other block is left out, with what it holds, before anything renders, and the creative lists what was left out as a problem.
+- **A text ad or image ad inside a custom creative is left out, and says so.** A text ad put in a group made the whole canvas a custom creative and served the text ad's editor preview: its button as plain text and no sponsor link. Now a format block inside a custom creative is left out and named in the problem, which says a text ad or image ad is served only on its own.
+- **Images only from the media library.** A custom creative could show an image from any web address, so a sponsor's tracking pixel could see every reader's address. Now an image keeps its address only when it is in the site's uploads; any other loses it and isn't shown.
+- **Only WordPress's own classes.** Any class was kept, so a creative could take the theme's classes and look like an offer row. Now only WordPress's block, layout and colour classes are kept (`wp-block-*`, `wp-element-button`, `wp-image-*`, `has-*`, `is-*`, `align*`, `size-*`), on the server and again in the zone script.
+- **Prepared HTML is kept current.** It was made only when the creative was saved. Now this version's upgrade prepares every custom creative again (and so will any later change to what is kept), and replacing, editing or deleting an image prepares again every custom creative that shows it and rebuilds the manifest, which also carries image ads' images.
+
+Checked: `composer check` (blocks left out inside groups, the classes kept, library images only, the script's copy of the class rule matches), `npm run test:unit`, and the custom creative browser checks (an HTML block and an outside image left out, a theme class dropped).
+
+After it deploys: `wp flight deploy` (prepares every custom creative again).
+
+## 0.18.8
+
+One rule for web addresses everywhere, and theme functions that can't clash. From the outside code review of 0.17.1 (items 26 and 27).
+
+- **One web address rule, checked the same on both sides.** The server, the editor panel and the zone script each had their own test for a web address, and the script's was the loosest. Each accepted addresses such as `https://trusted.example@evil.example` (which goes to evil.example), `https://a.` or ones holding quotes. Now all three hold the same rule: http or https, a host that is a domain name or an IPv4 address with nothing before it, an optional port, and no spaces, quotes, angle brackets, backslashes or backticks. A shared list of cases (`tests/fixtures/web-addresses.json`) checks the server and the script, and a test fails if the three copies of the rule drift apart. A creative whose link no longer passes keeps saving, with its warning, and stops filling zones.
+- **Theme functions are declared only once.** `freewp_flight_register_zone()`, `freewp_flight_label()` and `freewp_flight_zone()` are now declared only when nothing has declared them first, so a must-use plugin or another plugin with the same fallback can't stop the site when Flight loads.
+
+Checked: `composer check` and `npm run test:unit` (the same cases on both sides, and the three copies match).
+
+After it deploys: `wp flight deploy`.
+
+## 0.18.7
+
+Zones that keep to what may show, in a page left open or hidden, and a manifest address that can't be abused. From the outside code review of 0.17.1 (items 17, 18 and 19).
+
+- **A flight leaves an open page when it may no longer show.** A creative drawn in a zone stayed until the page was left, even after its flight ended or its order was paused. Now the script checks it again when its time runs out and whenever the manifest is due (every five minutes), only while the tab is in view. When the flight is gone, the zone is decided again: another flight, or closed. The spec said a creative stays until the page is left; it now says this instead.
+- **A hidden zone is filled only once it shows.** A zone inside something the page hides (a zone meant for another screen size, say) was drawn and counted as served. It now waits until it is laid out.
+- **A tall creative can be seen.** A zone more than twice the screen's height could never have half of itself in view, so it was never counted as seen. For a zone taller than the screen, half the screen now counts.
+- **The manifest's minute address takes only minutes near now.** `/manifest/<minute>` answered any number, so anyone could make the CDN keep endless copies. Only a minute within two of the server's own is answered now (any other gets a 404 that is never kept), and the script names the server's minute, from the clock offset it reads off the first answer, not the visitor's.
+
+Checked: `composer check`, `npm run test:unit` (when a drawn flight stays and is checked, half a tall zone, the minute window), and browser checks that a flight leaves its zone when its time runs out, a hidden zone waits until it shows, and a far-off minute is refused.
+
+After it deploys: `wp flight deploy`.
+
+## 0.18.6
+
+No flight dropped by a hidden cap, and no blank creative in a zone. From the outside code review of 0.17.1 (items 11 and 12).
+
+- **Every flight and order is read.** Flights and orders were read 500 at most, newest first, so on a site with more an older one (an evergreen House flight, say) dropped out of the manifest, the status line and the Overview without a word. They are now read in pages of 100, up to 10,000 of each, and the manifest reads only published flights. The list abilities read every record before they filter, so a filter no longer misses a match past the first 200.
+- **The Creative and Order fields never lose the saved one.** A flight's Creative and Order fields listed only the first 200 by title, so a flight linked to one further down showed it unchosen and could save it empty. They now load as they are scrolled or searched, and always hold the saved one.
+- **A blank or linkless creative never fills a zone.** A text ad without its link or words, an image ad without its image, or a custom creative with nothing left once cleaned was served and counted. Now a creative fills a zone only when it has every field its format needs (optional ones aside), a link that is a web address, and for a custom one some words or an image. It still saves, with its warning, as before.
+
+Checked: `composer check` (a bad link, no link and blank words each keep a flight out of the manifest; a custom creative of empty markup has nothing to see), and the browser check of a flight's fields now picks its creative and order by searching.
+
+After it deploys: `wp flight deploy`.
+
+## 0.18.5
+
+Counting that never loses a real click to timing or to the host. From the outside code review of 0.17.1 (item 8).
+
+- **A flight's messages leave in order.** Served, seen and click were separate requests that could overtake each other. A click made while the served message was still on its way could reach the server first, and with an object cache the server refused it as a click without a served message. Now the script sends each flight's next message only once the one before it has gone; if the page is left while one is waiting, it goes at once by beacon. When a message can't be sent with fetch, the beacon now takes it.
+- **One full kind no longer throws away the rest.** A message carrying seen and click was refused whole when seen had already been counted for that page view, or had reached the day's ceiling. Now only that kind is dropped (and counted as refused); the click still counts.
+- **Second clicks follow the ten-second rule everywhere.** The script counts another click on the same flight after ten seconds, as the spec says. The server, with an object cache, refused every click after the first for a day, so the numbers depended on the host. It now applies the same ten seconds.
+
+Checked: `composer check` (a kind at its ceiling is dropped alone), `npm run test:unit`, and a browser check that holds the served message back for 1.5 seconds and sees the click wait for it and count.
+
+After it deploys: `wp flight deploy`.
+
+## 0.18.4
+
+Reports that say when they are cut short, totals that are always whole, and a sponsor's report that holds only that sponsor's money. From the outside code review of 0.17.1 (items 6 and 7, and part of 21).
+
+- **Totals count every row.** A report lists at most 1,000 groups, the most served first, and its Total row added up only those, so a long range by day, page or creative could show a total that was too low. The Total now comes from the whole range, and when groups were left out the screen says so and `get-report` returns `more: true`. The sponsor CSV, which holds at most 5,000 rows, says in a last note line when it was cut, instead of stopping silently at 1,000.
+- **`get-report` for one sponsor keeps to that sponsor.** With a sponsor and `orders: true`, it returned every order's figures and totals, so a program asking about one sponsor got every sponsor's amounts. Now orders, their Cash, House and Foregone totals, and sell-through are that sponsor's only. It also reads the order report once instead of twice. Order figures still run over each order's whole life, and the ability now says so.
+- **Order figures and sell-through are never cut short.** They read every order's and every category's rows, not the first 1,000 groups.
+- **Two categories with the same name** each keep their own sell-through row; the second is named with its ID. Before, one overwrote the other.
+- **A failed read is not cached** for five minutes as an empty report.
+
+Checked: `composer check` (the CSV's note line), and the browser check that `get-report` for one sponsor leaves out another sponsor's order and returns the whole total.
+
+After it deploys: `wp flight deploy`.
+
+## 0.18.3
+
+Every ability that changes something can now be switched off. From the outside code review of 0.17.1 (item 5).
+
+- **A switch is a real boundary.** Only `publish-flight`, `end-flight` and the two trash abilities had a switch, so switching off `publish-flight` didn't stop a program from making a flight live another way (writing its fields with `update-flight`, publishing its creative, authorizing its order) or from minting preview links. Now each ability that changes something has a box in Settings > Abilities: creating, updating and publishing flights, creatives and orders, ending a flight, preview links and `deploy`. All start on, as they were, and the trash abilities still start off. Those that only read are always on.
+- The Abilities tab no longer prints an empty settings table before its list.
+
+Checked: `composer check` (every writing ability has a switch, none that only reads does), and browser checks that each new box is shown ticked and that switching `update-flight` off refuses it.
+
+After it deploys: `wp flight deploy`. Nothing changes until someone unticks a box.
+
+## 0.18.2
+
+Locks that can't be lost or freed by the wrong request, a deploy that says when it didn't run, and a gentler retry. From the outside code review of 0.17.1 (items 4, 22, 24 and 25).
+
+- **A change is never lost behind another rebuild.** When a record changed while another request was rebuilding the manifest, Flight skipped its own rebuild, and the other one might have read the records before the change, so the change could wait for the hourly rebuild. Now Flight marks the change as waiting (option `freewp_flight_manifest_dirty`) and the next manifest request rebuilds first.
+- **Locks have owners.** The manifest and upgrade locks now hold a token, and only their holder frees them, so a slow request whose lock was taken over never frees the new holder's. A lock left by a request that died is still taken over after its time.
+- **`wp flight deploy` fails when another upgrade is running.** It warned and still exited 0, so a deploy script carried on as if the data were current. It now exits with an error that says to run it again.
+- **A failed upgrade waits five minutes** before wp-admin tries it again, instead of running on every page an administrator opens. `wp flight deploy` always tries.
+- **Deleting Flight** clears its locks and the hourly rebuild even when the data is kept, and when the data is removed it no longer loops forever on a post another plugin won't let it delete. On a network it cleans only the site it runs on, as before.
+
+Checked: `composer check`, and browser checks for a deploy while another upgrade holds the lock (fails), a dead lock (taken over), and a change made while the manifest lock is held (the next manifest has it).
+
+After it deploys: `wp flight deploy`.
+
+## 0.18.1
+
+The audit trail now records only changes that were really saved, and every change to an order's terms. From the outside code review of 0.17.1 (items 2 and 3).
+
+- **Only saved changes are logged.** Flight wrote a log row from WordPress's filters that run before a field is saved. If another plugin stopped that save, the log still said the field changed. Now Flight notes the value before and writes the row from the hooks that run after the save, so a save that was stopped, failed or changed nothing leaves no row.
+- **Every order field is logged.** Only an order's status was logged before, so its amount, kind, currency, payment state, due date, term, reference and sponsor could change without a trace. Each of those changes now goes to the order's change log (who, when, from, to, and how), shown in a Change log box on the order's screen and returned by `get-change-log` as `changes`, beside the status log in `log`. Its title and publishing status are logged too. The status keeps its own log, with its reason.
+
+Checked: `composer check`, and the browser checks for the change log: a save stopped by another plugin, before or after Flight looks, and a save that changes nothing leave no row; an order's amount, term end, payment and sponsor changes are logged with how they were made.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.18.0
 
 An order now bounds when its flights show, and the order check is stricter about kinds and sponsors. From the outside code review of 0.17.1 (items 1, 9 and 10).

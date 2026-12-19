@@ -22,6 +22,24 @@ test( 'the post-deploy command upgrades stored data and reports success', () => 
 	expect( wp( 'flight deploy' ) ).toContain( 'Stored data is up to date' );
 } );
 
+test( 'the post-deploy command fails while another upgrade holds the lock, and a dead lock is taken over', () => {
+	wp( 'option update freewp_flight_data_version 0.5.0' );
+	const now = Math.floor( Date.now() / 1000 );
+	wp( `option add freewp_flight_upgrade_lock "someone-else|${ now }" --autoload=no` );
+	try {
+		expect( () => wp( 'flight deploy' ) ).toThrow( /another one is running/ );
+		// A lock older than its time was left by a request that died.
+		wp( `option update freewp_flight_upgrade_lock "someone-else|${ now - 3600 }"` );
+		expect( wp( 'flight deploy' ) ).toContain( 'Flight is deployed.' );
+		expect( () => wp( 'option get freewp_flight_upgrade_lock' ) ).toThrow();
+	} finally {
+		try {
+			wp( 'option delete freewp_flight_upgrade_lock' );
+		} catch {}
+		wp( 'flight deploy' );
+	}
+} );
+
 test( 'the Flight screen shows the status line', async ( { browser } ) => {
 	const page = await logIn( browser );
 	await page.goto( '/wp-admin/admin.php?page=flight' );
