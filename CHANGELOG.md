@@ -22,9 +22,14 @@ orders now, rather than later and read-only as the Orders addendum had it.
   sent are saved, and nothing about an order reaches the manifest or a page.
 - Saving an order through them rebuilds the manifest, so pausing an order
   takes its flights off at the next manifest, as from wp-admin.
+- **The abilities code is split by area.** One namespace per area, each in
+  its own folder: `inc/abilities/` keeps registration and the helpers every
+  record shares (find, list, save as a draft, change, publish), and
+  `creatives/`, `flights/` and `orders/` keep their own abilities. Ability
+  names and what they take and return are unchanged.
 
 Checked with the repository check, PHPCS, PHPStan, PHPUnit (90) and the
-browser checks: an order made through the abilities lets a Paid flight
+browser checks (53): an order made through the abilities lets a Paid flight
 show, its problems read as on the screen, and pausing it takes the flight
 off.
 
