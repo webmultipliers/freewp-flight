@@ -14,6 +14,7 @@ namespace Freewp\Flight\Status;
 
 use Freewp\Flight;
 use Freewp\Flight\Dependencies;
+use Freewp\Flight\Orders;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Upgrade;
 use Freewp\Flight\Zones;
@@ -21,7 +22,7 @@ use Freewp\Flight\Zones;
 /**
  * The facts the status line is built from, read now.
  *
- * @return array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int}
+ * @return array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int, orders: int, order_problems: int}
  */
 function facts(): array {
 	$found   = Dependencies\found();
@@ -32,6 +33,15 @@ function facts(): array {
 	foreach ( $flights as $flight ) {
 		if ( [] !== Schedule\problems( $flight, $flights, $zones, $targets ) ) {
 			++$broken;
+		}
+	}
+
+	$orders  = Orders\load();
+	$today   = Schedule\today();
+	$unsound = 0;
+	foreach ( $orders as $order ) {
+		if ( [] !== Orders\problems( $order, $flights, $today ) ) {
+			++$unsound;
 		}
 	}
 
@@ -46,13 +56,15 @@ function facts(): array {
 		'zones'           => count( $zones ),
 		'flights'         => count( $flights ),
 		'flight_problems' => $broken,
+		'orders'          => count( $orders ),
+		'order_problems'  => $unsound,
 	];
 }
 
 /**
  * The status line, one item per fact. `state` is `ok`, `warning` or `info`.
  *
- * @param array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int} $facts Facts from facts().
+ * @param array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int, orders: int, order_problems: int} $facts Facts from facts().
  * @return list<array{key: string, label: string, state: string, text: string}>
  */
 function items( array $facts ): array {
@@ -113,6 +125,17 @@ function items( array $facts ): array {
 			? sprintf( _n( '%d flight, no problems', '%d flights, no problems', $facts['flights'], 'freewp-flight' ), $facts['flights'] )
 			/* translators: 1: number of flights, 2: number with problems. */
 			: sprintf( _n( '%1$d flight, %2$d with problems: see the Problems column under Flights', '%1$d flights, %2$d with problems: see the Problems column under Flights', $facts['flights'], 'freewp-flight' ), $facts['flights'], $facts['flight_problems'] ),
+	];
+
+	$items[] = [
+		'key'   => 'orders',
+		'label' => __( 'Orders', 'freewp-flight' ),
+		'state' => 0 === $facts['order_problems'] ? 'ok' : 'warning',
+		'text'  => 0 === $facts['order_problems']
+			/* translators: %d: number of orders. */
+			? sprintf( _n( '%d order, no problems', '%d orders, no problems', $facts['orders'], 'freewp-flight' ), $facts['orders'] )
+			/* translators: 1: number of orders, 2: number with problems. */
+			: sprintf( _n( '%1$d order, %2$d with problems: see the Problems column under Orders', '%1$d orders, %2$d with problems: see the Problems column under Orders', $facts['orders'], 'freewp-flight' ), $facts['orders'], $facts['order_problems'] ),
 	];
 
 	$items[] = [

@@ -5,11 +5,12 @@ const { wp, logIn } = require( './helpers' );
 
 test.describe.configure( { mode: 'serial' } );
 
-const made = { flights: [], messages: [], terms: [] };
+const made = { flights: [], messages: [], orders: [], terms: [] };
 let category;
 let sponsor;
 let spare;
 let message;
+let order;
 
 const id = ( out ) => out.trim();
 
@@ -22,7 +23,7 @@ const id = ( out ) => out.trim();
  * @return {string} Its ID.
  */
 function flight( meta, title, status = 'publish' ) {
-	const json = JSON.stringify( meta ).replace( /'/g, "'\\''" );
+	const json = JSON.stringify( { flight_order: order, ...meta } ).replace( /'/g, "'\\''" );
 	const out = id( wp( `post create --post_type=flight_placement --post_status=${ status } --post_title='${ title }' --post_parent=${ message } --meta_input='${ json }' --porcelain` ) );
 	made.flights.push( out );
 	return out;
@@ -37,6 +38,11 @@ test.beforeAll( () => {
 	message = id( wp( 'post create --post_type=flight_message --post_status=publish --post_title="Kinsta band e2e" --porcelain' ) );
 	made.messages.push( message );
 	wp( `post term set ${ message } flight_brand ${ sponsor } --by=id` );
+	// Paid and Exclusive flights show only under an Authorized order of their sponsor.
+	const terms = JSON.stringify( { flight_order_kind: 'paid', flight_order_amount: '75000', flight_order_currency: 'USD', flight_order_status: 'authorized', flight_order_payment: 'unpaid', flight_order_starts: '2026-01-01', flight_order_ends: '2099-12-31' } );
+	order = id( wp( `post create --post_type=flight_order --post_status=publish --post_title="Kinsta order e2e" --meta_input='${ terms }' --porcelain` ) );
+	made.orders.push( order );
+	wp( `post term set ${ order } flight_brand ${ sponsor } --by=id` );
 } );
 
 test.afterAll( () => {
@@ -46,16 +52,19 @@ test.afterAll( () => {
 	for ( const messageId of made.messages ) {
 		wp( `post delete ${ messageId } --force` );
 	}
+	for ( const orderId of made.orders ) {
+		wp( `post delete ${ orderId } --force` );
+	}
 	for ( const [ taxonomy, termId ] of made.terms ) {
 		wp( `term delete ${ taxonomy } ${ termId }` );
 	}
 } );
 
-test( 'the Flight menu lists Overview, Flights, Sponsorships and Sponsors', async ( { browser } ) => {
+test( 'the Flight menu lists Overview, Flights, Sponsorships, Sponsors and Orders', async ( { browser } ) => {
 	const page = await logIn( browser );
 	await page.goto( '/wp-admin/admin.php?page=flight' );
 	const items = page.locator( '#toplevel_page_flight .wp-submenu a' );
-	await expect( items ).toHaveText( [ 'Overview', 'Flights', 'Sponsorships', 'Sponsors' ] );
+	await expect( items ).toHaveText( [ 'Overview', 'Flights', 'Sponsorships', 'Sponsors', 'Orders' ] );
 	await expect( page.locator( '[data-flight-status="zones"]' ) ).toContainText( '2 registered' );
 } );
 
@@ -64,12 +73,14 @@ test( 'a flight entered in its fields is saved exactly as chosen', async ( { bro
 	await page.goto( '/wp-admin/post-new.php?post_type=flight_placement' );
 
 	// Every field starts empty: nothing is filled in.
+	await expect( page.locator( '#flight_order' ) ).toHaveValue( '' );
 	await expect( page.locator( '#flight_zone' ) ).toHaveValue( '' );
 	await expect( page.locator( '#flight_tier' ) ).toHaveValue( '' );
 	await expect( page.locator( '#flight_weight' ) ).toHaveValue( '' );
 
 	await page.fill( '#title', 'Kinsta in the header e2e' );
 	await page.selectOption( '#flight_sponsorship', message );
+	await page.selectOption( '#flight_order', order );
 	await page.selectOption( '#flight_zone', 'test-header' );
 	await page.selectOption( '#flight_target', category );
 	await page.fill( '#flight_starts', '2026-01-01' );
@@ -83,9 +94,10 @@ test( 'a flight entered in its fields is saved exactly as chosen', async ( { bro
 	const flightId = new URL( page.url() ).searchParams.get( 'post' );
 	made.flights.push( flightId );
 	expect( id( wp( `post get ${ flightId } --field=post_parent` ) ) ).toBe( message );
-	const meta = JSON.parse( wp( `post meta list ${ flightId } --keys=flight_zone,flight_target,flight_starts,flight_ends,flight_tier,flight_weight,flight_cap,flight_goal --format=json` ) );
+	const meta = JSON.parse( wp( `post meta list ${ flightId } --keys=flight_order,flight_zone,flight_target,flight_starts,flight_ends,flight_tier,flight_weight,flight_cap,flight_goal --format=json` ) );
 	const values = Object.fromEntries( meta.map( ( row ) => [ row.meta_key, row.meta_value ] ) );
 	expect( values ).toEqual( {
+		flight_order: order,
 		flight_zone: 'test-header',
 		flight_target: category,
 		flight_starts: '2026-01-01',
@@ -101,6 +113,7 @@ test( 'a flight entered in its fields is saved exactly as chosen', async ( { bro
 	const row = page.locator( `#post-${ flightId }` );
 	await expect( row.locator( '.column-flight_sponsor' ) ).toHaveText( 'Kinsta e2e' );
 	await expect( row.locator( '.column-flight_sponsorship' ) ).toHaveText( 'Kinsta band e2e' );
+	await expect( row.locator( '.column-flight_order' ) ).toHaveText( 'Kinsta order e2e' );
 	await expect( row.locator( '.column-flight_zone' ) ).toHaveText( 'Test header' );
 	await expect( row.locator( '.column-flight_target' ) ).toHaveText( 'Hosting e2e (Category)' );
 	await expect( row.locator( '.column-flight_tier' ) ).toHaveText( 'Paid' );

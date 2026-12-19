@@ -15,6 +15,7 @@
 
 namespace Freewp\Flight\Schedule;
 
+use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use Freewp\Flight\Zones;
 
@@ -58,15 +59,17 @@ function tier_labels(): array {
 /**
  * A flight's state on a day. Pure.
  *
- * @param array{status: string, parent: int, parent_status: string, starts: string, ends: string} $flight The flight.
- * @param string                                                                                    $today  Y-m-d in the site's time zone.
+ * A flight whose order stops it (`gate`, from Orders\gate()) can't run.
+ *
+ * @param array{status: string, parent: int, parent_status: string, starts: string, ends: string, gate: string} $flight The flight.
+ * @param string                                                                                                  $today  Y-m-d in the site's time zone.
  * @return string draft, paused, scheduled, live or ended.
  */
 function state( array $flight, string $today ): string {
 	if ( 'publish' !== $flight['status'] ) {
 		return 'draft';
 	}
-	if ( 0 === $flight['parent'] || 'publish' !== $flight['parent_status'] || '' === $flight['starts'] ) {
+	if ( 0 === $flight['parent'] || 'publish' !== $flight['parent_status'] || '' === $flight['starts'] || '' !== $flight['gate'] ) {
 		return 'paused';
 	}
 	if ( $today < $flight['starts'] ) {
@@ -112,8 +115,8 @@ function overlap( array $a, array $b ): bool {
 /**
  * What is wrong with a flight: one sentence per problem. Pure.
  *
- * @param array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string} $flight  The flight.
- * @param list<array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string}> $others Every other flight.
+ * @param flight_array $flight  The flight.
+ * @param list<flight_array> $others Every other flight.
  * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones Registered zones by slug.
  * @param array<int, string> $targets Taxonomy of each term a flight may name, by term ID.
  * @return list<string>
@@ -162,6 +165,14 @@ function problems( array $flight, array $others, array $zones, array $targets ):
 	if ( ! in_array( $flight['tier'], TIERS, true ) ) {
 		$problems[] = __( 'No tier is chosen.', 'freewp-flight' );
 	}
+
+	if ( '' !== $flight['gate'] ) {
+		$problems[] = Orders\gate_problem( $flight['gate'] );
+	}
+	if ( '' !== $flight['starts'] && '' !== $flight['order_starts'] && '' !== $flight['order_ends'] && ( $flight['starts'] < $flight['order_starts'] || '' === $flight['ends'] || $flight['ends'] > $flight['order_ends'] ) ) {
+		/* translators: 1: order's term start, 2: its term end. */
+		$problems[] = sprintf( __( 'Its dates run outside its order\'s term, %1$s to %2$s.', 'freewp-flight' ), $flight['order_starts'], $flight['order_ends'] );
+	}
 	if ( ! ctype_digit( $flight['weight'] ) || (int) $flight['weight'] < 1 ) {
 		$problems[] = __( 'Its weight must be a whole number of 1 or more.', 'freewp-flight' );
 	}
@@ -194,10 +205,12 @@ function meta( int $post_id, string $key ): string {
  * One flight record as the deciding functions see it.
  *
  * @param \WP_Post $post The flight.
- * @return array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string}
+ * @return flight_array
  */
 function from_post( \WP_Post $post ): array {
 	$parent_status = $post->post_parent > 0 ? get_post_status( $post->post_parent ) : false;
+
+	$tier = meta( $post->ID, KEYS['tier'] );
 
 	return [
 		'id'            => $post->ID,
@@ -209,15 +222,15 @@ function from_post( \WP_Post $post ): array {
 		'target'        => meta( $post->ID, KEYS['target'] ),
 		'starts'        => meta( $post->ID, KEYS['starts'] ),
 		'ends'          => meta( $post->ID, KEYS['ends'] ),
-		'tier'          => meta( $post->ID, KEYS['tier'] ),
+		'tier'          => $tier,
 		'weight'        => meta( $post->ID, KEYS['weight'] ),
-	];
+	] + Orders\of_flight( $post, $tier );
 }
 
 /**
  * Every flight not in the trash, up to LIMIT, for checks in wp-admin.
  *
- * @return list<array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string}>
+ * @return list<flight_array>
  */
 function load(): array {
 	$posts = get_posts(

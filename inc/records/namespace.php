@@ -1,12 +1,14 @@
 <?php
 /**
- * Flight's records: sponsors, sponsorships and flights.
+ * Flight's records: sponsors, sponsorships, flights and orders.
  *
  * - A sponsor is a term in FLIGHT_BRAND, filed on sponsorships.
  * - A sponsorship is a FLIGHT_MESSAGE post; its block editor content is the
  *   creative.
  * - A flight is a FLIGHT_PLACEMENT post, the child of its sponsorship, with
  *   its schedule in post meta (inc/fields).
+ * - An order is a FLIGHT_ORDER post filed under its sponsor, with its terms
+ *   in post meta (inc/orders). A flight links to it by ID.
  *
  * The record type names are permanent and stored in the database. They say
  * "flight" and never "sponsor" or "ad", because blocker lists match those
@@ -23,6 +25,7 @@
 
 namespace Freewp\Flight\Records;
 
+use Freewp\Flight\Orders;
 use WP_Error;
 use WP_Post;
 use WP_REST_Request;
@@ -44,6 +47,11 @@ const MESSAGE = 'flight_message';
 const PLACEMENT = 'flight_placement';
 
 /**
+ * The order post type.
+ */
+const ORDER = 'flight_order';
+
+/**
  * The capability every record needs: administrators only.
  */
 const CAPABILITY = 'manage_options';
@@ -51,7 +59,7 @@ const CAPABILITY = 'manage_options';
 /**
  * REST bases of Flight's records. Only administrators reach them.
  */
-const REST_BASES = [ 'flight-messages', 'flight-brands' ];
+const REST_BASES = [ 'flight-messages', 'flight-brands', 'flight-orders' ];
 
 /**
  * Hook in.
@@ -77,7 +85,7 @@ function post_capabilities(): array {
 }
 
 /**
- * Register the sponsor taxonomy and the two post types.
+ * Register the sponsor taxonomy and the three post types.
  */
 function register(): void {
 	$private = [
@@ -145,9 +153,35 @@ function register(): void {
 		]
 	);
 
+	// Orders have no REST route at all: they are edited on the classic screen.
+	register_post_type(
+		ORDER,
+		$private + [
+			'labels'       => [
+				'name'               => __( 'Orders', 'freewp-flight' ),
+				'singular_name'      => __( 'Order', 'freewp-flight' ),
+				'add_new'            => __( 'Add order', 'freewp-flight' ),
+				'add_new_item'       => __( 'Add order', 'freewp-flight' ),
+				'edit_item'          => __( 'Edit order', 'freewp-flight' ),
+				'new_item'           => __( 'New order', 'freewp-flight' ),
+				'search_items'       => __( 'Search orders', 'freewp-flight' ),
+				'not_found'          => __( 'No orders yet.', 'freewp-flight' ),
+				'not_found_in_trash' => __( 'No orders in the trash.', 'freewp-flight' ),
+				'all_items'          => __( 'Orders', 'freewp-flight' ),
+				'menu_name'          => __( 'Orders', 'freewp-flight' ),
+			],
+			'description'  => __( 'The commercial agreement that authorizes flights: kind, amount, status, payment state and term.', 'freewp-flight' ),
+			// Added to the Flight menu after Sponsors, in inc/admin.
+			'show_in_menu' => false,
+			'show_in_rest' => false,
+			'supports'     => [ 'title' ],
+			'taxonomies'   => [ BRAND ],
+		]
+	);
+
 	register_taxonomy(
 		BRAND,
-		[ MESSAGE ],
+		[ MESSAGE, ORDER ],
 		[
 			'labels'             => [
 				'name'          => __( 'Sponsors', 'freewp-flight' ),
@@ -170,6 +204,8 @@ function register(): void {
 			'show_in_nav_menus'  => false,
 			'show_tagcloud'      => false,
 			'show_in_quick_edit' => true,
+			// An order's sponsor is chosen in its Meta Box panel; a sponsorship's in the block editor's own panel.
+			'meta_box_cb'        => false,
 			'show_admin_column'  => true,
 			'show_in_rest'       => true,
 			'rest_base'          => 'flight-brands',
@@ -241,7 +277,8 @@ function has_flights( int $message_id ): bool {
 }
 
 /**
- * A sponsorship with flights can be trashed but never deleted for good.
+ * A sponsorship or an order with flights can be trashed but never deleted
+ * for good.
  *
  * @param WP_Post|false|null $delete Whether to go ahead; null to let WordPress decide.
  * @param WP_Post            $post   The post about to be deleted.
@@ -251,12 +288,15 @@ function guard_delete_post( WP_Post|false|null $delete, WP_Post $post ): WP_Post
 	if ( MESSAGE === $post->post_type && has_flights( $post->ID ) ) {
 		return false;
 	}
+	if ( ORDER === $post->post_type && Orders\has_flights( $post->ID ) ) {
+		return false;
+	}
 
 	return $delete;
 }
 
 /**
- * A sponsor that has sponsorships can't be deleted.
+ * A sponsor that has sponsorships or orders can't be deleted.
  *
  * @param string[] $caps    Primitive capabilities required.
  * @param string   $cap     The capability checked.

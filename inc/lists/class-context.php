@@ -18,14 +18,14 @@ final class Context {
 	/**
 	 * What was read, or null before the first read.
 	 *
-	 * @var array{flights: list<array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string}>, targets: array<int, string>}|null
+	 * @var array{flights: list<flight_array>, targets: array<int, string>}|null
 	 */
 	private static ?array $context = null;
 
 	/**
 	 * The flights and targets, read on first use.
 	 *
-	 * @return array{flights: list<array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string}>, targets: array<int, string>}
+	 * @return array{flights: list<flight_array>, targets: array<int, string>}
 	 */
 	public static function get(): array {
 		if ( null === self::$context ) {

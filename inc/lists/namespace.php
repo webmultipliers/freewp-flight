@@ -14,6 +14,7 @@ namespace Freewp\Flight\Lists;
 
 use Freewp\Flight\Creative;
 use Freewp\Flight\Fields;
+use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Zones;
@@ -32,6 +33,9 @@ function bootstrap(): void {
 	add_filter( 'manage_' . Records\MESSAGE . '_posts_columns', __NAMESPACE__ . '\\message_columns' );
 	add_action( 'manage_' . Records\MESSAGE . '_posts_custom_column', __NAMESPACE__ . '\\message_cell', 10, 2 );
 
+	add_filter( 'manage_' . Records\ORDER . '_posts_columns', __NAMESPACE__ . '\\order_columns' );
+	add_action( 'manage_' . Records\ORDER . '_posts_custom_column', __NAMESPACE__ . '\\order_cell', 10, 2 );
+
 	add_filter( 'manage_edit-' . Records\BRAND . '_columns', __NAMESPACE__ . '\\brand_columns' );
 	add_filter( 'manage_' . Records\BRAND . '_custom_column', __NAMESPACE__ . '\\brand_cell', 10, 3 );
 
@@ -41,7 +45,7 @@ function bootstrap(): void {
 /**
  * The flights and targets this request's checks run against, read once.
  *
- * @return array{flights: list<array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string}>, targets: array<int, string>}
+ * @return array{flights: list<flight_array>, targets: array<int, string>}
  */
 function context(): array {
 	return Context::get();
@@ -75,6 +79,7 @@ function flight_columns( array $columns ): array {
 		'title'              => __( 'Flight', 'freewp-flight' ),
 		'flight_sponsor'     => __( 'Sponsor', 'freewp-flight' ),
 		'flight_sponsorship' => __( 'Sponsorship', 'freewp-flight' ),
+		'flight_order'       => __( 'Order', 'freewp-flight' ),
 		'flight_zone'        => __( 'Zone', 'freewp-flight' ),
 		'flight_target'      => __( 'Target', 'freewp-flight' ),
 		'flight_tier'        => __( 'Tier', 'freewp-flight' ),
@@ -140,6 +145,13 @@ function flight_cell( string $column, int $post_id ): void {
 		case 'flight_sponsorship':
 			if ( $flight['parent'] > 0 ) {
 				printf( '<a href="%1$s">%2$s</a>', esc_url( (string) get_edit_post_link( $flight['parent'] ) ), esc_html( get_the_title( $flight['parent'] ) ) );
+			}
+			break;
+
+		case 'flight_order':
+			if ( $flight['order'] > 0 ) {
+				$title = get_the_title( $flight['order'] );
+				printf( '<a href="%1$s">%2$s</a>', esc_url( (string) get_edit_post_link( $flight['order'] ) ), esc_html( '' !== $title ? $title : '#' . $flight['order'] ) );
 			}
 			break;
 
@@ -274,6 +286,14 @@ function flight_query( WP_Query $query ): void {
 			'value' => $tier,
 		];
 	}
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list filter.
+	$order = isset( $_GET['flight_order_id'] ) && is_scalar( $_GET['flight_order_id'] ) ? absint( $_GET['flight_order_id'] ) : 0;
+	if ( $order > 0 ) {
+		$meta_query[] = [
+			'key'   => Orders\LINK,
+			'value' => (string) $order,
+		];
+	}
 	if ( [] !== $meta_query ) {
 		$query->set( 'meta_query', $meta_query ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- wp-admin list filter, never the front end.
 	}
@@ -374,6 +394,125 @@ function message_cell( string $column, int $post_id ): void {
 }
 
 /**
+ * One order's problems.
+ *
+ * @param \WP_Post $post The order.
+ * @return list<string>
+ */
+function order_problems( \WP_Post $post ): array {
+	return Orders\problems( Orders\from_post( $post ), context()['flights'], Schedule\today() );
+}
+
+/**
+ * The Orders list's columns.
+ *
+ * @param array<string, string> $columns WordPress's columns.
+ * @return array<string, string>
+ */
+function order_columns( array $columns ): array {
+	return [
+		'cb'               => $columns['cb'] ?? '',
+		'title'            => __( 'Order', 'freewp-flight' ),
+		'flight_sponsor'   => __( 'Sponsor', 'freewp-flight' ),
+		'flight_kind'      => __( 'Kind', 'freewp-flight' ),
+		'flight_amount'    => __( 'Amount', 'freewp-flight' ),
+		'flight_status'    => __( 'Status', 'freewp-flight' ),
+		'flight_payment'   => __( 'Payment', 'freewp-flight' ),
+		'flight_term'      => __( 'Term', 'freewp-flight' ),
+		'flight_flights'   => __( 'Flights', 'freewp-flight' ),
+		'flight_reference' => __( 'Reference', 'freewp-flight' ),
+		'flight_problems'  => __( 'Problems', 'freewp-flight' ),
+		'flight_changed'   => __( 'Last changed', 'freewp-flight' ),
+	];
+}
+
+/**
+ * Print a cell of the Orders list.
+ *
+ * @param string $column  The column.
+ * @param int    $post_id The order.
+ */
+function order_cell( string $column, int $post_id ): void {
+	$post = get_post( $post_id );
+	if ( ! $post instanceof \WP_Post ) {
+		return;
+	}
+	$order = Orders\from_post( $post );
+
+	switch ( $column ) {
+		case 'flight_sponsor':
+			echo esc_html( sponsor_names( $post_id ) );
+			break;
+
+		case 'flight_kind':
+			echo esc_html( Orders\kind_labels()[ $order['kind'] ] ?? $order['kind'] );
+			break;
+
+		case 'flight_amount':
+			$money = Orders\money( $order['amount'], $order['currency'] );
+			echo esc_html( '' !== $money ? $money : trim( $order['amount'] . ' ' . $order['currency'] ) );
+			break;
+
+		case 'flight_status':
+			printf( '<span data-flight-order-status="%1$s">%2$s</span>', esc_attr( $order['state'] ), esc_html( Orders\state_labels()[ $order['state'] ] ?? $order['state'] ) );
+			break;
+
+		case 'flight_payment':
+			echo esc_html( Orders\payment_labels()[ $order['payment'] ] ?? $order['payment'] );
+			if ( '' !== $order['due'] ) {
+				/* translators: %s: a date. */
+				echo '<br><small>' . esc_html( sprintf( __( 'Due %s', 'freewp-flight' ), $order['due'] ) ) . '</small>';
+			}
+			break;
+
+		case 'flight_term':
+			if ( '' !== $order['starts'] || '' !== $order['ends'] ) {
+				/* translators: 1: start date, 2: end date. */
+				echo esc_html( sprintf( __( '%1$s to %2$s', 'freewp-flight' ), $order['starts'], $order['ends'] ) );
+			}
+			break;
+
+		case 'flight_flights':
+			$count = 0;
+			foreach ( context()['flights'] as $flight ) {
+				if ( $flight['order'] === $post_id ) {
+					++$count;
+				}
+			}
+			if ( 0 === $count ) {
+				esc_html_e( 'None', 'freewp-flight' );
+				break;
+			}
+			printf(
+				'<a href="%1$s">%2$d</a>',
+				esc_url(
+					add_query_arg(
+						[
+							'post_type'       => Records\PLACEMENT,
+							'flight_order_id' => $post_id,
+						],
+						admin_url( 'edit.php' )
+					)
+				),
+				(int) $count
+			);
+			break;
+
+		case 'flight_reference':
+			echo esc_html( $order['reference'] );
+			break;
+
+		case 'flight_problems':
+			print_problems( order_problems( $post ) );
+			break;
+
+		case 'flight_changed':
+			echo esc_html( changed( $post ) );
+			break;
+	}
+}
+
+/**
  * The Sponsors list's columns.
  *
  * @param array<string, string> $columns WordPress's columns.
@@ -383,7 +522,7 @@ function brand_columns( array $columns ): array {
 	unset( $columns['description'] );
 	$columns['flight_website'] = __( 'Website', 'freewp-flight' );
 	if ( isset( $columns['posts'] ) ) {
-		$columns['posts'] = __( 'Sponsorships', 'freewp-flight' );
+		$columns['posts'] = __( 'Sponsorships and orders', 'freewp-flight' );
 	}
 	return $columns;
 }
@@ -405,7 +544,7 @@ function brand_cell( string $content, string $column, int $term_id ): string {
 }
 
 /**
- * Problems above a flight's or sponsorship's edit screen.
+ * Problems above a flight's, sponsorship's or order's edit screen.
  */
 function edit_screen_notice(): void {
 	$screen = get_current_screen();
@@ -422,6 +561,8 @@ function edit_screen_notice(): void {
 		$problems = flight_problems( $post->ID );
 	} elseif ( Records\MESSAGE === $screen->post_type ) {
 		$problems = Creative\post_problems( $post );
+	} elseif ( Records\ORDER === $screen->post_type ) {
+		$problems = order_problems( $post );
 	}
 
 	if ( [] === $problems ) {

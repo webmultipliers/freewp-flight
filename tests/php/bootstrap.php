@@ -18,6 +18,7 @@ require_once $freewp_flight_root . '/inc/upgrade/namespace.php';
 require_once $freewp_flight_root . '/inc/zones/class-registry.php';
 require_once $freewp_flight_root . '/inc/zones/namespace.php';
 require_once $freewp_flight_root . '/inc/records/namespace.php';
+require_once $freewp_flight_root . '/inc/orders/namespace.php';
 require_once $freewp_flight_root . '/inc/schedule/namespace.php';
 require_once $freewp_flight_root . '/inc/creative/namespace.php';
 require_once $freewp_flight_root . '/inc/fields/namespace.php';

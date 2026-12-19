@@ -3,6 +3,58 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.4.0
+
+Orders: what a sponsor committed to is now a record, and a Paid or
+Exclusive flight needs one before it can show. Nothing shows on the site
+yet; that comes with delivery.
+
+- **Orders** (Flight > Orders) are the fifth kind of record, filed under a
+  sponsor like sponsorships are. An order keeps its kind (Paid cash, House
+  assigned value, Comp or barter), its amount as a whole number of the
+  currency's smallest unit (75000 is 750.00) with a three-letter currency,
+  its status (Draft, Authorized, Paused, Completed, Cancelled), its payment
+  state (Unpaid, Paid, Overdue) with an optional due date, its term (both
+  days included) and an external reference.
+- **The reference is a plain ID, never a link**: a value that looks like a
+  web address is not kept. Flight still stores no checkout, payment
+  details, invoices, billing addresses, contact emails, notes or links to
+  agreements.
+- **A flight keeps its sponsorship and now also names its order** (the
+  Order field in its Schedule panel, and an Order column in the Flights
+  list).
+- **A Paid or Exclusive flight is paused until it has an Authorized order**
+  of kind Paid or Comp, published, and filed under the same sponsor as its
+  sponsorship. A House flight may run without an order; one it does name
+  has to be Authorized too. The payment state never changes whether a
+  flight shows. Flight dates outside the order's term are a warning only.
+- **The Orders list** shows sponsor, kind, amount, status, payment, term,
+  how many flights it carries (a link to them), reference, problems and
+  who last changed it. An order's problems are warnings and never stop a
+  save. The status line gains an Orders line.
+- **Trashing an order pauses and flags its flights**; an order with flights
+  can't be deleted for good. A sponsor with orders can't be deleted.
+- **Orders are private** like the other records: administrators only, from
+  every door (REST, search, the front end).
+
+The spec carries Addendum 1 (Orders) in place, and its build plan now has
+this version as step 2b: the order's place in delivery, counting, reporting
+and the status-change log come with those versions.
+
+Checked with PHPUnit (every gate, every order problem, money and the
+reference rule), PHPCS, PHPStan at level max, the repo check, and browser
+checks on a fresh site: an order entered field by field and saved exactly,
+a link refused as a reference, each gate (no order, each status, each kind,
+another sponsor, trash), payment leaving delivery alone, House with and
+without an order, the term warning, the signed-out doors, and the deletion
+guards.
+
+After it deploys:
+
+```
+wp flight deploy
+```
+
 ## 0.3.0
 
 The standard creative: a sponsorship's content is now its creative, written
