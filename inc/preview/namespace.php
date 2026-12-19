@@ -446,7 +446,7 @@ function busy(): bool {
  * @return mixed
  */
 function never_cached( mixed $response, WP_REST_Server $server, WP_REST_Request $request ): mixed {
-	if ( $response instanceof WP_REST_Response && ROUTE === $request->get_route() ) {
+	if ( $response instanceof WP_REST_Response && Records\same_route( $request->get_route(), ROUTE ) ) {
 		$response->header( 'Cache-Control', 'no-store' );
 		$response->header( 'Referrer-Policy', 'no-referrer' );
 	}

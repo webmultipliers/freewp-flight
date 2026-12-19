@@ -3,6 +3,17 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.17.1
+
+Security fix: Flight's records could be read without signing in, by asking for their REST address with different letter case.
+
+- **What was wrong.** Flight answers its records' REST addresses (`/wp/v2/flight-creatives`, `/wp/v2/flight-brands`, and what hangs under them) only for administrators. The check compared the address exactly, but WordPress matches an address to its handler without regard to case, so `/wp/v2/Flight-Creatives` and `/wp/v2/Flight-Brands` skipped the check and answered anyone: every sponsor's name, and every published creative's content. Orders and flights have no REST address and were never reachable. Found in the 2026-12-19 codebase review.
+- **The fix.** The check ignores case (`Records\is_record_route()`), as WordPress does. The same comparison is used where Flight marks the counting, preview and inspector answers `no-store` (`Records\same_route()`), so a differently cased address is never left cacheable.
+
+Checked: `composer check` (a unit test with mixed-case addresses) and the browser check "signed-out visitors can not read the records, from any door", which now asks with mixed case too and gets 401.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.17.0
 
 Moving flights and creatives to the trash over MCP, and switches for the

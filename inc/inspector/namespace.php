@@ -370,7 +370,7 @@ function serve( WP_REST_Request $request ): WP_REST_Response {
  * @return mixed
  */
 function never_cached( mixed $response, \WP_REST_Server $server, WP_REST_Request $request ): mixed {
-	if ( $response instanceof WP_REST_Response && '/' . Manifest\REST_NAMESPACE . ROUTE === $request->get_route() ) {
+	if ( $response instanceof WP_REST_Response && Records\same_route( $request->get_route(), '/' . Manifest\REST_NAMESPACE . ROUTE ) ) {
 		$response->header( 'Cache-Control', 'no-store' );
 	}
 
