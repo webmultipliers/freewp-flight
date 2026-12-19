@@ -3,6 +3,43 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.15.0
+
+Custom creatives: for what no format fits, built freely on the canvas.
+
+- **The canvas takes paragraph, heading, image, buttons and group** besides
+  the format blocks. Anything other than exactly one format block is a
+  custom creative, and the editor says so. It is no longer a problem:
+  custom creatives now fly.
+- **Prepared once, when saved.** Flight renders the blocks to HTML, keeps
+  only a short list of tags and attributes (no style, script, form, frame
+  or event attribute; a script or style goes with its code, not just its
+  tags), keeps a link only when it goes to a web address and
+  marks it `rel="sponsored nofollow noopener"`, and stores the result in
+  the new post meta `flight_html`. No page view renders a block.
+- **Served under `html`, in place of fields.** The zone script parses it
+  inertly and rebuilds it element by element from the same list before it
+  touches the page. Every link in it counts as a click for its flight.
+- **Only in zones that take them.** A zone lists `custom` among its
+  formats to get the frame. FreeWP's category header doesn't, so nothing
+  changes on freewp.com until the theme opts a zone in. A custom creative
+  is made for one zone: flights in two zones are a warning, as is a
+  creative with nothing left once cleaned.
+- **Styled with plain CSS.** The core blocks' classes are kept, so the
+  theme's CSS styles them. Tailwind classes typed on the canvas are not
+  compiled for the zone. This is the spec's stated fallback for that check.
+- Sponsor previews show custom creatives too.
+
+Checked: `composer check` (tests for custom warnings and the manifest's
+`html` entry), `npm run test:unit`, and the browser checks
+(`custom.spec.js`: a script, a frame, an event attribute, a style and a
+`javascript:` link are all cut when saved, and the link left is marked
+sponsored; the zone fills with it and runs nothing; the script's own
+check cuts the same things; a zone that takes no custom creatives never
+lists it).
+
+After it deploys: `wp flight deploy`.
+
 ## 0.14.0
 
 The image ad: the second standard format, for sponsors who bring a picture.

@@ -96,7 +96,8 @@ final class CreativeTest extends TestCase {
 		$this->assertSame( 'custom', Creative\read( [ $paragraph ] )['kind'] );
 
 		$this->assertStringContainsString( 'empty', Creative\problems( Creative\read( [] ) )[0] );
-		$this->assertStringContainsString( 'custom creative', Creative\problems( Creative\read( [ $paragraph ] ) )[0] );
+		$this->assertSame( 'custom', Creative\read( [ $paragraph ] )['format'] );
+		$this->assertSame( [], Creative\problems( Creative\read( [ $paragraph ] ) ) );
 	}
 
 	public function test_every_empty_field_is_named(): void {
@@ -252,6 +253,25 @@ final class CreativeTest extends TestCase {
 			Creative\served( $this->image_ad()['fields'] )
 		);
 		$this->assertSame( [ 'sponsored' => 'Kinsta' ], Creative\served( [ 'sponsored' => 'Kinsta', 'url' => 'kinsta.com' ] ) );
+	}
+
+	public function test_a_custom_creative_warns_when_nothing_is_left_or_it_flies_in_several_zones(): void {
+		\Brain\Monkey\Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+
+		$this->assertSame( [], Creative\custom_problems( '<p>Hi <a href="https://x.com/" rel="sponsored nofollow noopener">there</a></p>', [ 'test-footer', 'test-footer' ] ) );
+		$this->assertSame( [], Creative\custom_problems( '<figure><img src="https://x.com/a.png" alt=""></figure>', [] ) );
+
+		$problems = Creative\custom_problems( '<div> </div>', [ 'category-header', 'test-footer' ] );
+		$this->assertCount( 2, $problems );
+		$this->assertStringContainsString( 'Nothing in this custom creative', $problems[0] );
+		$this->assertStringContainsString( 'category-header, test-footer', $problems[1] );
+	}
+
+	public function test_a_custom_creative_loses_scripts_and_their_code(): void {
+		$this->assertSame(
+			'<p>Spring offer <a href="https://x.com/">See</a></p>',
+			Creative\Custom\drop_hidden( '<p>Spring offer<script>window.flightBad = 1</SCRIPT> <a href="https://x.com/">See</a><style type="text/css">p{}</style></p>' )
+		);
 	}
 
 	public function test_web_addresses(): void {

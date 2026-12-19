@@ -105,14 +105,21 @@ test( 'a new creative opens with one empty text ad and says what is missing', as
 	] );
 } );
 
-test( 'only format blocks go in a creative, and a text ad goes nowhere else', async ( { browser } ) => {
+test( 'a creative takes the format blocks and the custom canvas blocks, and a text ad goes nowhere else', async ( { browser } ) => {
 	const page = await logIn( browser );
 	await newCreative( page );
 	const inCreative = await page.evaluate( () => {
 		const editor = window.wp.data.select( 'core/block-editor' );
-		return { paragraph: editor.canInsertBlockType( 'core/paragraph' ), textAd: editor.canInsertBlockType( 'freewp-flight/text' ) };
+		return {
+			paragraph: editor.canInsertBlockType( 'core/paragraph' ),
+			image: editor.canInsertBlockType( 'core/image' ),
+			list: editor.canInsertBlockType( 'core/list' ),
+			html: editor.canInsertBlockType( 'core/html' ),
+			textAd: editor.canInsertBlockType( 'freewp-flight/text' ),
+			imageAd: editor.canInsertBlockType( 'freewp-flight/image' ),
+		};
 	} );
-	expect( inCreative ).toEqual( { paragraph: false, textAd: true } );
+	expect( inCreative ).toEqual( { paragraph: true, image: true, list: false, html: false, textAd: true, imageAd: true } );
 
 	await page.goto( '/wp-admin/post-new.php' );
 	await page.waitForFunction( () => window.wp?.data?.select( 'core/block-editor' ) );
@@ -191,5 +198,5 @@ test( 'two text ads make a custom creative', async ( { browser } ) => {
 	const panel = await creativePanel( page );
 	await expect( panel.locator( '[data-flight-kind]' ) ).toHaveAttribute( 'data-flight-kind', 'custom' );
 	await expect( panel.locator( '[data-flight-kind]' ) ).toHaveText( 'Custom creative' );
-	await expect( panel.locator( '[data-flight-panel-problems] li' ) ).toContainText( [ 'This is a custom creative' ] );
+	await expect( panel.locator( '[data-flight-panel-problems]' ) ).toHaveText( 'No problems.' );
 } );

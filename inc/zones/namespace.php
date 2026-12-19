@@ -17,7 +17,7 @@ namespace Freewp\Flight\Zones;
  * `image` (with a title and images, later). A zone lists the ones it has a
  * style for.
  */
-const FORMATS = [ 'text', 'image' ];
+const FORMATS = [ 'text', 'image', 'custom' ];
 
 /**
  * Hook in.

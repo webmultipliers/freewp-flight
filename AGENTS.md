@@ -42,6 +42,7 @@ them; Flight owns everything else.
 | Change the record types or who can reach them | `inc/records/namespace.php` | `tests/e2e/records.spec.js` |
 | Change a flight's or sponsor's fields | `inc/fields/namespace.php` (Meta Box panel, sponsor website) | `Schedule\KEYS` names the meta keys |
 | Change a creative format (the text ad, the image ad) or its limits | `blocks/<format>/block.json`, `inc/creative/namespace.php` (`FORMATS`, `OPTIONAL`, `IMAGES`, `problems()`, `served()`) | `assets/creative-panel.js` mirrors `read()` and `problems()`: change both; `tests/php/CreativeTest.php`, `tests/e2e/creative.spec.js`, `tests/e2e/image.spec.js`; the zone block's `<template>` for the format and `placeImage()` in `blocks/zone/zone.view.js` |
+| Change custom creatives (what the canvas takes, what is kept when one is prepared) | `inc/creative/custom/namespace.php` (`BLOCKS`, `ALLOWED`, `prepare()`), `CUSTOM_TAGS` and `cleanCopy()` in `blocks/zone/zone.view.js` (the same list, checked again in the browser: change both) | `tests/e2e/custom.spec.js`; `Creative\custom_problems()` in `tests/php/CreativeTest.php` |
 | Change a flight's state or problems | `inc/schedule/namespace.php` (pure) | `tests/php/ScheduleTest.php` |
 | Change an order's fields, problems, or what a flight needs from its order | `inc/orders/namespace.php` (`gate()` and `problems()` are pure; `KEYS` names the meta keys), `inc/fields/namespace.php` (the Order panel) | `tests/php/OrdersTest.php`, `tests/e2e/orders.spec.js`; the spec's Orders section |
 | Change which flights the manifest lists, when it is rebuilt, or its address | `inc/manifest/namespace.php` (`window()`, `verdict()` and `entries()` are pure) | `tests/php/ManifestTest.php`, `tests/e2e/delivery.spec.js`; the spec's appendix, part 3: raise `Manifest\FORMAT` and the script's `VERSION` together when its shape changes |
@@ -91,7 +92,7 @@ them; Flight owns everything else.
    `freewp_flight_ceiling`, `freewp_flight_label`,
    `freewp_flight_preview_days` and `freewp_flight_remove_data`, the meta
    keys in `Schedule\KEYS`, `Orders\KEYS`, `Orders\LINK`,
-   `Fields\WEBSITE`, `Preview\HASH` and `Preview\EXPIRES`, the values in `Orders\KINDS`, `STATES` and
+   `Fields\WEBSITE`, `Creative\HTML`, `Preview\HASH` and `Preview\EXPIRES`, the values in `Orders\KINDS`, `STATES` and
    `PAYMENTS`, zone slugs, and ability names (whatever calls them breaks
    silently).
 10. Problems are warnings, never blocks: no field is required in a way that
@@ -105,7 +106,9 @@ them; Flight owns everything else.
     within three hours, and only what the script needs. A new key in it is
     a decision, not a convenience.
 13. The script writes a creative's fields as text, never as HTML, and
-    stores nothing on the reader's device.
+    stores nothing on the reader's device. The one exception is a custom
+    creative's HTML, prepared by Flight when it is saved; the script
+    rebuilds it from the allowed list (`cleanCopy()`), never as a string.
 14. Never loosen a check to get green. A `phpcs:ignore` names the sniff and
    says why. PHPStan has no baseline.
 
