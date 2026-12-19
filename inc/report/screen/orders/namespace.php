@@ -32,7 +32,8 @@ function render(): void {
 	internal_note();
 	echo '<p>' . esc_html__( 'Each order counts everything delivered under it, whatever the dates. Prorated figures use the share of the term that has passed.', 'freewp-flight' ) . '</p>';
 
-	echo '<table class="widefat striped" id="flight-order-totals"><thead><tr>';
+	echo '<h3 id="flight-order-totals-heading">' . esc_html__( 'Totals', 'freewp-flight' ) . '</h3>';
+	echo '<table class="widefat striped" id="flight-order-totals" aria-labelledby="flight-order-totals-heading"><thead><tr>';
 	foreach ( [ __( 'Total', 'freewp-flight' ), __( 'Agreed', 'freewp-flight' ), __( 'To date', 'freewp-flight' ) ] as $heading ) {
 		printf( '<th scope="col">%s</th>', esc_html( $heading ) );
 	}
@@ -55,7 +56,8 @@ function render(): void {
 	}
 	echo '</tbody></table>';
 
-	echo '<table class="widefat striped" id="flight-orders" aria-labelledby="flight-orders-heading"><thead><tr>';
+	echo '<h3 id="flight-each-order-heading">' . esc_html__( 'Each order', 'freewp-flight' ) . '</h3>';
+	echo '<table class="widefat striped" id="flight-orders" aria-labelledby="flight-each-order-heading"><thead><tr>';
 	foreach ( [ __( 'Order', 'freewp-flight' ), __( 'Sponsor', 'freewp-flight' ), __( 'Kind', 'freewp-flight' ), __( 'Status', 'freewp-flight' ), __( 'Amount', 'freewp-flight' ), __( 'Basis', 'freewp-flight' ), __( 'Term', 'freewp-flight' ), __( 'Delivery', 'freewp-flight' ), __( 'eCPM', 'freewp-flight' ), __( 'vCPM', 'freewp-flight' ), __( 'eCPC', 'freewp-flight' ) ] as $heading ) {
 		printf( '<th scope="col">%s</th>', esc_html( $heading ) );
 	}
