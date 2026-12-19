@@ -14,6 +14,7 @@
 namespace Freewp\Flight\Abilities\Orders;
 
 use Freewp\Flight\Abilities;
+use Freewp\Flight\Changes;
 use Freewp\Flight\Manifest;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
@@ -90,10 +91,16 @@ function register_abilities(): void {
 	Abilities\register(
 		'update-order',
 		__( 'Update an order', 'freewp-flight' ),
-		__( 'Change an order\'s terms, including its status (Authorized lets its flights show; Paused, Completed or Cancelled stops them). Only the fields given change. Returns the order and its problems.', 'freewp-flight' ),
+		__( 'Change an order\'s terms, including its status (Authorized lets its flights show; Paused, Completed or Cancelled stops them). A status change needs a short `reason`, kept in the order\'s status log with who and when. Only the fields given change. Returns the order and its problems.', 'freewp-flight' ),
 		[
 			'type'       => 'object',
-			'properties' => [ 'id' => Abilities\ID ] + order_fields_schema(),
+			'properties' => [ 'id' => Abilities\ID ] + order_fields_schema() + [
+				'reason' => [
+					'type'        => 'string',
+					'maxLength'   => Changes\REASON_LENGTH,
+					'description' => __( 'Why the status changes, such as "Paused: creative update". Required when `status` changes.', 'freewp-flight' ),
+				],
+			],
 			'required'   => [ 'id' ],
 		],
 		order_schema(),
@@ -199,7 +206,7 @@ function order_data( WP_Post $post, ?array $flights = null ): array {
 		'ends'         => $order['ends'],
 		'reference'    => $order['reference'],
 		'flights'      => $linked,
-		'problems'     => Orders\problems( $order, $flights, Schedule\today() ),
+		'problems'     => array_merge( Orders\problems( $order, $flights, Schedule\today() ), Changes\status_problems( $order['id'] ) ),
 	];
 }
 
@@ -287,9 +294,47 @@ function update_order( mixed $input ): array|WP_Error {
 	}
 
 	$changes = changes( is_array( $input ) ? $input : [] );
-	$error   = check_sponsor( $changes['sponsor'] ) ?? Abilities\update_fields( $post->ID, $changes['post'] );
+	$reason  = Changes\reason( is_array( $input ) && is_string( $input['reason'] ?? null ) ? $input['reason'] : '' );
+	$error   = check_reason( Orders\meta( $post->ID, Orders\KEYS['state'] ), $changes['meta'][ Orders\KEYS['state'] ] ?? null, $reason )
+		?? check_sponsor( $changes['sponsor'] )
+		?? Abilities\update_fields( $post->ID, $changes['post'] );
+	if ( null !== $error ) {
+		return $error;
+	}
+	Changes\give_reason( $reason );
 
-	return $error ?? write_order( $post->ID, $changes );
+	return write_order( $post->ID, $changes );
+}
+
+/**
+ * Whether a status change over an ability lacks the reason it needs; the
+ * first status an order is given needs none. Pure.
+ *
+ * @param string      $from   The status now.
+ * @param string|null $to     The status asked for, or null when it isn't changed.
+ * @param string      $reason The reason given.
+ */
+function needs_reason( string $from, ?string $to, string $reason ): bool {
+	return null !== $to && '' !== $from && $from !== $to && '' === $reason;
+}
+
+/**
+ * The refusal of a status change without a reason, or null.
+ *
+ * @param string      $from   The status now.
+ * @param string|null $to     The status asked for, or null when it isn't changed.
+ * @param string      $reason The reason given.
+ */
+function check_reason( string $from, ?string $to, string $reason ): ?WP_Error {
+	if ( ! needs_reason( $from, $to, $reason ) ) {
+		return null;
+	}
+	return new WP_Error(
+		'flight_reason_needed',
+		/* translators: 1: status now, 2: status asked for. */
+		sprintf( __( 'Changing the status from %1$s to %2$s needs a reason: give `reason`, such as "Paused: creative update".', 'freewp-flight' ), $from, $to ),
+		[ 'status' => 400 ]
+	);
 }
 
 /**

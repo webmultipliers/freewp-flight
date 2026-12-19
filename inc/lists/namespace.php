@@ -12,6 +12,7 @@
 
 namespace Freewp\Flight\Lists;
 
+use Freewp\Flight\Changes;
 use Freewp\Flight\Creative;
 use Freewp\Flight\Fields;
 use Freewp\Flight\Orders;
@@ -427,7 +428,7 @@ function creative_cell( string $column, int $post_id ): void {
  * @return list<string>
  */
 function order_problems( \WP_Post $post ): array {
-	return Orders\problems( Orders\from_post( $post ), context()['flights'], Schedule\today() );
+	return array_merge( Orders\problems( Orders\from_post( $post ), context()['flights'], Schedule\today() ), Changes\status_problems( $post->ID ) );
 }
 
 /**
