@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 286, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 287, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -352,7 +352,7 @@ Flight registers its actions with WordPress’s [Abilities API](https://develope
 | `freewp-flight/explain-decision` | For a zone, target and time: the same explanation the inspector shows | Read | Yes |
 | `freewp-flight/get-status` | Manifest health and every open problem; `freewp-flight/deploy` runs what `wp flight deploy` runs (upgrade, manifest rebuild) and returns the same | Read | Yes |
 | `freewp-flight/get-report` | Totals by sponsor, creative, zone, page or day for a range of days, with the filtered counts and when counting was off; with `orders`, the internal order report too (each order’s figures, the three totals, category sell-through) | Read | Yes |
-| `freewp-flight/create-creative`, `freewp-flight/update-creative` | Write a creative as block content, saved as a draft | Write | Yes |
+| `freewp-flight/create-creative`, `freewp-flight/update-creative` | Write a creative as block content, saved as a draft; freewp-flight/publish-creative publishes it so its flights can show | Write | Yes |
 | `freewp-flight/create-flight`, `freewp-flight/update-flight` | Schedule a flight, saved as a draft | Write | Yes |
 | `freewp-flight/create-preview-link`, `freewp-flight/revoke-preview-link` | Preview links | Write | Yes |
 | `freewp-flight/publish-flight`, `freewp-flight/end-flight` | Make a flight live, or end it now | Write | Yes, and can be switched off |

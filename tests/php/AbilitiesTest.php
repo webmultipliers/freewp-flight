@@ -1,17 +1,19 @@
 <?php
 /**
- * Abilities: what an ability's input changes on a flight.
+ * Abilities: what an ability's input changes on a flight, an order or a creative.
  *
  * @package freewp-flight
  */
 
 namespace Freewp\Flight\Tests;
 
+use Brain\Monkey\Functions;
+use Freewp\Flight\Abilities\Creatives;
 use Freewp\Flight\Abilities\Flights;
 use Freewp\Flight\Abilities\Orders;
 
 /**
- * Flights\changes().
+ * Flights\changes(), Orders\changes() and Creatives\changes().
  */
 final class AbilitiesTest extends TestCase {
 
@@ -101,5 +103,47 @@ final class AbilitiesTest extends TestCase {
 		);
 		$this->assertSame( 12, $changes['sponsor'] );
 		$this->assertNull( Orders\changes( [ 'status' => 'paused' ] )['sponsor'] );
+	}
+
+	/**
+	 * A creative's text fields are plain text, only those given; content wins over text.
+	 */
+	public function test_a_creative_changes_only_what_is_given(): void {
+		Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+
+		$changes = Creatives\changes(
+			[
+				'title'   => ' Kinsta spring ',
+				'sponsor' => '12',
+				'text'    => [
+					'desc'  => "Managed <b>hosting</b>\n with a free month",
+					'url'   => 'https://kinsta.com/',
+					'color' => 'red',
+				],
+			]
+		);
+		$this->assertSame( [ 'post_title' => 'Kinsta spring' ], $changes['post'] );
+		$this->assertSame( 12, $changes['sponsor'] );
+		$this->assertSame(
+			[
+				'desc' => 'Managed hosting with a free month',
+				'url'  => 'https://kinsta.com/',
+			],
+			$changes['text']
+		);
+
+		$custom = Creatives\changes(
+			[
+				'content' => '<!-- wp:paragraph --><p>Hi</p><!-- /wp:paragraph -->',
+				'text'    => [ 'desc' => 'ignored' ],
+			]
+		);
+		$this->assertNull( $custom['text'] );
+		$this->assertSame( '<!-- wp:paragraph --><p>Hi</p><!-- /wp:paragraph -->', $custom['post']['post_content'] );
+
+		$nothing = Creatives\changes( [ 'id' => 5 ] );
+		$this->assertSame( [], $nothing['post'] );
+		$this->assertNull( $nothing['sponsor'] );
+		$this->assertNull( $nothing['text'] );
 	}
 }

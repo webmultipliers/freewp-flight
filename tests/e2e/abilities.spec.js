@@ -75,7 +75,7 @@ test( 'the abilities are registered in the flight category and shown in REST', a
 	expect( status ).toBe( 200 );
 	const ours = data.filter( ( ability ) => ability.name.startsWith( 'freewp-flight/' ) );
 	expect( ours.map( ( ability ) => ability.name ).sort() ).toEqual(
-		[ 'create-flight', 'create-order', 'create-preview-link', 'deploy', 'end-flight', 'explain-decision', 'get-creative', 'get-order', 'get-report', 'get-status', 'list-creatives', 'list-flights', 'list-orders', 'list-sponsors', 'list-zones', 'publish-flight', 'publish-order', 'revoke-preview-link', 'update-flight', 'update-order' ].map( ( name ) => `freewp-flight/${ name }` )
+		[ 'create-creative', 'create-flight', 'create-order', 'create-preview-link', 'deploy', 'end-flight', 'explain-decision', 'get-creative', 'get-order', 'get-report', 'get-status', 'list-creatives', 'list-flights', 'list-orders', 'list-sponsors', 'list-zones', 'publish-creative', 'publish-flight', 'publish-order', 'revoke-preview-link', 'update-creative', 'update-flight', 'update-order' ].map( ( name ) => `freewp-flight/${ name }` )
 	);
 	for ( const ability of ours ) {
 		expect( ability.category ).toBe( 'flight' );
@@ -183,6 +183,44 @@ test( 'an order made through the abilities lets a Paid flight show, and pausing 
 
 	const notSponsor = await run( 'create-order', { title: 'Wrong sponsor', sponsor: 999999 } );
 	expect( notSponsor.status ).toBe( 400 );
+} );
+
+test( 'a creative written, changed and published through the abilities fills its zone with a new flight', async ( { browser } ) => {
+	const created = await run( 'create-creative', { title: 'Abilities written creative', sponsor, text: { sponsored: 'Written Co', desc: 'Made over MCP.', ctatext: 'See Written Co', url: 'https://written.example/' } } );
+	expect( created.status ).toBe( 200 );
+	made.creatives.push( created.data.id );
+	expect( created.data ).toMatchObject( {
+		status: 'draft',
+		sponsors: [ sponsor ],
+		holds: { kind: 'standard', format: 'text', fields: { sponsored: 'Written Co', desc: 'Made over MCP.', ctatext: 'See Written Co', url: 'https://written.example/' } },
+		problems: [],
+	} );
+	expect( created.data.content ).toContain( '<!-- wp:freewp-flight/text' );
+
+	const changed = await run( 'update-creative', { id: created.data.id, text: { desc: 'Changed over MCP.' } } );
+	expect( changed.data.holds.fields ).toEqual( { sponsored: 'Written Co', desc: 'Changed over MCP.', ctatext: 'See Written Co', url: 'https://written.example/' } );
+	expect( changed.data.status ).toBe( 'draft' );
+
+	const published = await run( 'publish-creative', { id: created.data.id } );
+	expect( published.data.status ).toBe( 'publish' );
+
+	const today = wp( `eval 'echo wp_date( "Y-m-d" );'` ).trim();
+	const flight = await run( 'create-flight', { title: 'Abilities written flight', creative: created.data.id, zone: 'test-footer', target: 'any', starts: today, tier: 'house', weight: 1 } );
+	made.flights.push( flight.data.id );
+	expect( ( await run( 'publish-flight', { id: flight.data.id } ) ).data.state ).toBe( 'live' );
+
+	const visitor = await ( await browser.newContext() ).newPage();
+	await visitor.goto( '/' );
+	await expect( visitor.locator( '[data-flight-zone="test-footer"]' ) ).toContainText( 'Changed over MCP.' );
+	expect( ( await run( 'end-flight', { id: flight.data.id } ) ).status ).toBe( 200 );
+
+	const custom = await run( 'create-creative', { title: 'Abilities custom creative', content: '<!-- wp:paragraph --><p>A custom one.</p><!-- /wp:paragraph -->' } );
+	made.creatives.push( custom.data.id );
+	expect( custom.data.holds.kind ).toBe( 'custom' );
+	expect( custom.data.problems.length ).toBeGreaterThan( 0 );
+
+	expect( ( await run( 'create-creative', { title: 'Wrong sponsor', sponsor: 999999 } ) ).status ).toBe( 400 );
+	expect( ( await run( 'publish-creative', { id: 999999 } ) ).status ).toBe( 404 );
 } );
 
 test( 'nobody but an administrator runs them', async ( { request } ) => {
