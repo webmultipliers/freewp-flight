@@ -180,7 +180,7 @@ function meta_boxes( array $boxes ): array {
 				'id'          => 'flight_creative',
 				'name'        => __( 'Creative', 'freewp-flight' ),
 				'type'        => 'post',
-				'post_type'   => [ Records\MESSAGE ],
+				'post_type'   => [ Records\CREATIVE ],
 				'parent'      => true,
 				'field_type'  => 'select',
 				'placeholder' => __( 'Choose a creative', 'freewp-flight' ),

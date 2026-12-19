@@ -3,7 +3,7 @@
  * Flight's records: sponsors, creatives, flights and orders.
  *
  * - A sponsor is a term in FLIGHT_BRAND, filed on creatives.
- * - A creative is a FLIGHT_MESSAGE post; its block editor content is the
+ * - A creative is a FLIGHT_CREATIVE post; its block editor content is the
  *   creative.
  * - A flight is a FLIGHT_PLACEMENT post, the child of its creative, with
  *   its schedule in post meta (inc/fields).
@@ -39,7 +39,7 @@ const BRAND = 'flight_brand';
 /**
  * The creative post type.
  */
-const MESSAGE = 'flight_message';
+const CREATIVE = 'flight_creative';
 
 /**
  * The flight post type.
@@ -59,7 +59,7 @@ const CAPABILITY = 'manage_options';
 /**
  * REST bases of Flight's records. Only administrators reach them.
  */
-const REST_BASES = [ 'flight-messages', 'flight-brands', 'flight-orders' ];
+const REST_BASES = [ 'flight-creatives', 'flight-brands', 'flight-orders' ];
 
 /**
  * Hook in.
@@ -106,7 +106,7 @@ function register(): void {
 
 	// Creatives first, so the menu lists Creatives before Flights.
 	register_post_type(
-		MESSAGE,
+		CREATIVE,
 		$private + [
 			'labels'       => [
 				'name'               => __( 'Creatives', 'freewp-flight' ),
@@ -124,7 +124,7 @@ function register(): void {
 			'description'  => __( 'A sponsor\'s creative. What is built in the editor is what is served.', 'freewp-flight' ),
 			'show_in_menu' => 'flight',
 			'show_in_rest' => true,
-			'rest_base'    => 'flight-messages',
+			'rest_base'    => 'flight-creatives',
 			'supports'     => [ 'title', 'editor', 'revisions' ],
 			'taxonomies'   => [ BRAND ],
 		]
@@ -181,7 +181,7 @@ function register(): void {
 
 	register_taxonomy(
 		BRAND,
-		[ MESSAGE, ORDER ],
+		[ CREATIVE, ORDER ],
 		[
 			'labels'             => [
 				'name'          => __( 'Sponsors', 'freewp-flight' ),
@@ -225,7 +225,7 @@ function register(): void {
 /**
  * Whether a REST route belongs to Flight's records. Pure.
  *
- * @param string $route A REST route, such as /wp/v2/flight-messages/12/autosaves.
+ * @param string $route A REST route, such as /wp/v2/flight-creatives/12/autosaves.
  */
 function is_record_route( string $route ): bool {
 	return 1 === preg_match( '#^/wp/v2/(' . implode( '|', array_map( 'preg_quote', REST_BASES ) ) . ')(/|$)#', $route );
@@ -285,7 +285,7 @@ function has_flights( int $message_id ): bool {
  * @return WP_Post|false|null
  */
 function guard_delete_post( WP_Post|false|null $delete, WP_Post $post ): WP_Post|false|null {
-	if ( MESSAGE === $post->post_type && has_flights( $post->ID ) ) {
+	if ( CREATIVE === $post->post_type && has_flights( $post->ID ) ) {
 		return false;
 	}
 	if ( ORDER === $post->post_type && Orders\has_flights( $post->ID ) ) {

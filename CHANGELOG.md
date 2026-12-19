@@ -9,9 +9,14 @@ The record that holds what is shown is now called a Creative, not a
 Sponsorship. Since Orders arrived, the order is the deal, so "a
 sponsorship" read as the deal when it was only the message.
 
-- **Words only.** Screens, lists, columns, warnings, the editor panel, the
-  docs and the spec say Creative. Nothing stored is renamed: the post type
-  is still `flight_message`, and a sponsor is still a sponsor.
+- **Everywhere, not only on screen.** Screens, lists, columns, warnings,
+  the editor panel, the docs and the spec say Creative, and so does every
+  door a program uses: the post type is `flight_creative` (it was
+  `flight_message`) and its REST address is `/wp/v2/flight-creatives`, so
+  the API, WP-CLI (`wp post list --post_type=flight_creative`) and
+  anything built on them, MCP included, read the same word. A sponsor is
+  still a sponsor. Nothing is in use yet, so nothing is carried over: a
+  creative entered before this version is not shown under the new type.
 - **The Flight menu** now reads Overview, Sponsors, Orders, Creatives,
   Flights: who, the deal, what is shown, when and where.
 - **The Creatives list and the editor panel** call the standard-or-custom

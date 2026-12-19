@@ -102,7 +102,7 @@ function format_blocks(): array {
  * @return array<string, mixed>
  */
 function starting_layout( array $args, string $post_type ): array {
-	if ( Records\MESSAGE === $post_type ) {
+	if ( Records\CREATIVE === $post_type ) {
 		$args['template'] = [ [ 'freewp-flight/text', [] ] ];
 	}
 	return $args;
@@ -117,7 +117,7 @@ function starting_layout( array $args, string $post_type ): array {
  * @return bool|string[]
  */
 function allowed_blocks( bool|array $allowed, \WP_Block_Editor_Context $context ): bool|array {
-	if ( $context->post instanceof \WP_Post && Records\MESSAGE === $context->post->post_type ) {
+	if ( $context->post instanceof \WP_Post && Records\CREATIVE === $context->post->post_type ) {
 		return array_keys( format_blocks() );
 	}
 	return $allowed;
@@ -320,7 +320,7 @@ function post_problems( \WP_Post $post ): array {
  */
 function editor_assets(): void {
 	$screen = get_current_screen();
-	if ( null === $screen || Records\MESSAGE !== $screen->post_type ) {
+	if ( null === $screen || Records\CREATIVE !== $screen->post_type ) {
 		return;
 	}
 

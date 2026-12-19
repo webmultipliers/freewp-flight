@@ -76,7 +76,7 @@ them; Flight owns everything else.
 8. One version everywhere: the plugin header, `Freewp\Flight\VERSION` and
    the top entry of `CHANGELOG.md`. The check fails when they differ.
 9. Names stored in the database never change: post types
-   `flight_message` (creatives), `flight_placement` (flights) and
+   `flight_creative` (creatives), `flight_placement` (flights) and
    `flight_order` (orders), taxonomy `flight_brand` (sponsors), the meta
    keys in `Schedule\KEYS`, `Orders\KEYS`, `Orders\LINK` and
    `Fields\WEBSITE`, the values in `Orders\KINDS`, `STATES` and

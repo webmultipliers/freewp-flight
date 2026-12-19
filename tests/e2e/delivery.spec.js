@@ -34,7 +34,7 @@ const id = ( out ) => out.trim();
 function creative( title, fields, brand ) {
 	const file = path.join( os.tmpdir(), `flight-e2e-${ process.pid }-${ made.messages.length }.html` );
 	fs.writeFileSync( file, `<!-- wp:freewp-flight/text ${ JSON.stringify( { blockstudio: { attributes: fields } } ) } /-->` );
-	const out = id( wp( `post create ${ file } --post_type=flight_message --post_status=publish --post_title='${ title }' --porcelain` ) );
+	const out = id( wp( `post create ${ file } --post_type=flight_creative --post_status=publish --post_title='${ title }' --porcelain` ) );
 	fs.unlinkSync( file );
 	made.messages.push( out );
 	wp( `post term set ${ out } flight_brand ${ brand } --by=id` );

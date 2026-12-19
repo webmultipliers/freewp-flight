@@ -32,7 +32,7 @@ test.afterAll( () => {
  * @param {import('@playwright/test').Page} page The page.
  */
 async function newCreative( page ) {
-	await page.goto( '/wp-admin/post-new.php?post_type=flight_message' );
+	await page.goto( '/wp-admin/post-new.php?post_type=flight_creative' );
 	await page.waitForFunction( () => window.wp?.data?.select( 'core/editor' )?.getCurrentPostId() );
 	await page.evaluate( () => {
 		window.wp.data.dispatch( 'core/preferences' ).set( 'core/edit-post', 'welcomeGuide', false );
@@ -147,7 +147,7 @@ test( 'fields stop at their limits, and the panel and the list agree on problems
 	expect( content ).toContain( '<!-- wp:freewp-flight/text' );
 	expect( content ).toContain( 'mailto:hello@example.com' );
 
-	await page.goto( '/wp-admin/edit.php?post_type=flight_message' );
+	await page.goto( '/wp-admin/edit.php?post_type=flight_creative' );
 	const row = page.locator( `#post-${ postId }` );
 	await expect( row.locator( '[data-flight-kind]' ) ).toHaveText( 'Standard: Text ad' );
 	const problems = row.locator( 'td.column-flight_problems' );
@@ -172,7 +172,7 @@ test( 'a complete text ad under one sponsor has no problems', async ( { browser 
 
 	const postId = await save( page );
 	wp( `post term set ${ postId } flight_brand ${ sponsor } --by=id` );
-	await page.goto( '/wp-admin/edit.php?post_type=flight_message' );
+	await page.goto( '/wp-admin/edit.php?post_type=flight_creative' );
 	const row = page.locator( `#post-${ postId }` );
 	await expect( row.locator( '[data-flight-kind]' ) ).toHaveText( 'Standard: Text ad' );
 	await expect( row.locator( 'td.column-flight_problems' ) ).not.toContainText( 'is empty' );

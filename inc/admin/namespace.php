@@ -43,7 +43,7 @@ function bootstrap(): void {
  * @return non-falsy-string
  */
 function sponsors_slug(): string {
-	return 'edit-tags.php?taxonomy=' . Records\BRAND . '&post_type=' . Records\MESSAGE;
+	return 'edit-tags.php?taxonomy=' . Records\BRAND . '&post_type=' . Records\CREATIVE;
 }
 
 /**

@@ -30,8 +30,8 @@ function bootstrap(): void {
 	add_action( 'restrict_manage_posts', __NAMESPACE__ . '\\flight_filters' );
 	add_action( 'pre_get_posts', __NAMESPACE__ . '\\flight_query' );
 
-	add_filter( 'manage_' . Records\MESSAGE . '_posts_columns', __NAMESPACE__ . '\\message_columns' );
-	add_action( 'manage_' . Records\MESSAGE . '_posts_custom_column', __NAMESPACE__ . '\\message_cell', 10, 2 );
+	add_filter( 'manage_' . Records\CREATIVE . '_posts_columns', __NAMESPACE__ . '\\creative_columns' );
+	add_action( 'manage_' . Records\CREATIVE . '_posts_custom_column', __NAMESPACE__ . '\\creative_cell', 10, 2 );
 
 	add_filter( 'manage_' . Records\ORDER . '_posts_columns', __NAMESPACE__ . '\\order_columns' );
 	add_action( 'manage_' . Records\ORDER . '_posts_custom_column', __NAMESPACE__ . '\\order_cell', 10, 2 );
@@ -317,7 +317,7 @@ function flight_query( WP_Query $query ): void {
  * @param array<string, string> $columns WordPress's columns.
  * @return array<string, string>
  */
-function message_columns( array $columns ): array {
+function creative_columns( array $columns ): array {
 	unset( $columns['date'] );
 	$columns['flight_format']   = __( 'Format', 'freewp-flight' );
 	$columns['flight_flights']  = __( 'Flights', 'freewp-flight' );
@@ -332,7 +332,7 @@ function message_columns( array $columns ): array {
  * @param string $column  The column.
  * @param int    $post_id The creative.
  */
-function message_cell( string $column, int $post_id ): void {
+function creative_cell( string $column, int $post_id ): void {
 	$post = get_post( $post_id );
 	if ( ! $post instanceof \WP_Post ) {
 		return;
@@ -559,7 +559,7 @@ function edit_screen_notice(): void {
 	$problems = [];
 	if ( Records\PLACEMENT === $screen->post_type ) {
 		$problems = flight_problems( $post->ID );
-	} elseif ( Records\MESSAGE === $screen->post_type ) {
+	} elseif ( Records\CREATIVE === $screen->post_type ) {
 		$problems = Creative\post_problems( $post );
 	} elseif ( Records\ORDER === $screen->post_type ) {
 		$problems = order_problems( $post );

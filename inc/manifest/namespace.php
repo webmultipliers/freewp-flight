@@ -77,7 +77,7 @@ const ROUTE          = '/manifest';
 function bootstrap(): void {
 	add_action( 'rest_api_init', __NAMESPACE__ . '\\register_route' );
 
-	add_action( 'save_post_' . Records\MESSAGE, __NAMESPACE__ . '\\mark' );
+	add_action( 'save_post_' . Records\CREATIVE, __NAMESPACE__ . '\\mark' );
 	add_action( 'save_post_' . Records\PLACEMENT, __NAMESPACE__ . '\\mark' );
 	add_action( 'save_post_' . Records\ORDER, __NAMESPACE__ . '\\mark' );
 	add_action( 'deleted_post', __NAMESPACE__ . '\\on_deleted_post', 10, 2 );
@@ -259,7 +259,7 @@ function key( int $built ): string {
  */
 function creative( int $message_id ): ?array {
 	$post = get_post( $message_id );
-	if ( ! $post instanceof WP_Post || Records\MESSAGE !== $post->post_type ) {
+	if ( ! $post instanceof WP_Post || Records\CREATIVE !== $post->post_type ) {
 		return null;
 	}
 
@@ -428,7 +428,7 @@ function flush(): void {
  */
 function on_deleted_post( int $post_id, WP_Post $post ): void {
 	unset( $post_id );
-	if ( in_array( $post->post_type, [ Records\MESSAGE, Records\PLACEMENT, Records\ORDER ], true ) ) {
+	if ( in_array( $post->post_type, [ Records\CREATIVE, Records\PLACEMENT, Records\ORDER ], true ) ) {
 		mark();
 	}
 }

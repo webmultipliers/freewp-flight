@@ -13,7 +13,7 @@
 	},
 	"blockstudio": {
 		"conditions": [
-			[ { "type": "postType", "operator": "==", "value": "flight_message" } ]
+			[ { "type": "postType", "operator": "==", "value": "flight_creative" } ]
 		],
 		"attributes": [
 			{
