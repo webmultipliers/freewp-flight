@@ -3,6 +3,19 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.18.7
+
+Zones that keep to what may show, in a page left open or hidden, and a manifest address that can't be abused. From the outside code review of 0.17.1 (items 17, 18 and 19).
+
+- **A flight leaves an open page when it may no longer show.** A creative drawn in a zone stayed until the page was left, even after its flight ended or its order was paused. Now the script checks it again when its time runs out and whenever the manifest is due (every five minutes), only while the tab is in view. When the flight is gone, the zone is decided again: another flight, or closed. The spec said a creative stays until the page is left; it now says this instead.
+- **A hidden zone is filled only once it shows.** A zone inside something the page hides (a zone meant for another screen size, say) was drawn and counted as served. It now waits until it is laid out.
+- **A tall creative can be seen.** A zone more than twice the screen's height could never have half of itself in view, so it was never counted as seen. For a zone taller than the screen, half the screen now counts.
+- **The manifest's minute address takes only minutes near now.** `/manifest/<minute>` answered any number, so anyone could make the CDN keep endless copies. Only a minute within two of the server's own is answered now (any other gets a 404 that is never kept), and the script names the server's minute, from the clock offset it reads off the first answer, not the visitor's.
+
+Checked: `composer check`, `npm run test:unit` (when a drawn flight stays and is checked, half a tall zone, the minute window), and browser checks that a flight leaves its zone when its time runs out, a hidden zone waits until it shows, and a far-off minute is refused.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.18.6
 
 No flight dropped by a hidden cap, and no blank creative in a zone. From the outside code review of 0.17.1 (items 11 and 12).

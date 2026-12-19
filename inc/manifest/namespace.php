@@ -28,6 +28,7 @@ use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Zones;
 use WP_Post;
+use WP_REST_Request;
 use WP_REST_Response;
 
 /**
@@ -72,6 +73,13 @@ const LOCK_FOR = 60;
  * How long the CDN and browsers may keep the manifest, in seconds.
  */
 const KEEP = 60;
+
+/**
+ * How many minutes either side of the server's own a minute address may name.
+ * Any other minute is refused, so the address can't be used to make the CDN
+ * keep endless copies.
+ */
+const NEAR = 2;
 
 /**
  * The REST namespace and route of the manifest's address.
@@ -549,8 +557,17 @@ function register_route(): void {
 
 /**
  * Answer the manifest's address.
+ *
+ * @param WP_REST_Request $request The request, with the minute when the path names one.
  */
-function serve(): WP_REST_Response {
+function serve( WP_REST_Request $request ): WP_REST_Response {
+	$minute = $request->get_param( 'minute' );
+	if ( null !== $minute && ! ( is_string( $minute ) && near( $minute, time() ) ) ) {
+		$response = new WP_REST_Response( [ 'v' => 0 ], 404 );
+		$response->header( 'Cache-Control', 'no-store' );
+		return $response;
+	}
+
 	$manifest = current();
 	if ( null === $manifest ) {
 		$response = new WP_REST_Response( [ 'v' => 0 ], 503 );
@@ -562,6 +579,17 @@ function serve(): WP_REST_Response {
 	$response->header( 'Cache-Control', sprintf( 'public, max-age=%1$d, s-maxage=%1$d', KEEP ) );
 
 	return $response;
+}
+
+/**
+ * Whether a minute address names a minute close to now: the script names the
+ * server's minute, from the clock offset it read off the first answer. Pure.
+ *
+ * @param string $minute The minute in the address, counted from 1970.
+ * @param int    $now    The time now.
+ */
+function near( string $minute, int $now ): bool {
+	return ctype_digit( $minute ) && abs( (int) $minute - intdiv( $now, 60 ) ) <= NEAR;
 }
 
 /**

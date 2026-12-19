@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 306, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 309, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -208,10 +208,10 @@ Sources: Google Ad Manager’s [custom native ad formats](https://support.google
 ### The manifest
 
 - **When it is rebuilt:** when a creative, flight or order is saved, trashed, restored or deleted, or an order’s status changes; when a sponsor term is edited; when a target category is deleted; when the site time zone changes; when Flight is upgraded; every hour; and when it is asked for and found to be more than 90 minutes old. Only one rebuild runs at a time, behind a short lock, and other requests get the stored manifest.
-- **Fresh without purging.** The manifest is served from one fixed address that tells the CDN to keep it for a minute. If the CDN doesn’t honour that, the script adds the current minute to the path of the address, never as a query, which the CDN ignores.
+- **Fresh without purging.** The manifest is served from one fixed address that tells the CDN to keep it for a minute. If the CDN doesn’t honour that, the script adds the server’s current minute to the path of the address, never as a query, which the CDN ignores. Only a minute within two of the server’s own is answered, so the address can’t be used to make the CDN keep endless copies.
 - **Times, not dates.** Flight turns “both days included, site time zone” into exact times. The script reads the server’s time from the manifest response each time it fetches it, works out how far the visitor’s clock is off, and checks every start and end with that. The time the manifest was built is only a health signal. Without a usable server time the script falls back to the visitor’s own clock. Sponsors are promised the day, not the minute.
 - **Public by design.** Anyone can read which sponsors are live or about to start, in which zone, and when their flights end. It never holds drafts or flights more than three hours away, and never anything about an order. Three hours, so a late hourly rebuild can’t leave a starting flight out.
-- **A page left open** fetches the manifest again before filling a zone when its copy is more than five minutes old. A manifest request has a time limit of a few seconds, after which the zone closes. A creative already on screen stays until the page is left.
+- **A page left open** fetches the manifest again before filling a zone when its copy is more than five minutes old. A manifest request has a time limit of a few seconds, after which the zone closes. A creative already on screen stays while it may show: when its flight’s time runs out, or a fresh manifest no longer lists it (paused, ended or taken off), it leaves and the zone is decided again, and the check waits while the tab is hidden. A zone the page hides (one for another screen size) is filled, and counted, only once it shows.
 - **An unknown version is ignored.** The script closes its zones when the manifest’s version number is one it doesn’t know, so the theme, Flight and cached pages can be deployed in any order.
 
 ### The zone in the page
@@ -230,7 +230,7 @@ Sources: Google Ad Manager’s [custom native ad formats](https://support.google
 | Number | Meaning |
 | --- | --- |
 | Served impressions | The creative was drawn in a zone |
-| Viewable impressions | At least half of it was in view, in a visible tab, for one continuous second: the industry’s rule (the MRC’s) |
+| Viewable impressions | At least half of it was in view (half the screen, for one taller than the screen), in a visible tab, for one continuous second: the industry’s rule (the MRC’s) |
 | Viewable rate | Viewable over served |
 | Clicks | An ordinary click, a middle click or the keyboard on a link in the creative |
 | Click rate | Clicks over served impressions |

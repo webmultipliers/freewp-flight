@@ -155,6 +155,16 @@ final class ManifestTest extends TestCase {
 		$this->assertNull( Manifest\window( '2027-02-10', '2027-02-01', $this->new_york() ) );
 	}
 
+	public function test_a_minute_address_names_a_minute_near_now(): void {
+		$now = 1800000000;
+		$this->assertTrue( Manifest\near( '30000000', $now ) );
+		$this->assertTrue( Manifest\near( '29999998', $now ) );
+		$this->assertTrue( Manifest\near( '30000002', $now ) );
+		$this->assertFalse( Manifest\near( '30000003', $now ) );
+		$this->assertFalse( Manifest\near( '999999', $now ) );
+		$this->assertFalse( Manifest\near( '-1', $now ) );
+	}
+
 	public function test_a_healthy_flight_is_listed(): void {
 		$this->assertSame( '', $this->verdict() );
 	}

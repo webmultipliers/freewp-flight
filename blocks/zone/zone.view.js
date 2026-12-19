@@ -246,6 +246,21 @@ export const SEEN_AFTER = 1000;
 /** How much of a creative must be in view. */
 export const SEEN_SHARE = 0.5;
 
+/**
+ * Whether enough of a zone is on screen to start the second: half of it, or
+ * for a zone taller than the screen, half of the screen. A zone more than
+ * twice the screen's height could never show half of itself. Pure.
+ *
+ * @param {number} showing  Its height on screen, in pixels.
+ * @param {number} height   Its whole height.
+ * @param {number} viewport The screen's height.
+ * @return {boolean} Whether it counts as in view.
+ */
+export function inView( showing, height, viewport ) {
+	const whole = Math.min( height, viewport > 0 ? viewport : height );
+	return whole > 0 && showing >= SEEN_SHARE * whole;
+}
+
 /** A second click on one flight inside this long is ignored. */
 export const CLICK_GAP = 10000;
 
@@ -382,6 +397,33 @@ export function isWebAddress( address ) {
 }
 
 /**
+ * Whether a drawn flight may stay: the manifest still lists it and its time
+ * has not run out. A flight paused, ended or taken off since the page was
+ * filled has to go. Pure.
+ *
+ * @param {Object[]} flights The manifest's flights.
+ * @param {Object}   flight  The flight drawn.
+ * @param {number}   now     The time, in seconds.
+ * @return {boolean} Whether it stays.
+ */
+export function stillShows( flights, flight, now ) {
+	return flights.some( ( one ) => one.id === flight.id && one.from <= now && ( one.to === 0 || one.to >= now ) );
+}
+
+/**
+ * How long until a drawn flight is checked again: when its time runs out,
+ * or when the manifest is next due to be read, whichever comes first. Pure.
+ *
+ * @param {Object} flight The flight drawn.
+ * @param {number} now    The time, in seconds.
+ * @return {number} Milliseconds.
+ */
+export function checkAfter( flight, now ) {
+	const until = flight.to > 0 ? ( flight.to - now + 1 ) * 1000 : FRESH_FOR;
+	return Math.max( 1000, Math.min( until, FRESH_FOR ) );
+}
+
+/**
  * Whether the Flight inspector is on: set by an inline line Flight prints
  * only for a signed-in administrator who switched it on. Nothing is counted
  * or announced while it is.
@@ -402,6 +444,8 @@ const page = {
 	// Messages waiting for the one before them, sent at once if the page goes.
 	waiting: new Set(),
 	preview: null,
+	// How to stop watching a zone's drawn flight for seen, by zone.
+	watching: new WeakMap(),
 };
 
 /**
@@ -441,10 +485,10 @@ function manifest( source ) {
 	}
 	if ( ! page.loading ) {
 		page.loading = ( async () => {
-			let got = await request( page.byMinute ? minuteAddress( source, Date.now() ) : source );
+			let got = await request( page.byMinute ? minuteAddress( source, Date.now() + page.offset ) : source );
 			if ( got && ! page.byMinute && got.age > KEPT_TOO_LONG ) {
 				page.byMinute = true;
-				got = ( await request( minuteAddress( source, Date.now() ) ) ) || got;
+				got = ( await request( minuteAddress( source, Date.now() + page.offset ) ) ) || got;
 			}
 			page.manifest = got && got.manifest && got.manifest.v === VERSION && Array.isArray( got.manifest.flights ) ? got.manifest : null;
 			page.fetched = Date.now();
@@ -563,7 +607,8 @@ function flushWaiting() {
 
 /**
  * Watch a filled zone until its creative has been seen: at least half of
- * it in view, in a visible tab, for one continuous second. Then stop.
+ * it in view (half the screen, for one taller than the screen), in a
+ * visible tab, for one continuous second. Then stop.
  *
  * @param {Element} zone   The zone.
  * @param {Object}  flight The flight.
@@ -573,7 +618,7 @@ function watch( zone, flight ) {
 		return;
 	}
 
-	let inView = false;
+	let showing = false;
 	let timer = 0;
 	const stop = () => {
 		clearTimeout( timer );
@@ -588,7 +633,7 @@ function watch( zone, flight ) {
 		count( zone, flight, 'seen' );
 	};
 	function check() {
-		if ( inView && document.visibilityState === 'visible' ) {
+		if ( showing && document.visibilityState === 'visible' ) {
 			timer = timer || setTimeout( done, SEEN_AFTER );
 		} else {
 			stop();
@@ -596,13 +641,16 @@ function watch( zone, flight ) {
 	}
 	const observer = new IntersectionObserver(
 		( entries ) => {
-			inView = entries[ entries.length - 1 ].intersectionRatio >= SEEN_SHARE;
+			const last = entries[ entries.length - 1 ];
+			showing = inView( last.intersectionRect.height, last.boundingClientRect.height, last.rootBounds ? last.rootBounds.height : window.innerHeight );
 			check();
 		},
-		{ threshold: [ SEEN_SHARE ] }
+		// Steps of a twentieth, so a zone taller than the screen is seen too.
+		{ threshold: Array.from( { length: 21 }, ( unused, step ) => step / 20 ) }
 	);
 
 	// A click before the second is up settles it: count() sends seen with the click.
+	const listening = new AbortController();
 	zone.addEventListener( 'flight:click', () => {
 		if ( ! ( 'flightSeen' in zone.dataset ) ) {
 			stop();
@@ -610,9 +658,68 @@ function watch( zone, flight ) {
 			document.removeEventListener( 'visibilitychange', check );
 			zone.dataset.flightSeen = '';
 		}
-	} );
+	}, { signal: listening.signal } );
 	document.addEventListener( 'visibilitychange', check );
 	observer.observe( zone );
+	page.watching.set( zone, () => {
+		listening.abort();
+		stop();
+		observer.disconnect();
+		document.removeEventListener( 'visibilitychange', check );
+	} );
+}
+
+/**
+ * Keep a drawn flight only while it may show: checked when its time runs out
+ * and whenever the manifest is due to be read again, and only while the page
+ * is in view. When it has to go, the zone is decided again, as for a new
+ * page: another flight, or closed.
+ *
+ * @param {Element} zone   The zone.
+ * @param {Object}  flight The flight drawn.
+ * @param {string}  source The manifest's address.
+ */
+function expire( zone, flight, source ) {
+	const later = () => {
+		const now = Math.floor( ( Date.now() + page.offset ) / 1000 );
+		setTimeout( check, checkAfter( flight, now ) );
+	};
+	async function check() {
+		if ( ! zone.isConnected || zone.dataset.flightId !== String( flight.id ) ) {
+			return;
+		}
+		if ( document.visibilityState !== 'visible' ) {
+			document.addEventListener( 'visibilitychange', check, { once: true } );
+			return;
+		}
+		const list = await manifest( source );
+		const now = Math.floor( ( Date.now() + page.offset ) / 1000 );
+		// A manifest that can't be read now says nothing new: keep what is there.
+		if ( ! list || stillShows( list.flights, flight, now ) ) {
+			later();
+			return;
+		}
+		takeDown( zone, flight );
+		fill( zone );
+	}
+	later();
+}
+
+/**
+ * Take a drawn flight out of its zone, so the zone can be filled again.
+ *
+ * @param {Element} zone   The zone.
+ * @param {Object}  flight The flight drawn.
+ */
+function takeDown( zone, flight ) {
+	( page.watching.get( zone ) || ( () => {} ) )();
+	page.watching.delete( zone );
+	zone.querySelectorAll( ':scope > [data-flight-drawn]' ).forEach( ( child ) => child.remove() );
+	page.shown.delete( flight.creative );
+	zone.hidden = false;
+	delete zone.dataset.flightId;
+	delete zone.dataset.flightSeen;
+	delete zone.dataset.flightState;
 }
 
 /**
@@ -913,6 +1020,29 @@ function fillPreview( zone, answer ) {
 }
 
 /**
+ * Wait until a zone is laid out on the page: not inside anything the page
+ * hides. Right away where the browser can't tell.
+ *
+ * @param {Element} zone The zone.
+ * @return {Promise<void>} Settled once it is.
+ */
+function laidOut( zone ) {
+	const shows = () => typeof zone.checkVisibility !== 'function' || zone.checkVisibility();
+	if ( shows() || typeof ResizeObserver === 'undefined' ) {
+		return Promise.resolve();
+	}
+	return new Promise( ( resolve ) => {
+		const observer = new ResizeObserver( () => {
+			if ( shows() ) {
+				observer.disconnect();
+				resolve();
+			}
+		} );
+		observer.observe( zone );
+	} );
+}
+
+/**
  * Fill one zone, once.
  *
  * @param {Element} zone The zone.
@@ -922,6 +1052,10 @@ async function fill( zone ) {
 		return;
 	}
 	zone.dataset.flightState = 'pending';
+
+	// A zone the page hides (one meant for another screen size, say) is
+	// filled, and counted, only once it can be seen.
+	await laidOut( zone );
 
 	const source = zone.dataset.flightSource;
 	if ( page.preview ) {
@@ -957,6 +1091,7 @@ async function fill( zone ) {
 	announce( zone, 'filled', flight );
 	count( zone, flight, 'served' );
 	watch( zone, flight );
+	expire( zone, flight, source );
 }
 
 /**
