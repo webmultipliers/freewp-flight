@@ -53,7 +53,7 @@ them; Flight owns everything else.
 | Change the Flights, Creatives, Orders or Sponsors lists | `inc/lists/namespace.php` | `tests/e2e/records.spec.js` |
 | Change how a theme registers zones, or what its own zone style reads (`freewp_flight_zone()`, `freewp_flight_label()`) | `inc/zones/namespace.php`, `inc/functions.php` | the spec's appendix; it is the contract with the theme |
 | Change what is counted, what is refused, or the counting switch | `inc/counting/namespace.php` (`read()` and `verdict()` are pure), `blocks/zone/rpc.php` (the open `count` function), `kindsFor()` in `blocks/zone/zone.view.js` | `tests/php/CountingTest.php`, `tests/js/count.test.mjs`, `tests/e2e/counting.spec.js` (runs only on a production site); the spec's Counting and reporting |
-| Add or change an ability (what a program, the MCP connector or REST can do) | `inc/abilities/namespace.php` (registration and the helpers every record shares: find, list, save as a draft, change, publish), then the area's own folder: `creatives/`, `flights/`, `orders/`, `report/`, `previews/` or `decisions/` (each `changes()` is pure) | `tests/php/AbilitiesTest.php`, `tests/e2e/abilities.spec.js`; the spec's Abilities, for MCP. Ability names are permanent |
+| Add or change an ability (what a program, the MCP connector or REST can do) | `inc/abilities/namespace.php` (registration and the helpers every record shares: find, list, save as a draft, change, publish), then the area's own folder: `creatives/`, `flights/`, `orders/`, `report/`, `previews/`, `decisions/`, `changes/` or `trash/` (each `changes()` is pure); `switches/` holds the ones Settings switches on or off (`SWITCHABLE`, `is_on()`) | `tests/php/AbilitiesTest.php`, `tests/e2e/abilities.spec.js`, `tests/e2e/trash.spec.js`; the spec's Abilities, for MCP. Ability names are permanent |
 | Change the Report screen, the CSV for a sponsor or the order report | `inc/report/namespace.php` (delivery: `dates()`, `with_rates()`, `off_hours()` are pure), `inc/report/orders/namespace.php` (money: `figures()`, `kind_totals()`, `sell_through()` are pure), `inc/report/screen/namespace.php` (the tab bar, the Delivery tab and the CSV: `csv_rows()` is pure), `inc/report/screen/orders/namespace.php` (the Orders and Sell-through tabs) | `tests/php/ReportTest.php`, `tests/e2e/report.spec.js`; the spec's Reporting and Order reporting. A sponsor's CSV never holds a flight, tier, weight or money |
 | Change the Overview (status, live now, coming up, problems) | `inc/admin/overview/namespace.php` (`live()`, `uncovered()`, `coming()` are pure; `tab_bar()` and `current_tab()` draw WordPress's tabs for every Flight screen) | `tests/php/ScreensTest.php`, `tests/e2e/screens.spec.js` |
 | Change the Zones screen | `inc/zones/screen/namespace.php` (`months()` is pure) | `tests/php/ScreensTest.php`, `tests/e2e/screens.spec.js` |
@@ -91,7 +91,8 @@ them; Flight owns everything else.
    `flight_totals` and `flight_filtered` and their columns, the options
    `freewp_flight_counting`, `freewp_flight_counting_history`,
    `freewp_flight_ceiling`, `freewp_flight_label`,
-   `freewp_flight_preview_days` and `freewp_flight_remove_data`, the meta
+   `freewp_flight_preview_days`, `freewp_flight_remove_data` and
+   `freewp_flight_abilities`, the meta
    keys in `Schedule\KEYS`, `Orders\KEYS`, `Orders\LINK`,
    `Fields\WEBSITE`, `Creative\HTML`, `Changes\LOG`, `Changes\STATUS_LOG`, `Preview\HASH` and `Preview\EXPIRES`, the values in `Orders\KINDS`, `STATES` and
    `PAYMENTS`, zone slugs, and ability names (whatever calls them breaks

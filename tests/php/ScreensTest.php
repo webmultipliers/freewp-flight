@@ -9,6 +9,7 @@
 namespace Freewp\Flight\Tests;
 
 use Brain\Monkey\Functions;
+use Freewp\Flight\Abilities\Switches;
 use Freewp\Flight\Admin\Overview;
 use Freewp\Flight\Settings;
 use Freewp\Flight\Zones\Screen;
@@ -197,6 +198,31 @@ final class ScreensTest extends TestCase {
 		);
 		$this->assertSame( [ 'remove' => true ], Settings\clean( 'data', [ 'remove' => 'yes' ] ) );
 		$this->assertSame( [ 'remove' => false ], Settings\clean( 'data', [] ) );
-		$this->assertSame( [], Settings\clean( 'abilities', [ 'label' => 'x' ] ) );
+		$this->assertSame( [], Settings\clean( 'unknown', [ 'label' => 'x' ] ) );
+		$this->assertSame(
+			[
+				'abilities' => [
+					'publish-flight'  => true,
+					'end-flight'      => false,
+					'delete-flight'   => true,
+					'delete-creative' => false,
+				],
+			],
+			Settings\clean( 'abilities', [ 'abilities' => [ 'publish-flight', 'delete-flight', 'get-status', 7 ], 'label' => 'x' ] )
+		);
+	}
+
+	/**
+	 * Switches start as SWITCHABLE says, follow what was stored, and leave
+	 * every other ability on.
+	 */
+	public function test_switches(): void {
+		$this->assertTrue( Switches\is_on( 'publish-flight', false ) );
+		$this->assertFalse( Switches\is_on( 'delete-flight', [] ) );
+		$this->assertTrue( Switches\is_on( 'delete-flight', [ 'delete-flight' => true ] ) );
+		$this->assertFalse( Switches\is_on( 'end-flight', [ 'end-flight' => false ] ) );
+		$this->assertFalse( Switches\is_on( 'delete-creative', [ 'delete-creative' => 'yes' ] ) );
+		$this->assertTrue( Switches\is_on( 'get-status', [ 'get-status' => false ] ) );
+		$this->assertSame( [ 'publish-flight' => false, 'end-flight' => false, 'delete-flight' => false, 'delete-creative' => false ], Switches\clean( 'delete-flight' ) );
 	}
 }

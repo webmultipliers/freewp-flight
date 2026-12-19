@@ -19,7 +19,9 @@
  * - Creatives (`creatives/`): sponsors and creatives, read;
  * - Flights (`flights/`): the schedule, read and written;
  * - Orders (`orders/`): orders, read and written;
- * - Report (`report/`): the report, read.
+ * - Report (`report/`): the report, read;
+ * - Trash (`trash/`): flights and creatives moved to the trash;
+ * - Switches (`switches/`): the abilities Settings switches on or off.
  *
  * @package freewp-flight
  */
@@ -99,21 +101,23 @@ function register_abilities(): void {
 	Previews\register_abilities();
 	Decisions\register_abilities();
 	Changes\register_abilities();
+	Trash\register_abilities();
 }
 
 /**
  * What an ability declares about itself, beyond its callbacks.
  *
- * @param bool $reads_only Whether it only reads.
- * @param bool $idempotent Whether running it twice does what running it once does.
+ * @param bool $reads_only  Whether it only reads.
+ * @param bool $idempotent  Whether running it twice does what running it once does.
+ * @param bool $destructive Whether it removes something (to the trash, for Flight).
  * @return array<string, mixed>
  */
-function meta( bool $reads_only, bool $idempotent ): array {
+function meta( bool $reads_only, bool $idempotent, bool $destructive = false ): array {
 	return [
 		'show_in_rest' => true,
 		'annotations'  => [
 			'readonly'    => $reads_only,
-			'destructive' => false,
+			'destructive' => $destructive,
 			'idempotent'  => $idempotent,
 		],
 		// The MCP adapter in WordPress's AI work reads this to list an ability as a tool.
@@ -132,8 +136,9 @@ function meta( bool $reads_only, bool $idempotent ): array {
  * @param callable                  $callback    The function that runs it, by its full name.
  * @param bool                      $reads_only  Whether it only reads.
  * @param bool                      $idempotent  Whether running it twice does what running it once does.
+ * @param bool                      $destructive Whether it removes something.
  */
-function register( string $name, string $label, string $description, ?array $input, array $output, callable $callback, bool $reads_only = false, bool $idempotent = true ): void {
+function register( string $name, string $label, string $description, ?array $input, array $output, callable $callback, bool $reads_only = false, bool $idempotent = true, bool $destructive = false ): void {
 	$args = [
 		'label'               => $label,
 		'description'         => $description,
@@ -141,7 +146,7 @@ function register( string $name, string $label, string $description, ?array $inp
 		'output_schema'       => $output,
 		'execute_callback'    => $callback,
 		'permission_callback' => __NAMESPACE__ . '\\allowed',
-		'meta'                => meta( $reads_only, $reads_only || $idempotent ),
+		'meta'                => meta( $reads_only, $reads_only || $idempotent, $destructive ),
 	];
 	if ( null !== $input ) {
 		$args['input_schema'] = $input;

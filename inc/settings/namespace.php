@@ -15,6 +15,7 @@
 
 namespace Freewp\Flight\Settings;
 
+use Freewp\Flight\Abilities\Switches;
 use Freewp\Flight\Admin;
 use Freewp\Flight\Admin\Overview;
 use Freewp\Flight\Counting;
@@ -87,7 +88,7 @@ function tabs(): array {
  *
  * @param string       $tab   A key of tabs().
  * @param array<mixed> $input What the form sent, unslashed.
- * @return array{label?: string, counting?: bool, ceiling?: int, preview_days?: int, remove?: bool}
+ * @return array{label?: string, counting?: bool, ceiling?: int, preview_days?: int, remove?: bool, abilities?: array<string, bool>}
  */
 function clean( string $tab, array $input ): array {
 	if ( 'label' === $tab ) {
@@ -108,6 +109,9 @@ function clean( string $tab, array $input ): array {
 	}
 	if ( 'data' === $tab ) {
 		return [ 'remove' => 'yes' === ( $input['remove'] ?? '' ) ];
+	}
+	if ( 'abilities' === $tab ) {
+		return [ 'abilities' => Switches\clean( $input['abilities'] ?? null ) ];
 	}
 
 	return [];
@@ -147,6 +151,9 @@ function save(): void {
 	}
 	if ( isset( $values['preview_days'] ) ) {
 		update_option( Preview\DAYS, $values['preview_days'], false );
+	}
+	if ( isset( $values['abilities'] ) ) {
+		update_option( Switches\OPTION, $values['abilities'], false );
 	}
 	if ( isset( $values['remove'] ) ) {
 		update_option( REMOVE, $values['remove'] ? 'yes' : 'no', false );
@@ -284,14 +291,16 @@ function render_counting(): void {
 }
 
 /**
- * Print the Abilities tab: Flight's abilities, read only.
+ * Print the Abilities tab: Flight's abilities, with a switch for the ones
+ * that make a flight live, end it or move a record to the trash.
  */
 function render_abilities(): void {
-	echo '<p>' . esc_html__( 'What programs, the REST API and the MCP connector can do with Flight. Each checks for an administrator. The MCP connector lists an ability only once it is switched on in Easy MCP AI > Tools > Abilities.', 'freewp-flight' ) . '</p>';
+	echo '<p>' . esc_html__( 'What programs, the REST API and the MCP connector can do with Flight. Each checks for an administrator. The MCP connector lists an ability only once it is switched on in Easy MCP AI > Tools > Abilities. The ones with a box can also be switched off here; a switched-off ability says so when run.', 'freewp-flight' ) . '</p>';
 
 	$abilities = function_exists( 'wp_get_abilities' ) ? wp_get_abilities() : [];
-	echo '<table class="widefat striped" id="flight-abilities"><thead><tr>';
-	foreach ( [ __( 'Ability', 'freewp-flight' ), __( 'What it does', 'freewp-flight' ), __( 'Kind', 'freewp-flight' ) ] as $heading ) {
+	open_form( 'abilities' );
+	echo '</tbody></table><table class="widefat striped" id="flight-abilities"><thead><tr>';
+	foreach ( [ __( 'On', 'freewp-flight' ), __( 'Ability', 'freewp-flight' ), __( 'What it does', 'freewp-flight' ), __( 'Kind', 'freewp-flight' ) ] as $heading ) {
 		printf( '<th scope="col">%s</th>', esc_html( $heading ) );
 	}
 	echo '</tr></thead><tbody>';
@@ -299,16 +308,35 @@ function render_abilities(): void {
 		if ( ! $ability instanceof \WP_Ability || ! str_starts_with( $ability->get_name(), 'freewp-flight/' ) ) {
 			continue;
 		}
+		$name  = substr( $ability->get_name(), strlen( 'freewp-flight/' ) );
 		$meta  = $ability->get_meta();
 		$notes = is_array( $meta['annotations'] ?? null ) ? $meta['annotations'] : [];
+		$kind  = __( 'Write', 'freewp-flight' );
+		if ( ! empty( $notes['readonly'] ) ) {
+			$kind = __( 'Read', 'freewp-flight' );
+		} elseif ( ! empty( $notes['destructive'] ) ) {
+			$kind = __( 'Destructive', 'freewp-flight' );
+		}
+		if ( isset( Switches\SWITCHABLE[ $name ] ) ) {
+			$switch = sprintf(
+				'<input type="checkbox" name="abilities[]" value="%1$s" id="flight-ability-%1$s" aria-label="%2$s"%3$s />',
+				esc_attr( $name ),
+				/* translators: %s: the ability's name. */
+				esc_attr( sprintf( __( 'Switch on %s', 'freewp-flight' ), $ability->get_name() ) ),
+				checked( Switches\on( $name ), true, false )
+			);
+		} else {
+			$switch = esc_html__( 'Always', 'freewp-flight' );
+		}
 		printf(
-			'<tr data-flight-ability="%1$s"><td><code>%1$s</code></td><td>%2$s</td><td>%3$s</td></tr>',
+			'<tr data-flight-ability="%1$s"><td>%4$s</td><td><code>%1$s</code></td><td>%2$s</td><td>%3$s</td></tr>',
 			esc_html( $ability->get_name() ),
 			esc_html( $ability->get_description() ),
-			! empty( $notes['readonly'] ) ? esc_html__( 'Read', 'freewp-flight' ) : esc_html__( 'Write', 'freewp-flight' )
+			esc_html( $kind ),
+			$switch // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built above from escaped parts.
 		);
 	}
-	echo '</tbody></table>';
+	close_form();
 }
 
 /**
