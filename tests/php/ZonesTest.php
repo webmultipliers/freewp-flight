@@ -23,7 +23,7 @@ final class ZonesTest extends TestCase {
 		return [
 			'label'    => 'Category page header',
 			'target'   => 'taxonomy:freewp_category',
-			'formats'  => [ 'band' ],
+			'formats'  => [ 'text' ],
 			'landmark' => true,
 			'size'     => 'fills its container',
 		];
@@ -37,7 +37,7 @@ final class ZonesTest extends TestCase {
 			[
 				'label'    => 'Category page header',
 				'target'   => 'taxonomy:freewp_category',
-				'formats'  => [ 'band' ],
+				'formats'  => [ 'text' ],
 				'landmark' => true,
 				'size'     => 'fills its container',
 			],

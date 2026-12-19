@@ -1,0 +1,53 @@
+{
+	"$schema": "https://blockstudio.dev/schema/block",
+	"name": "flight/text",
+	"title": "Text ad",
+	"category": "text",
+	"icon": "align-wide",
+	"description": "A text-only native ad, with IAB OpenRTB Native 1.2's asset names: sponsored by, description, call to action and link. Its fields are served as text and each zone's style lays them out; the label and the disclosure line belong to the zone. A sponsorship holding exactly one text ad and nothing else is a standard creative.",
+	"keywords": [ "flight", "format", "native", "text" ],
+	"supports": {
+		"html": false,
+		"reusable": false,
+		"lock": false
+	},
+	"blockstudio": {
+		"conditions": [
+			[ { "type": "postType", "operator": "==", "value": "flight_message" } ]
+		],
+		"attributes": [
+			{
+				"id": "sponsored",
+				"type": "text",
+				"label": "Sponsored by",
+				"description": "IAB sponsored: the brand's name as readers should see it. Up to 25 characters.",
+				"max": 25,
+				"default": ""
+			},
+			{
+				"id": "desc",
+				"type": "textarea",
+				"label": "Description",
+				"description": "IAB desc: what is on offer. Up to 140 characters.",
+				"max": 140,
+				"rows": 4,
+				"default": ""
+			},
+			{
+				"id": "ctatext",
+				"type": "text",
+				"label": "Call to action",
+				"description": "IAB ctatext: the link's words. Say where it goes or what it does, not \"click here\". Up to 25 characters.",
+				"max": 25,
+				"default": ""
+			},
+			{
+				"id": "url",
+				"type": "text",
+				"label": "Link",
+				"description": "IAB link: a web address (https://...). Served exactly as entered, tracking and affiliate tags included.",
+				"default": ""
+			}
+		]
+	}
+}

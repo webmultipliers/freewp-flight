@@ -325,13 +325,13 @@ function message_cell( string $column, int $post_id ): void {
 		$creative = Creative\of_post( $post );
 		$kinds    = [
 			'empty'    => __( 'Empty', 'freewp-flight' ),
-			/* translators: %s: format name, such as Band. */
-			'standard' => sprintf( __( 'Standard: %s', 'freewp-flight' ), ucfirst( $creative['format'] ) ),
+			/* translators: %s: format name, such as Text ad. */
+			'standard' => sprintf( __( 'Standard: %s', 'freewp-flight' ), Creative\title( $creative['format'] ) ),
 			'custom'   => __( 'Custom', 'freewp-flight' ),
 		];
 		printf( '<span data-flight-kind="%1$s">%2$s</span>', esc_attr( $creative['kind'] ), esc_html( $kinds[ $creative['kind'] ] ?? '' ) );
 		if ( 'standard' === $creative['kind'] ) {
-			echo '<br><small>' . esc_html( implode( ' · ', array_filter( [ $creative['fields']['advertiser'] ?? '', $creative['fields']['body'] ?? '' ] ) ) ) . '</small>';
+			echo '<br><small>' . esc_html( implode( ' · ', array_filter( [ $creative['fields']['sponsored'] ?? '', $creative['fields']['desc'] ?? '' ] ) ) ) . '</small>';
 		}
 		return;
 	}

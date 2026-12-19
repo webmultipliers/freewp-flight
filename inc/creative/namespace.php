@@ -21,17 +21,35 @@ use Freewp\Flight\Records;
 
 /**
  * Each format's fields and their limits in characters; 0 is no limit.
- * The field names are permanent: stored creatives, the manifest and every
- * theme style read them.
+ *
+ * Names follow IAB Tech Lab's OpenRTB Native 1.2 assets: `sponsored`
+ * (Sponsored By, the brand's name, max 25), `desc` (descriptive text, max
+ * 140), `ctatext` (call to action; IAB asks for room for at least 15) and
+ * the link's `url`. `text` is a text-only native ad; an image ad (title,
+ * icon, main image) comes later. The names are permanent: stored creatives,
+ * the manifest and every theme style read them.
  */
 const FORMATS = [
-	'band' => [
-		'advertiser' => 25,
-		'body'       => 140,
-		'cta'        => 25,
+	'text' => [
+		'sponsored' => 25,
+		'desc'       => 140,
+		'ctatext'        => 25,
 		'url'        => 0,
 	],
 ];
+
+/**
+ * A format's name for people.
+ *
+ * @param string $format The format.
+ * @return string
+ */
+function title( string $format ): string {
+	$titles = [
+		'text' => __( 'Text ad', 'freewp-flight' ),
+	];
+	return $titles[ $format ] ?? $format;
+}
 
 /**
  * Link words that say nothing about where a link goes. Compared in lower
@@ -73,7 +91,7 @@ function format_blocks(): array {
 }
 
 /**
- * A new sponsorship opens with the Band laid out and every field empty. A
+ * A new sponsorship opens with a text ad laid out and every field empty. A
  * starting layout, not a default: nothing is filled in.
  *
  * @param array<string, mixed> $args      The post type's arguments.
@@ -82,7 +100,7 @@ function format_blocks(): array {
  */
 function starting_layout( array $args, string $post_type ): array {
 	if ( Records\MESSAGE === $post_type ) {
-		$args['template'] = [ [ 'flight/band', [] ] ];
+		$args['template'] = [ [ 'flight/text', [] ] ];
 	}
 	return $args;
 }
@@ -120,18 +138,18 @@ function fields( array $attributes, string $format ): array {
 }
 
 /**
- * The Band's fields, for its preview.
+ * The text ad's fields, for its preview.
  *
  * @param array<mixed> $attributes The block's attributes.
- * @return array{advertiser: string, body: string, cta: string, url: string}
+ * @return array{sponsored: string, desc: string, ctatext: string, url: string}
  */
-function band_fields( array $attributes ): array {
-	$fields = fields( $attributes, 'band' );
+function text_fields( array $attributes ): array {
+	$fields = fields( $attributes, 'text' );
 
 	return [
-		'advertiser' => $fields['advertiser'] ?? '',
-		'body'       => $fields['body'] ?? '',
-		'cta'        => $fields['cta'] ?? '',
+		'sponsored' => $fields['sponsored'] ?? '',
+		'desc'       => $fields['desc'] ?? '',
+		'ctatext'        => $fields['ctatext'] ?? '',
 		'url'        => $fields['url'] ?? '',
 	];
 }
@@ -228,7 +246,7 @@ function is_vague( string $words ): bool {
  */
 function problems( array $creative ): array {
 	if ( 'empty' === $creative['kind'] ) {
-		return [ __( 'The creative is empty: add a Band.', 'freewp-flight' ) ];
+		return [ __( 'The creative is empty: add a text ad.', 'freewp-flight' ) ];
 	}
 	if ( 'custom' === $creative['kind'] ) {
 		return [ __( 'This is a custom creative: the canvas holds something other than exactly one format block. Custom creatives are served from a later version of Flight, so for now it can\'t fly.', 'freewp-flight' ) ];
@@ -236,10 +254,10 @@ function problems( array $creative ): array {
 
 	$problems = [];
 	$labels   = [
-		'advertiser' => __( 'Advertiser', 'freewp-flight' ),
-		'body'       => __( 'Body', 'freewp-flight' ),
-		'cta'        => __( 'Call to action', 'freewp-flight' ),
-		'url'        => __( 'Click-through address', 'freewp-flight' ),
+		'sponsored' => __( 'Sponsored by', 'freewp-flight' ),
+		'desc'       => __( 'Description', 'freewp-flight' ),
+		'ctatext'        => __( 'Call to action', 'freewp-flight' ),
+		'url'        => __( 'Link', 'freewp-flight' ),
 	];
 	foreach ( FORMATS[ $creative['format'] ] ?? [] as $name => $limit ) {
 		$value = $creative['fields'][ $name ] ?? '';
@@ -256,10 +274,10 @@ function problems( array $creative ): array {
 	$url = $creative['fields']['url'] ?? '';
 	if ( '' !== $url && ! is_web_address( $url ) ) {
 		/* translators: %s: the address. */
-		$problems[] = sprintf( __( 'The click-through address "%s" isn\'t a web address, so it is left out of what is served. Your saved content is unchanged.', 'freewp-flight' ), $url );
+		$problems[] = sprintf( __( 'The link "%s" isn\'t a web address, so it is left out of what is served. Your saved content is unchanged.', 'freewp-flight' ), $url );
 	}
 
-	$cta = $creative['fields']['cta'] ?? '';
+	$cta = $creative['fields']['ctatext'] ?? '';
 	if ( '' !== $cta && is_vague( $cta ) ) {
 		/* translators: %s: the call to action. */
 		$problems[] = sprintf( __( 'The call to action "%s" doesn\'t say where the link goes.', 'freewp-flight' ), $cta );
@@ -315,6 +333,7 @@ function editor_assets(): void {
 		'flightCreative',
 		[
 			'formats' => FORMATS,
+			'titles'  => array_combine( array_keys( FORMATS ), array_map( __NAMESPACE__ . '\\title', array_keys( FORMATS ) ) ),
 			'vague'   => VAGUE,
 		]
 	);

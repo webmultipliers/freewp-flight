@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 202, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 222, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -130,7 +130,7 @@ These are written into stored data or outside systems on first use, so they are 
 | A sponsor’s slug | Locked once used in a count or a Fathom event, so a rebrand can’t split its history |
 | A zone’s slug | Locked the same way. Totals rows, flights and Fathom event names carry it, and Fathom can’t rename an event |
 | A flight’s number | It is the permanent ID. Totals move between sites only with a full database copy, not an export and import |
-| Format field names (advertiser, headline, body, image, logo, cta, url) | Stored creatives, the manifest and every theme style read them |
+| Format names (text, image) and field names (sponsored, title, desc, ctatext, url, main image, icon), from IAB OpenRTB Native 1.2 | Stored creatives, the manifest and every theme style read them |
 | Record type, meta key and table names | A rename needs a migration |
 | Ability names | Whatever calls them over MCP would break silently |
 | The manifest’s version number | Changed only together with a script that reads both versions |
@@ -141,15 +141,15 @@ A sponsorship opens in the block editor, and what is built on that canvas is the
 
 | Google Ad Manager | Flight |
 | --- | --- |
-| Native format: named variables, each with a type, a required flag and help text, and no look of its own | A format block: a prefab block with named fields. The first is Band |
+| Native format: named variables, each with a type, a required flag and help text, and no look of its own | A format block: a prefab block with named fields. The first is the text ad (IAB’s text-only native ad) |
 | Native style: the HTML and CSS for one placement | A zone’s style for a format: a template the theme writes |
 | Standard variables: Advertiser, Headline, Body, Image, Logo, Call to action, Click-through URL | The same field names, so the vocabulary is one sponsors already know |
 | Standard formats, or a custom one written in HTML and CSS | A standard format, or a custom creative built freely on the canvas |
 | The “Sponsored” label is part of the publisher’s style, not the advertiser’s creative | The label and the disclosure line belong to the zone |
 | Fixed or fluid size | Fluid: a zone fills the space the theme gives it, and the creative fills the zone |
 
-- **A block template starts it.** A new sponsorship opens with the Band format laid out and every field empty. It is a starting layout, not a default: nothing is filled in for you.
-- **Formats.** Band has an advertiser, a body, a call to action and a click-through address. Card adds a headline, an image and a logo; its logo is square and its image 1.91 to 1, the IAB’s shapes. Every field has a type, a limit, a required flag and help text. The limits are advertiser 25 characters, headline 90, body 140 and call to action 25, at or above what the IAB’s native ad standard recommends. They stop as you type, so nothing is ever cut.
+- **A block template starts it.** A new sponsorship opens with a text ad laid out and every field empty. It is a starting layout, not a default: nothing is filled in for you.
+- **Formats.** Formats and their fields take the names in IAB Tech Lab’s OpenRTB Native 1.2 standard. The text ad has sponsored by (sponsored), description (desc), call to action (ctatext) and link (url). The image ad, later, adds a title, a main image and an icon; its icon is square and its image 1.91 to 1, the IAB’s shapes. Every field has a type, a limit, a required flag and help text. The limits are sponsored by 25 characters, title 90, description 140 and call to action 25, at or above what the IAB’s native ad standard recommends. They stop as you type, so nothing is ever cut.
 - **Standard or custom.** A canvas holding exactly one format block and nothing else is a standard creative. Anything else is a custom creative, and the edit screen says which it is before saving.
 - **Styles belong to zones and to the theme.** A zone lists the formats it has a style for. The same standard creative can fly in any zone that has a style for its format, each laying out the same fields its own way, and a restyle never touches a sponsorship. A field with no place in a zone’s style isn’t shown there, and the editor’s preview of that zone shows it missing.
 - **Standard formats are served as fields.** The script fills the zone’s style with them as text, never as HTML.
@@ -335,9 +335,9 @@ On the home list, the zone asks for Any until a category pill is picked. A fligh
 
 ### How a sponsored message looks
 
-- **Shape:** a full-width band on the light surface colour with a black rule on the left: the label, then the creative. The standard band is the advertiser’s name in bold, the message, and one plain underlined link. Whatever the creative, the theme’s styles keep it off the offer look: no yellow Claim-style button, no Save. It can’t be read as an offer.
+- **Shape:** a full-width band on the light surface colour with a black rule on the left: the label, then the creative. The standard text ad is the sponsor’s name in bold, the message, and one plain underlined link. Whatever the creative, the theme’s styles keep it off the offer look: no yellow Claim-style button, no Save. It can’t be read as an offer.
 - **Under it, small:** “Sponsors don’t change this list. How sponsorship works”, linking to Disclosures.
-- **In a list,** the band sits between two lists, never as a list item, so a screen reader doesn’t count it among the offers. It is never in “N live offers”, never saveable, never in the offer feed.
+- **In a list,** the zone sits between two lists, never as a list item, so a screen reader doesn’t count it among the offers. It is never in “N live offers”, never saveable, never in the offer feed.
 - **Responsive.** The zone fills the width it is given and the theme’s CSS reserves its room at each width.
 - The theme gets this look by overriding Flight’s zone block, the Blockstudio way, without copying it. The theme’s Blockstudio settings gain `flight/*` in the allowed block tags.
 - **Perfmatters, in code:** the theme excludes Flight’s script from Delay JS and turns Remove Unused CSS off on pages that hold a zone, as it already does for the Saved page.
@@ -454,14 +454,14 @@ Flight is built as a series of small pull requests. Each one is a changelog entr
 | --- | --- | --- | --- |
 | 1 | Foundation: plugin skeleton, standards and checks, `AGENTS.md`, the test theme, dependency notices, the upgrade routine, the status line | Flight | A plugin that activates cleanly and does nothing |
 | 2 | Records: sponsor term, sponsorship and flight post types, Meta Box fields, the Flight menu, list columns, the privacy checks, warnings | Flight | A schedule you can enter and audit |
-| 3 | Standard creative: the Band format block, the block template, the standard-or-custom rule, field limits | Flight | Creatives you can write and preview in the editor |
+| 3 | Standard creative: the text ad format block, the block template, the standard-or-custom rule, field limits | Flight | Creatives you can write and preview in the editor |
 | 4 | Delivery: the deciding function, the manifest, the zone block and its script | Flight | A zone filled on the test theme |
 | 5 | The `category-header` zone, its style, the Perfmatters handling, `flight/*` allowed | Theme | A House message live on a category page |
 | 6 | Counting: the totals table, the counting address and its checks, the counting switch, production-only counting | Flight | Served, viewable and click totals landing |
 | 7 | Inspector and the read abilities | Flight | Every decision explained on the page and over MCP |
 | 8 | Report with CSV, and the Overview, Zones and Settings screens | Flight | Numbers you can read and send |
 | 9 | Sponsor previews | Flight | A link a sponsor can open before going live |
-| 10 | Custom creatives, images and the Card format | Flight | Creatives beyond the text band |
+| 10 | Custom creatives, images and the image ad format | Flight | Creatives beyond the text ad |
 | 11 | The `home-list` zone, the header on filtered `/offers/`, the Fathom event, the retired row label, the copy, the vendor line, `/sponsors/` | Theme | Sponsorship visible and explained across the site |
 | 12 | Change log, and the writing and destructive abilities | Flight | Full management over MCP with an audit trail |
 | 13 | The `category-list` zone | Theme | The third zone |
@@ -535,7 +535,7 @@ function register_zones(): void {
 	freewp_flight_register_zone( 'category-header', [
 		'label'   => __( 'Category page header', 'freewp' ), // the one plain name used in admin, reports and CSV
 		'target'  => 'taxonomy:freewp_category',             // what a flight may aim at; 'none' for a zone with no target
-		'formats' => [ 'band' ],                             // the formats this zone has a style for; length limits belong to the format
+		'formats' => [ 'text' ],                             // the formats this zone has a style for; length limits belong to the format
 		'landmark' => true,                                  // a labelled landmark; false for zones inside lists
 		'size'    => 'fills its container',                  // a plain description for the editor preview and the Zones screen; the theme's CSS sets the real, responsive room
 	] );
@@ -548,12 +548,12 @@ The theme places `<bs:flight-zone zone="category-header" />` in a template. The 
 
 ```html
 <aside data-flight-zone="category-header" data-flight-target="142" aria-label="Sponsored">
-  <template data-flight-format="band">
-    <!-- markup and classes come from the theme's override; this is the zone's style for the Band format; Flight only fills the hooks; the label below is printed with freewp_flight_label(), never typed -->
+  <template data-flight-format="text">
+    <!-- markup and classes come from the theme's override; this is the zone's style for the text ad format; Flight only fills the hooks; the label below is printed with freewp_flight_label(), never typed -->
     <span>Sponsored</span>
-    <strong data-flight="advertiser"></strong>
-    <p data-flight="body"></p>
-    <a data-flight="cta"></a>
+    <strong data-flight="sponsored"></strong>
+    <p data-flight="desc"></p>
+    <a data-flight="ctatext"></a>
     <a href="/disclosures/">How sponsorship works</a>
   </template>
 </aside>
@@ -581,11 +581,11 @@ A zone registered as a landmark prints as shown; any other zone prints as a plai
       "sponsorship": 381,
       "sponsor": "kinsta",
       "name": "Kinsta",
-      "format": "band",
+      "format": "text",
       "fields": {
-        "advertiser": "Kinsta",
-        "body": "Managed WordPress hosting with a free first month.",
-        "cta": "Try Kinsta free",
+        "sponsored": "Kinsta",
+        "desc": "Managed WordPress hosting with a free first month.",
+        "ctatext": "Try Kinsta free",
         "url": "https://kinsta.com/"
       }
     }

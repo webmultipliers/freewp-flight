@@ -17,10 +17,10 @@
 	const { PluginDocumentSettingPanel } = wp.editor;
 
 	const labels = {
-		advertiser: __( 'Advertiser', 'freewp-flight' ),
-		body: __( 'Body', 'freewp-flight' ),
-		cta: __( 'Call to action', 'freewp-flight' ),
-		url: __( 'Click-through address', 'freewp-flight' ),
+		sponsored: __( 'Sponsored by', 'freewp-flight' ),
+		desc: __( 'Description', 'freewp-flight' ),
+		ctatext: __( 'Call to action', 'freewp-flight' ),
+		url: __( 'Link', 'freewp-flight' ),
 	};
 
 	const isWebAddress = ( url ) => /^https?:\/\/[^\s/?#]+\.[^\s]*$/i.test( url );
@@ -65,7 +65,7 @@
 	 */
 	function problems( creative ) {
 		if ( 'empty' === creative.kind ) {
-			return [ __( 'The creative is empty: add a Band.', 'freewp-flight' ) ];
+			return [ __( 'The creative is empty: add a text ad.', 'freewp-flight' ) ];
 		}
 		if ( 'custom' === creative.kind ) {
 			return [ __( "This is a custom creative: the canvas holds something other than exactly one format block. Custom creatives are served from a later version of Flight, so for now it can't fly.", 'freewp-flight' ) ];
@@ -85,9 +85,9 @@
 		const url = creative.fields.url || '';
 		if ( '' !== url && ! isWebAddress( url ) ) {
 			/* translators: %s: the address. */
-			found.push( sprintf( __( 'The click-through address "%s" isn\'t a web address, so it is left out of what is served. Your saved content is unchanged.', 'freewp-flight' ), url ) );
+			found.push( sprintf( __( 'The link "%s" isn\'t a web address, so it is left out of what is served. Your saved content is unchanged.', 'freewp-flight' ), url ) );
 		}
-		const cta = creative.fields.cta || '';
+		const cta = creative.fields.ctatext || '';
 		if ( '' !== cta && isVague( cta ) ) {
 			/* translators: %s: the call to action. */
 			found.push( sprintf( __( 'The call to action "%s" doesn\'t say where the link goes.', 'freewp-flight' ), cta ) );
@@ -101,8 +101,8 @@
 		const found = problems( creative );
 		let kind = __( 'Empty', 'freewp-flight' );
 		if ( 'standard' === creative.kind ) {
-			/* translators: %s: format name, such as Band. */
-			kind = sprintf( __( 'Standard creative: %s', 'freewp-flight' ), creative.format.charAt( 0 ).toUpperCase() + creative.format.slice( 1 ) );
+			/* translators: %s: format name, such as Text ad. */
+			kind = sprintf( __( 'Standard creative: %s', 'freewp-flight' ), settings.titles[ creative.format ] || creative.format );
 		} else if ( 'custom' === creative.kind ) {
 			kind = __( 'Custom creative', 'freewp-flight' );
 		}
