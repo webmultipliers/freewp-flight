@@ -13,7 +13,7 @@ namespace Freewp\Flight;
 /**
  * The code's version. Stored data is brought up to it by the upgrade routine.
  */
-const VERSION = '0.18.8';
+const VERSION = '0.18.9';
 
 /**
  * Take a lock kept in an option, for some seconds. Adding an option is

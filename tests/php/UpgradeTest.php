@@ -47,7 +47,13 @@ final class UpgradeTest extends TestCase {
 	}
 
 	public function test_every_step_names_a_function_flight_defines(): void {
-		$this->assertSame( [ '0.6.0' => 'Freewp\\Flight\\Counting\\install' ], Upgrade\steps() );
+		$this->assertSame(
+			[
+				'0.6.0'  => 'Freewp\\Flight\\Counting\\install',
+				'0.18.9' => 'Freewp\\Flight\\Creative\\Custom\\prepare_all',
+			],
+			Upgrade\steps()
+		);
 		foreach ( Upgrade\steps() as $step ) {
 			$this->assertTrue( function_exists( $step ), $step );
 		}

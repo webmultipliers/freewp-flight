@@ -799,10 +799,32 @@ export const CUSTOM_TAGS = {
 };
 
 /**
+ * The classes a custom creative keeps: WordPress's own. The same text as the
+ * server's Creative\Custom\CLASSES: change both.
+ */
+export const CUSTOM_CLASSES = String.raw`^(?:wp-block-[a-z0-9_-]+|wp-element-button|wp-image-[0-9]+|has-[a-z0-9-]+|is-[a-z0-9-]+|align(?:left|right|center|wide|full)|size-[a-z0-9-]+)$`;
+
+const customClass = new RegExp( CUSTOM_CLASSES );
+
+/**
+ * The classes of an element that are kept, in their order. Pure.
+ *
+ * @param {string} classes The class attribute.
+ * @return {string} What is kept.
+ */
+export function keptClasses( classes ) {
+	return classes
+		.trim()
+		.split( /\s+/ )
+		.filter( ( word ) => customClass.test( word ) )
+		.join( ' ' );
+}
+
+/**
  * A clean copy of a parsed custom creative: allowed elements rebuilt one by
- * one with only their allowed attributes, text as text. Anything else is
- * left out with what it holds; an image without a web address is left out,
- * and a link without one loses its address.
+ * one with only their allowed attributes and WordPress's own classes, text
+ * as text. Anything else is left out with what it holds; an image without a
+ * web address is left out, and a link without one loses its address.
  *
  * @param {Node}     source The parsed creative (inert: from DOMParser).
  * @param {Document} doc    The document to build in.
@@ -824,7 +846,10 @@ export function cleanCopy( source, doc ) {
 		}
 		const copy = doc.createElement( child.tagName.toLowerCase() );
 		for ( const name of allowed ) {
-			const value = child.getAttribute( name );
+			let value = child.getAttribute( name );
+			if ( name === 'class' && value !== null ) {
+				value = keptClasses( value ) || null;
+			}
 			if ( value !== null && ! ( name === 'href' && ! isWebAddress( value ) ) ) {
 				copy.setAttribute( name, value );
 			}

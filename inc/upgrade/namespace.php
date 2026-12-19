@@ -67,6 +67,7 @@ function bootstrap(): void {
 function steps(): array {
 	return [
 		'0.6.0' => 'Freewp\\Flight\\Counting\\install',
+		'0.18.9' => 'Freewp\\Flight\\Creative\\Custom\\prepare_all',
 	];
 }
 

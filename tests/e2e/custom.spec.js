@@ -37,6 +37,7 @@ const CONTENT = [
 	'<!-- wp:heading --><h2 class="wp-block-heading">Hosting that grows with you</h2><!-- /wp:heading -->',
 	'<!-- wp:paragraph --><p>Spring offer<script>window.flightBad = 1</script> <a href="javascript:window.flightBad = 2" onclick="window.flightBad = 3">bad link</a> <a href="https://custom.example/spring" target="_blank" style="position:fixed;inset:0">See Custom Co plans</a></p><!-- /wp:paragraph -->',
 	'<!-- wp:html --><iframe src="https://custom.example/frame"></iframe><!-- /wp:html -->',
+	'<!-- wp:image --><figure class="wp-block-image freewp-offer-row"><img src="https://tracker.example/pixel.gif" alt="Pixel"/></figure><!-- /wp:image -->',
 ].join( '\n\n' );
 
 test.beforeAll( async ( { browser } ) => {
@@ -66,13 +67,16 @@ test( 'a custom creative is prepared when saved: only allowed tags, links to web
 	made.posts.push( created.data.id );
 	creative = created.data.id;
 	expect( created.data.holds.kind ).toBe( 'custom' );
-	expect( created.data.problems ).toEqual( [] );
+	// The HTML block is left out with what it holds, and says so.
+	expect( created.data.problems.join( ' ' ) ).toContain( 'left out of a custom creative when it is served: core/html' );
 
 	const html = created.data.holds.html;
 	expect( html ).toContain( '<h2 class="wp-block-heading">Hosting that grows with you</h2>' );
 	expect( html ).toContain( '<a rel="sponsored nofollow noopener" href="https://custom.example/spring">See Custom Co plans</a>' );
 	expect( html ).toMatch( /<a\s*>bad link<\/a>/ );
-	for ( const never of [ '<script', 'flightBad', 'javascript:', 'onclick', 'target=', 'style=', '<iframe' ] ) {
+	// An image from outside the media library loses its address, and a theme's class is dropped.
+	expect( html ).toContain( '<figure class="wp-block-image">' );
+	for ( const never of [ '<script', 'flightBad', 'javascript:', 'onclick', 'target=', 'style=', '<iframe', 'tracker.example', 'freewp-offer-row' ] ) {
 		expect( html ).not.toContain( never );
 	}
 
@@ -122,10 +126,10 @@ test( 'the script checks a custom creative again before placing it', async ( { p
 	await page.goto( '/' );
 	const placed = await page.evaluate( async () => {
 		const { cleanCopy } = await import( document.querySelector( 'script[src*="zone.view"]' )?.src || '' );
-		const parsed = new DOMParser().parseFromString( '<p class="x" style="color:red" onclick="1">Hi<script>1</script><img src="javascript:1"><img src="https://x.example/a.png" alt="A" onerror="1"><a href="javascript:1">no</a><svg></svg></p>', 'text/html' );
+		const parsed = new DOMParser().parseFromString( '<p class="x has-text-align-center" style="color:red" onclick="1">Hi<script>1</script><img src="javascript:1"><img src="https://x.example/a.png" alt="A" onerror="1"><a href="javascript:1">no</a><svg></svg></p>', 'text/html' );
 		const box = document.createElement( 'div' );
 		box.append( cleanCopy( parsed.body, document ) );
 		return box.innerHTML;
 	} );
-	expect( placed ).toBe( '<p class="x">Hi<img src="https://x.example/a.png" alt="A"><a>no</a></p>' );
+	expect( placed ).toBe( '<p class="has-text-align-center">Hi<img src="https://x.example/a.png" alt="A"><a>no</a></p>' );
 } );

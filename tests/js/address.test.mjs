@@ -15,3 +15,9 @@ test( 'a link or image carries only a web address', () => {
 	}
 	assert.equal( isWebAddress( null ), false );
 } );
+
+test( 'a custom creative keeps only WordPress classes', async () => {
+	const { keptClasses } = await import( '../../blocks/zone/zone.view.js' );
+	assert.equal( keptClasses( ' freewp-offer-row wp-block-button__link  wp-element-button x has-text-align-center ' ), 'wp-block-button__link wp-element-button has-text-align-center' );
+	assert.equal( keptClasses( 'freewp-fz__cta offer' ), '' );
+} );

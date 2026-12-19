@@ -291,4 +291,50 @@ final class CreativeTest extends TestCase {
 			$this->assertStringContainsString( 'String.raw`' . Creative\WEB_ADDRESS . '`', (string) file_get_contents( $root . '/' . $file ), $file );
 		}
 	}
+
+	public function test_only_the_blocks_a_custom_canvas_takes_are_prepared(): void {
+		$block  = static fn ( ?string $name, array $inner = [], array $content = [] ): array => [
+			'blockName'    => $name,
+			'attrs'        => [],
+			'innerBlocks'  => $inner,
+			'innerHTML'    => implode( '', array_filter( $content, 'is_string' ) ),
+			'innerContent' => $content,
+		];
+		$para   = $block( 'core/paragraph', [], [ '<p>Kept</p>' ] );
+		$text   = $block( 'freewp-flight/text' );
+		$embed  = $block( 'core/embed', [], [ '<figure>embed</figure>' ] );
+		$blocks = [
+			$block( 'core/group', [ $para, $text, $embed ], [ '<div class="wp-block-group">', null, null, null, '</div>' ] ),
+			$block( null, [], [ "\n\n" ] ),
+			$block( 'core/shortcode', [], [ '[gallery]' ] ),
+			$block( 'core/heading', [], [ '<h2 class="wp-block-heading">Also kept</h2>' ] ),
+		];
+		$kept    = Creative\Custom\only_allowed( $blocks );
+
+		$this->assertSame( [ 'core/group', null, 'core/heading' ], array_column( $kept, 'blockName' ) );
+		$this->assertSame( [ 'core/paragraph' ], array_column( $kept[0]['innerBlocks'], 'blockName' ) );
+		$this->assertSame( [ '<div class="wp-block-group">', null, '</div>' ], $kept[0]['innerContent'], 'One place for its one block.' );
+		$this->assertSame( [ 'freewp-flight/text', 'core/embed', 'core/shortcode' ], Creative\Custom\left_out( $blocks ) );
+
+		$problems = Creative\custom_problems( '<p>Kept</p>', [], Creative\Custom\left_out( $blocks ) );
+		$this->assertStringContainsString( 'freewp-flight/text, core/embed, core/shortcode', $problems[0] );
+	}
+
+	public function test_a_custom_creative_keeps_only_wordpress_classes_and_library_images(): void {
+		$this->assertSame( 'wp-block-button__link wp-element-button has-text-align-center', Creative\Custom\kept_classes( ' freewp-offer-row wp-block-button__link  wp-element-button x has-text-align-center ' ) );
+		$this->assertSame( '', Creative\Custom\kept_classes( 'freewp-fz__cta offer' ) );
+
+		$base = 'https://freewp.com/wp-content/uploads';
+		$this->assertTrue( Creative\Custom\from_library( 'https://freewp.com/wp-content/uploads/2026/12/a.png', $base ) );
+		$this->assertTrue( Creative\Custom\from_library( 'http://freewp.com/wp-content/uploads/a.png', $base ), 'Either scheme.' );
+		$this->assertFalse( Creative\Custom\from_library( 'https://tracker.example/pixel.gif', $base ) );
+		$this->assertFalse( Creative\Custom\from_library( 'https://freewp.com/wp-content/uploads-evil/a.png', $base ) );
+		$this->assertFalse( Creative\Custom\from_library( 'https://freewp.com/wp-content/uploads/../../a.png', $base ) );
+		$this->assertFalse( Creative\Custom\from_library( 'https://freewp.com.evil.example/wp-content/uploads/a.png', $base ) );
+		$this->assertFalse( Creative\Custom\from_library( 'https://freewp.com/wp-content/uploads/a.png', '' ) );
+	}
+
+	public function test_the_script_keeps_the_same_classes(): void {
+		$this->assertStringContainsString( 'String.raw`' . Creative\Custom\CLASSES . '`', (string) file_get_contents( dirname( __DIR__, 2 ) . '/blocks/zone/zone.view.js' ) );
+	}
 }

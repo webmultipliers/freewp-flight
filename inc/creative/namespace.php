@@ -533,10 +533,15 @@ function of_post( \WP_Post $post ): array {
  *
  * @param string       $html  Its prepared HTML.
  * @param string[]     $zones The zone of each of its flights.
+ * @param string[]     $left_out The blocks left out when it is prepared (Custom\left_out()).
  * @return list<string>
  */
-function custom_problems( string $html, array $zones ): array {
+function custom_problems( string $html, array $zones, array $left_out = [] ): array {
 	$problems = [];
+	if ( [] !== $left_out ) {
+		/* translators: %s: block names. */
+		$problems[] = sprintf( __( 'These blocks are left out of a custom creative when it is served: %s. A custom creative takes paragraphs, headings, images, buttons and groups; a text ad or image ad is served only on its own.', 'freewp-flight' ), implode( ', ', $left_out ) );
+	}
 	if ( ! has_something( $html ) ) {
 		$problems[] = __( 'Nothing in this custom creative is left once it is cleaned for serving, so it shows nothing.', 'freewp-flight' );
 	}
@@ -558,7 +563,7 @@ function post_problems( \WP_Post $post ): array {
 	$creative = of_post( $post );
 	$problems = problems( $creative );
 	if ( 'custom' === $creative['kind'] ) {
-		$problems = array_merge( $problems, custom_problems( $creative['html'], array_column( Flight\Preview\aims( $post->ID ), 'zone' ) ) );
+		$problems = array_merge( $problems, custom_problems( $creative['html'], array_column( Flight\Preview\aims( $post->ID ), 'zone' ), Custom\left_out( parse_blocks( $post->post_content ) ) ) );
 	}
 	$terms = get_the_terms( $post->ID, Records\BRAND );
 	if ( ! is_array( $terms ) || 1 !== count( $terms ) ) {

@@ -3,6 +3,20 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.18.9
+
+Custom creatives that run only their own blocks, can't call other sites or borrow the theme's look, and never go stale. From the outside code review of 0.17.1 (items 13, 14, 15 and 16).
+
+- **Only the canvas's own blocks are rendered.** Preparing a custom creative rendered every block in its content. The editor offers only paragraph, heading, image, buttons and group, but content written through an ability, the REST API or an import could hold an embed, a shortcode or any dynamic block, and its render code ran on save. Now every other block is left out, with what it holds, before anything renders, and the creative lists what was left out as a problem.
+- **A text ad or image ad inside a custom creative is left out, and says so.** A text ad put in a group made the whole canvas a custom creative and served the text ad's editor preview: its button as plain text and no sponsor link. Now a format block inside a custom creative is left out and named in the problem, which says a text ad or image ad is served only on its own.
+- **Images only from the media library.** A custom creative could show an image from any web address, so a sponsor's tracking pixel could see every reader's address. Now an image keeps its address only when it is in the site's uploads; any other loses it and isn't shown.
+- **Only WordPress's own classes.** Any class was kept, so a creative could take the theme's classes and look like an offer row. Now only WordPress's block, layout and colour classes are kept (`wp-block-*`, `wp-element-button`, `wp-image-*`, `has-*`, `is-*`, `align*`, `size-*`), on the server and again in the zone script.
+- **Prepared HTML is kept current.** It was made only when the creative was saved. Now this version's upgrade prepares every custom creative again (and so will any later change to what is kept), and replacing, editing or deleting an image prepares again every custom creative that shows it and rebuilds the manifest, which also carries image ads' images.
+
+Checked: `composer check` (blocks left out inside groups, the classes kept, library images only, the script's copy of the class rule matches), `npm run test:unit`, and the custom creative browser checks (an HTML block and an outside image left out, a theme class dropped).
+
+After it deploys: `wp flight deploy` (prepares every custom creative again).
+
 ## 0.18.8
 
 One rule for web addresses everywhere, and theme functions that can't clash. From the outside code review of 0.17.1 (items 26 and 27).
