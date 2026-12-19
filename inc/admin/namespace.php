@@ -3,8 +3,7 @@
  * Flight's one place in wp-admin.
  *
  * Everything Flight adds to wp-admin sits under one top-level Flight menu.
- * For now that is the status line; the lists, the report and the settings
- * join it in later versions.
+ * The Overview (Admin\Overview), the lists, Zones, Report and Settings.
  *
  * @package freewp-flight
  */
@@ -12,7 +11,6 @@
 namespace Freewp\Flight\Admin;
 
 use Freewp\Flight\Records;
-use Freewp\Flight\Status;
 
 /**
  * The menu slug of Flight's main screen.
@@ -140,31 +138,8 @@ function state_label( string $state ): string {
 }
 
 /**
- * Print the overview: the status line.
+ * Print the Overview (Admin\Overview, in tabs).
  */
 function render_overview(): void {
-	if ( ! current_user_can( CAPABILITY ) ) {
-		return;
-	}
-
-	$items = Status\items( Status\facts() );
-
-	echo '<div class="wrap">';
-	echo '<h1>' . esc_html__( 'Flight', 'freewp-flight' ) . '</h1>';
-	echo '<h2 id="flight-status-heading">' . esc_html__( 'Status', 'freewp-flight' ) . '</h2>';
-	echo '<table class="widefat striped" id="flight-status" aria-labelledby="flight-status-heading"><tbody>';
-
-	foreach ( $items as $item ) {
-		printf(
-			'<tr data-flight-status="%1$s" data-state="%2$s"><th scope="row">%3$s</th><td>%4$s</td><td>%5$s</td></tr>',
-			esc_attr( $item['key'] ),
-			esc_attr( $item['state'] ),
-			esc_html( $item['label'] ),
-			esc_html( state_label( $item['state'] ) ),
-			esc_html( $item['text'] )
-		);
-	}
-
-	echo '</tbody></table>';
-	echo '</div>';
+	Overview\render();
 }

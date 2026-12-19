@@ -3,6 +3,49 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.10.0
+
+The Overview, Zones and Settings screens, so the whole Flight menu now
+reads Overview, Sponsors, Orders, Creatives, Flights, Zones, Report,
+Settings (build plan, step 8, second half). Screens with several parts use
+WordPress's tab bar, each tab its own page (Vinny's call, 2026-12-19).
+
+- **Overview**, in four tabs. Status is the status line as before. Live now
+  shows each zone's live flights and whether it has House cover (a live
+  House flight on Any page, so the zone never closes empty). Coming up
+  lists published flights that start or end in the next 14 days. Problems
+  gathers every open problem in one list: each flight's and order's, zones
+  without House cover, and a stale manifest, data behind its version or a
+  missing dependency.
+- **Zones** lists every zone the theme registers: its label and permanent
+  slug, what it aims at and its size, its formats, how many flights are
+  live, House cover, its viewable impressions over the last 30 days by
+  page, and for this month and the next two, how many Paid or Exclusive
+  flights are booked ("Unsold" when none).
+- **Settings**, in four tabs, each saved on its own with a nonce and an
+  administrator check:
+  - Label: the wording every zone prints before its creative. Empty means
+    "Sponsored", the one default Flight ships.
+  - Counting: the counting switch (each change recorded with who made it,
+    listed below the form) and the daily ceiling (empty for 20,000).
+  - Abilities: every Flight ability, read or write, and where the MCP
+    connector switches them on.
+  - Data: whether deleting Flight deletes its data. Keep is the default.
+    Choosing delete makes uninstalling remove the two tables, every
+    sponsor, creative, order and flight, Flight's options and its scheduled
+    job, and nothing of the theme's.
+- The preview link lifetime joins Settings with sponsor previews (step 9).
+
+Checked with the repository check, PHPCS, PHPStan, PHPUnit (108) and the
+browser checks (66): the menu order, the Overview's tabs with a live House
+flight and a Paid flight without an order, the Zones screen's cover and
+booked month, saving and clearing the label, turning counting off and on
+with its record, the ceiling, the abilities list, the data choice, and a
+save without its nonce refused.
+
+After it deploys: `wp flight deploy` (or the `freewp-flight/deploy`
+ability).
+
 ## 0.9.0
 
 The Report screen, the CSV for a sponsor and the order report: numbers you
