@@ -260,7 +260,7 @@ function records( string $type ): array {
  * Save a new record of one type as a draft.
  *
  * @param string                                          $type The post type.
- * @param array{post_title?: string, post_parent?: int} $post The post's own fields.
+ * @param array{post_title?: string, post_parent?: int, post_content?: string} $post The post's own fields.
  * @return int|WP_Error The new record's ID.
  */
 function insert_draft( string $type, array $post ): int|WP_Error {
@@ -277,7 +277,7 @@ function insert_draft( string $type, array $post ): int|WP_Error {
  * Change a record's own fields, when any are given.
  *
  * @param int                                             $post_id The record.
- * @param array{post_title?: string, post_parent?: int} $post    The fields to change.
+ * @param array{post_title?: string, post_parent?: int, post_content?: string} $post    The fields to change.
  */
 function update_fields( int $post_id, array $post ): ?WP_Error {
 	if ( [] === $post ) {

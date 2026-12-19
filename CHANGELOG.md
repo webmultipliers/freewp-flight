@@ -3,6 +3,31 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.13.0
+
+Creatives can be written over REST and MCP, so a whole campaign (sponsor's
+creative, order, flight) can be set up and made live without wp-admin.
+
+- **`freewp-flight/create-creative`** saves a creative as a draft: a text
+  ad from `text` (sponsored, desc, ctatext, url, the IAB OpenRTB Native
+  names the editor uses), or a custom creative from `content` (block
+  markup), filed under the sponsor given. Text fields are kept as plain
+  text; their limits are warnings, as in the editor.
+- **`freewp-flight/update-creative`** changes only what is given: `text`
+  fields replace those fields and keep the rest; `content` replaces the
+  whole content. The status stays as it is.
+- **`freewp-flight/publish-creative`** publishes it, so its published
+  flights can show. (The spec's list had create and update; publishing is
+  added because a flight only shows once its creative is published.)
+- Tick the three in Easy MCP AI › Tools › Abilities to use them there.
+
+Checked: `composer check` (PHPUnit adds a test for what a creative's input
+changes) and the browser checks (`abilities.spec.js` writes a creative,
+changes one field, publishes it, flies it in a zone and sees it filled; a
+custom creative; a wrong sponsor and a wrong ID refused).
+
+After it deploys: `wp flight deploy`.
+
 ## 0.12.0
 
 The inspector, and the explain-decision ability (build plan, step 7, the
