@@ -90,6 +90,42 @@ class Command {
 	}
 
 	/**
+	 * Turn counting on or off, or say which it is.
+	 *
+	 * With counting off, zones still fill and nothing is counted. Each turn
+	 * is recorded with its time, so a report can mark the hours not counted.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<switch>]
+	 * : on or off. Leave out to read it.
+	 * ---
+	 * options:
+	 *   - on
+	 *   - off
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp flight counting
+	 *     wp flight counting off
+	 *
+	 * @param string[]              $args       on, off, or nothing.
+	 * @param array<string, string> $assoc_args Named arguments (none).
+	 */
+	public function counting( array $args, array $assoc_args ): void {
+		unset( $assoc_args );
+
+		if ( isset( $args[0] ) ) {
+			$changed = \Freewp\Flight\Counting\turn( 'on' === $args[0], get_current_user_id() );
+			WP_CLI::log( $changed ? __( 'The counting switch is changed and the manifest is rebuilt.', 'freewp-flight' ) : __( 'The counting switch was already there.', 'freewp-flight' ) );
+		}
+
+		$item = \Freewp\Flight\Status\counting_item( \Freewp\Flight\Status\facts() );
+		WP_CLI::log( $item['label'] . ': ' . $item['text'] );
+	}
+
+	/**
 	 * Print the status line as a table.
 	 */
 	private function print_status(): void {

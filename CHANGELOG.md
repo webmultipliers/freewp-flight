@@ -3,6 +3,50 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.6.0
+
+Flight now counts. Every zone that fills sends what happened to it back to
+the site, and the site keeps a daily total per flight, zone and target.
+
+- **Three counts, sent by the zone's script.** Served when a creative fills
+  a zone, viewable once half of it has been on screen in a visible tab for
+  a second (the IAB/MRC display rule), and a click on its link. A click
+  that comes before the viewable count sends both. Each is sent once per
+  page view, with `fetch` keepalive and `sendBeacon` as the fallback, no
+  cookies and nothing stored on the reader's device.
+- **Where they go.** An open Blockstudio function,
+  `/wp-json/blockstudio/v1/fn/freewp-flight/zone/count`, answers with
+  `Cache-Control: no-store`. It checks every message and refuses, by
+  reason, what comes from another site, a prefetch, an old or forged
+  manifest key, a flight that isn't live, a target the zone doesn't have,
+  or a flight over the day's ceiling (20,000 a kind). With a persistent
+  object cache it also refuses one sender's repeats and a view or click
+  for a creative never served. Refusals are kept as daily counts by reason,
+  never with who sent them.
+- **Two new tables.** `{prefix}flight_totals` (day, flight, zone, target,
+  served, viewable, clicks, plus the sponsor, creative and order the day's
+  first count saw) and `{prefix}flight_filtered` (day, reason, flight,
+  refused). `wp flight deploy` creates them.
+- **Production only, with a switch.** Counting runs only where
+  `wp_get_environment_type()` is `production`, and is on there by default
+  once `wp flight deploy` has made the tables (until then nothing is sent,
+  and the status line says it is waiting).
+  `wp flight counting off` turns it off (and `on` back on); each change is
+  recorded with who and when, and the manifest tells the script whether to
+  send. The status line shows today's totals.
+- The manifest key now carries the time it was built, signed with the
+  site's secret, so a count can be checked against it.
+
+Checked with the repository check, PHPCS, PHPStan, PHPUnit (85 tests), the
+script's tests (26, now including when and what it sends), and the browser
+checks (46, with a new counting set: served, viewable after scrolling, one
+click, a click before viewable, every refusal by reason, 20 at once, the
+switch), on a local site set to production, with an empty PHP log. EasyList
+and EasyPrivacy block none of Flight's addresses.
+
+After it deploys: `wp flight deploy` (creates the tables; counting starts
+on production). To keep it off: `wp flight counting off`.
+
 ## 0.5.2
 
 A theme can now write its own look for a zone. Flight's zone block always

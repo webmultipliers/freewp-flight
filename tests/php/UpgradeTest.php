@@ -46,7 +46,10 @@ final class UpgradeTest extends TestCase {
 		$this->assertSame( [], Upgrade\pending( self::STEPS, '0.10.0', '0.3.0' ) );
 	}
 
-	public function test_this_version_has_no_steps(): void {
-		$this->assertSame( [], Upgrade\steps() );
+	public function test_every_step_names_a_function_flight_defines(): void {
+		$this->assertSame( [ '0.6.0' => 'Freewp\\Flight\\Counting\\install' ], Upgrade\steps() );
+		foreach ( Upgrade\steps() as $step ) {
+			$this->assertTrue( function_exists( $step ), $step );
+		}
 	}
 }

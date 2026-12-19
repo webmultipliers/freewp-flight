@@ -13,6 +13,7 @@
 namespace Freewp\Flight\Status;
 
 use Freewp\Flight;
+use Freewp\Flight\Counting;
 use Freewp\Flight\Dependencies;
 use Freewp\Flight\Manifest;
 use Freewp\Flight\Orders;
@@ -64,6 +65,8 @@ function facts(): array {
 		'manifest_built'   => $manifest['built'] ?? 0,
 		'manifest_flights' => count( $manifest['flights'] ?? [] ),
 		'now'              => time(),
+		'counting_switch'  => Counting\switched_on(),
+		'today'            => Counting\day_totals( (string) wp_date( 'Y-m-d' ) ),
 	];
 }
 
@@ -183,6 +186,8 @@ function items( array $facts ): array {
 
 	$items[] = manifest_item( $facts );
 
+	$items[] = counting_item( $facts );
+
 	$items[] = [
 		'key'   => 'environment',
 		'label' => __( 'Environment', 'freewp-flight' ),
@@ -204,6 +209,45 @@ function items( array $facts ): array {
 	];
 
 	return $items;
+}
+
+/**
+ * The line about counting: on with today's numbers, or off and why.
+ *
+ * @param array{environment: string, data_version: string, counting_switch: bool, today: array{served: int, seen: int, clicks: int, refused: int}} $facts Facts from facts().
+ * @return array{key: string, label: string, state: string, text: string}
+ */
+function counting_item( array $facts ): array {
+	$item = [
+		'key'   => 'counting',
+		'label' => __( 'Counting', 'freewp-flight' ),
+		'state' => 'ok',
+		'text'  => '',
+	];
+
+	if ( 'production' !== $facts['environment'] ) {
+		$item['state'] = 'info';
+		/* translators: %s: environment type, such as staging. */
+		$item['text'] = sprintf( __( 'Off: this is a %s site, and counting runs only on production. Zones still fill.', 'freewp-flight' ), $facts['environment'] );
+		return $item;
+	}
+
+	if ( ! $facts['counting_switch'] ) {
+		$item['state'] = 'warning';
+		$item['text']  = __( 'Off: the counting switch is off. Zones still fill and nothing is counted. Turn it on with: wp flight counting on', 'freewp-flight' );
+		return $item;
+	}
+
+	if ( version_compare( $facts['data_version'], Counting\INSTALLED_IN, '<' ) ) {
+		$item['state'] = 'warning';
+		$item['text']  = __( 'Waiting: counting starts once wp flight deploy has made its tables. Zones still fill.', 'freewp-flight' );
+		return $item;
+	}
+
+	/* translators: 1: served impressions, 2: viewable impressions, 3: clicks, 4: refused messages. */
+	$item['text'] = sprintf( __( 'On. Today: %1$d served, %2$d viewable, %3$d clicks, %4$d refused.', 'freewp-flight' ), $facts['today']['served'], $facts['today']['seen'], $facts['today']['clicks'], $facts['today']['refused'] );
+
+	return $item;
 }
 
 /**

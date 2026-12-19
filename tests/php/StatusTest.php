@@ -21,8 +21,8 @@ final class StatusTest extends TestCase {
 	 */
 	private function facts(): array {
 		return [
-			'version'       => '0.1.0',
-			'data_version'  => '0.1.0',
+			'version'       => '0.6.0',
+			'data_version'  => '0.6.0',
 			'upgrade_error' => '',
 			'blockstudio'   => '7.7.15',
 			'meta_box'      => '5.10.0',
@@ -36,6 +36,13 @@ final class StatusTest extends TestCase {
 			'manifest_built'   => 1_800_000_000,
 			'manifest_flights' => 2,
 			'now'              => 1_800_000_300,
+			'counting_switch'  => true,
+			'today'            => [
+				'served'  => 120,
+				'seen'    => 80,
+				'clicks'  => 3,
+				'refused' => 2,
+			],
 		];
 	}
 
@@ -55,7 +62,7 @@ final class StatusTest extends TestCase {
 
 	public function test_lines_come_in_a_fixed_order(): void {
 		$this->assertSame(
-			[ 'version', 'data', 'blockstudio', 'meta_box', 'running', 'zones', 'flights', 'orders', 'manifest', 'environment', 'object_cache' ],
+			[ 'version', 'data', 'blockstudio', 'meta_box', 'running', 'zones', 'flights', 'orders', 'manifest', 'counting', 'environment', 'object_cache' ],
 			array_column( Status\items( $this->facts() ), 'key' )
 		);
 	}
@@ -84,6 +91,31 @@ final class StatusTest extends TestCase {
 		$this->assertSame( 'warning', $items['running']['state'] );
 	}
 
+	public function test_counting_says_on_with_todays_numbers_or_off_and_why(): void {
+		$facts = $this->facts();
+		$on    = $this->by_key( $facts )['counting'];
+		$this->assertSame( 'ok', $on['state'] );
+		$this->assertStringContainsString( '120 served, 80 viewable, 3 clicks, 2 refused', $on['text'] );
+
+		$facts['counting_switch'] = false;
+		$off                      = $this->by_key( $facts )['counting'];
+		$this->assertSame( 'warning', $off['state'] );
+		$this->assertStringContainsString( 'counting switch is off', $off['text'] );
+
+		$facts['environment'] = 'staging';
+		$staging              = $this->by_key( $facts )['counting'];
+		$this->assertSame( 'info', $staging['state'] );
+		$this->assertStringContainsString( 'only on production', $staging['text'] );
+	}
+
+	public function test_counting_waits_for_the_upgrade_that_makes_its_tables(): void {
+		$facts                 = $this->facts();
+		$facts['data_version'] = '0.5.2';
+		$waiting               = $this->by_key( $facts )['counting'];
+		$this->assertSame( 'warning', $waiting['state'] );
+		$this->assertStringContainsString( 'wp flight deploy', $waiting['text'] );
+	}
+
 	public function test_only_production_counts(): void {
 		$this->assertStringContainsString( 'may be counted', $this->by_key( $this->facts() )['environment']['text'] );
 
@@ -104,7 +136,7 @@ final class StatusTest extends TestCase {
 		$item = Status\data_item( $this->facts() );
 
 		$this->assertSame( 'ok', $item['state'] );
-		$this->assertSame( 'Up to date (0.1.0)', $item['text'] );
+		$this->assertSame( 'Up to date (0.6.0)', $item['text'] );
 	}
 
 	public function test_data_never_upgraded_asks_for_the_deploy_command(): void {
@@ -118,14 +150,14 @@ final class StatusTest extends TestCase {
 
 	public function test_data_behind_the_code_is_a_warning(): void {
 		$facts            = $this->facts();
-		$facts['version'] = '0.2.0';
+		$facts['version'] = '0.7.0';
 
 		$this->assertSame( 'warning', Status\data_item( $facts )['state'] );
 	}
 
 	public function test_data_ahead_after_a_rollback_is_fine(): void {
 		$facts                 = $this->facts();
-		$facts['data_version'] = '0.2.0';
+		$facts['data_version'] = '0.7.0';
 		$item                  = Status\data_item( $facts );
 
 		$this->assertSame( 'ok', $item['state'] );

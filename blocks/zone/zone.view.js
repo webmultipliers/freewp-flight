@@ -3,12 +3,18 @@
  *
  * The page holds empty zones and is the same for every visitor. This reads
  * the manifest once, decides what each zone shows, and writes it in as
- * text. Nothing is stored on the reader's device and nothing is sent
- * anywhere: counting arrives in a later version.
+ * text. Nothing is stored on the reader's device.
  *
- * decide() and its helpers are exported and pure, so they are tested with
- * the time and the random draw fixed (tests/js). The rest runs only in a
- * browser.
+ * While the manifest's counting switch is on it also counts: one short
+ * message to Flight's counting address when a creative is drawn (served),
+ * when at least half of it has been in view in a visible tab for a second
+ * (seen), and when its link is followed (click). A message names the
+ * flight, the zone, the target, its kind, the manifest key and a random
+ * number made for this page view, and nothing about the reader.
+ *
+ * decide(), kindsFor() and their helpers are exported and pure, so they
+ * are tested with the time and the random draw fixed (tests/js). The rest
+ * runs only in a browser.
  */
 
 /** The manifest version this script reads. Any other closes the zones. */
@@ -149,6 +155,91 @@ export function clockOffset( date, age, now ) {
 	return sent + ( Number.isNaN( held ) ? 0 : held * 1000 ) - now;
 }
 
+/** How long at least half a creative must stay in view to count as seen. */
+export const SEEN_AFTER = 1000;
+
+/** How much of a creative must be in view. */
+export const SEEN_SHARE = 0.5;
+
+/** A second click on one flight inside this long is ignored. */
+export const CLICK_GAP = 10000;
+
+/**
+ * The counting address, worked out from the manifest's: both sit under the
+ * site's REST root, whichever form its addresses take.
+ *
+ * @param {string} source The manifest's address.
+ * @return {string} The counting address, or '' when the source isn't the manifest's.
+ */
+export function countAddress( source ) {
+	const route = 'freewp-flight/v1/manifest';
+	const url = new URL( source );
+	const query = url.searchParams.get( 'rest_route' );
+	if ( query && query.replace( /^\/|\/$/g, '' ) === route ) {
+		url.searchParams.set( 'rest_route', '/blockstudio/v1/fn/freewp-flight/zone/count' );
+		return url.toString();
+	}
+	const path = url.pathname.replace( /\/$/, '' );
+	if ( ! path.endsWith( `/${ route }` ) ) {
+		return '';
+	}
+	url.pathname = `${ path.slice( 0, -route.length ) }blockstudio/v1/fn/freewp-flight/zone/count`;
+	return url.toString();
+}
+
+/**
+ * What to send for something that happened to a flight on this page view,
+ * so a flight is served and seen once, a click before the one-second rule
+ * still counts its view, and a second click inside ten seconds is ignored.
+ *
+ * @param {{served: boolean, seen: boolean, clicked: number}} state What this page view has sent for the flight; changed in place.
+ * @param {string}                                            event served, seen or click.
+ * @param {number}                                            now   The time, in milliseconds.
+ * @return {Array<string>} The kinds to send in one message; empty for nothing.
+ */
+export function kindsFor( state, event, now ) {
+	if ( event === 'served' ) {
+		if ( state.served ) {
+			return [];
+		}
+		state.served = true;
+		return [ 'served' ];
+	}
+	if ( ! state.served ) {
+		return [];
+	}
+	if ( event === 'seen' ) {
+		if ( state.seen ) {
+			return [];
+		}
+		state.seen = true;
+		return [ 'seen' ];
+	}
+	if ( event === 'click' ) {
+		if ( state.clicked && now - state.clicked < CLICK_GAP ) {
+			return [];
+		}
+		state.clicked = now;
+		if ( state.seen ) {
+			return [ 'click' ];
+		}
+		state.seen = true;
+		return [ 'seen', 'click' ];
+	}
+	return [];
+}
+
+/**
+ * A page view's one-time number: random, made in the page, tied to nothing.
+ *
+ * @param {Function} fill Fills a byte array with random values.
+ * @return {string} 32 hex characters.
+ */
+export function viewNumber( fill ) {
+	const bytes = fill( new Uint8Array( 16 ) );
+	return Array.from( bytes, ( byte ) => byte.toString( 16 ).padStart( 2, '0' ) ).join( '' );
+}
+
 /** Whether an address is a web address: the only kind a link may carry. */
 export function isWebAddress( address ) {
 	return typeof address === 'string' && /^https?:\/\/[^\s]+$/i.test( address );
@@ -161,6 +252,8 @@ const page = {
 	byMinute: false,
 	loading: null,
 	shown: new Set(),
+	view: '',
+	sent: new Map(),
 };
 
 /**
@@ -218,7 +311,7 @@ function manifest( source ) {
  * Tell the page what happened, as an event the theme can listen to.
  *
  * @param {Element} zone   The zone.
- * @param {string}  name   filled or click.
+ * @param {string}  name   filled, seen or click.
  * @param {Object}  flight The flight.
  */
 function announce( zone, name, flight ) {
@@ -228,6 +321,107 @@ function announce( zone, name, flight ) {
 			detail: { flight: flight.id, zone: flight.zone, target: zone.dataset.flightTarget, sponsor: flight.sponsor },
 		} )
 	);
+}
+
+/**
+ * Count something that happened to a flight: one short message to the
+ * counting address, sent so it survives the page being left. Nothing is
+ * sent while the manifest's counting switch is off.
+ *
+ * @param {Element} zone   The zone.
+ * @param {Object}  flight The flight.
+ * @param {string}  event  served, seen or click.
+ */
+function count( zone, flight, event ) {
+	if ( ! page.sent.has( flight.id ) ) {
+		page.sent.set( flight.id, { served: false, seen: false, clicked: 0 } );
+	}
+	const kinds = kindsFor( page.sent.get( flight.id ), event, Date.now() );
+	const list = page.manifest;
+	if ( ! kinds.length || ! list || list.count !== true || typeof list.key !== 'string' ) {
+		return;
+	}
+
+	let address = '';
+	try {
+		address = countAddress( zone.dataset.flightSource );
+	} catch {
+		return;
+	}
+	if ( ! address ) {
+		return;
+	}
+
+	page.view = page.view || viewNumber( ( bytes ) => crypto.getRandomValues( bytes ) );
+	const body = JSON.stringify( {
+		params: { f: flight.id, z: flight.zone, t: zone.dataset.flightTarget, k: kinds, key: list.key, n: page.view },
+	} );
+
+	try {
+		fetch( address, {
+			method: 'POST',
+			keepalive: true,
+			credentials: 'omit',
+			headers: { 'Content-Type': 'application/json' },
+			body,
+		} ).catch( () => {} );
+	} catch {
+		navigator.sendBeacon?.( address, new Blob( [ body ], { type: 'application/json' } ) );
+	}
+}
+
+/**
+ * Watch a filled zone until its creative has been seen: at least half of
+ * it in view, in a visible tab, for one continuous second. Then stop.
+ *
+ * @param {Element} zone   The zone.
+ * @param {Object}  flight The flight.
+ */
+function watch( zone, flight ) {
+	if ( typeof IntersectionObserver === 'undefined' ) {
+		return;
+	}
+
+	let inView = false;
+	let timer = 0;
+	const stop = () => {
+		clearTimeout( timer );
+		timer = 0;
+	};
+	const done = () => {
+		stop();
+		observer.disconnect();
+		document.removeEventListener( 'visibilitychange', check );
+		zone.dataset.flightSeen = '';
+		announce( zone, 'seen', flight );
+		count( zone, flight, 'seen' );
+	};
+	function check() {
+		if ( inView && document.visibilityState === 'visible' ) {
+			timer = timer || setTimeout( done, SEEN_AFTER );
+		} else {
+			stop();
+		}
+	}
+	const observer = new IntersectionObserver(
+		( entries ) => {
+			inView = entries[ entries.length - 1 ].intersectionRatio >= SEEN_SHARE;
+			check();
+		},
+		{ threshold: [ SEEN_SHARE ] }
+	);
+
+	// A click before the second is up settles it: count() sends seen with the click.
+	zone.addEventListener( 'flight:click', () => {
+		if ( ! ( 'flightSeen' in zone.dataset ) ) {
+			stop();
+			observer.disconnect();
+			document.removeEventListener( 'visibilitychange', check );
+			zone.dataset.flightSeen = '';
+		}
+	} );
+	document.addEventListener( 'visibilitychange', check );
+	observer.observe( zone );
 }
 
 /** Close a zone: nothing can be shown in it. */
@@ -263,7 +457,16 @@ function draw( zone, flight ) {
 		if ( isWebAddress( fields.url ) ) {
 			link.href = fields.url;
 			link.rel = 'sponsored nofollow noopener';
-			link.addEventListener( 'click', () => announce( zone, 'click', flight ) );
+			const followed = ( event ) => {
+				// A click, the keyboard, or the middle button: the ways a link is followed.
+				if ( event.type === 'auxclick' && event.button !== 1 ) {
+					return;
+				}
+				announce( zone, 'click', flight );
+				count( zone, flight, 'click' );
+			};
+			link.addEventListener( 'click', followed );
+			link.addEventListener( 'auxclick', followed );
 		} else {
 			link.removeAttribute( 'href' );
 		}
@@ -302,6 +505,8 @@ async function fill( zone ) {
 
 	page.shown.add( flight.creative );
 	announce( zone, 'filled', flight );
+	count( zone, flight, 'served' );
+	watch( zone, flight );
 }
 
 /** Fill the zones under a node, and the node itself when it is one. */

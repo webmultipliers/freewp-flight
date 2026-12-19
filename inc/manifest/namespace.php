@@ -19,6 +19,7 @@ namespace Freewp\Flight\Manifest;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Freewp\Flight\Counting;
 use Freewp\Flight\Creative;
 use Freewp\Flight\Dependencies;
 use Freewp\Flight\Orders;
@@ -243,12 +244,31 @@ function entries( array $flights, array $creatives, array $zones, array $targets
 
 /**
  * The manifest key: says how recent a manifest is, to the server that built
- * it. Derived from the build time and a site secret, never stored on its own.
+ * it. It is the build time and a signature of it made with a site secret,
+ * so the server can check a key without storing any. Because the manifest
+ * is public, a key proves recency and nothing more.
  *
  * @param int $built When the manifest was built.
  */
 function key( int $built ): string {
-	return substr( hash_hmac( 'sha256', 'flight-manifest-' . $built, wp_salt( 'auth' ) ), 0, 12 );
+	return base_convert( (string) $built, 10, 36 ) . '.' . substr( hash_hmac( 'sha256', 'flight-manifest-' . $built, wp_salt( 'auth' ) ), 0, 10 );
+}
+
+/**
+ * When the manifest a key came from was built, or null for a key this site
+ * never made.
+ *
+ * @param string $key A manifest key.
+ */
+function built_of( string $key ): ?int {
+	$parts = explode( '.', $key );
+	if ( 2 !== count( $parts ) || 1 !== preg_match( '/^[a-z0-9]{1,13}$/', $parts[0] ) ) {
+		return null;
+	}
+
+	$built = (int) base_convert( $parts[0], 36, 10 );
+
+	return $built > 0 && hash_equals( key( $built ), $key ) ? $built : null;
 }
 
 /**
@@ -299,8 +319,8 @@ function build( int $now ): array {
 		'v'       => FORMAT,
 		'built'   => $now,
 		'key'     => key( $now ),
-		// Counting arrives in a later version; until then the script sends nothing.
-		'count'   => false,
+		// The counting switch: false tells the script to fill zones and send nothing.
+		'count'   => Counting\on(),
 		'flights' => entries( $flights, $creatives, Zones\all(), Schedule\targets(), wp_timezone(), $now ),
 	];
 }

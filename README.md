@@ -36,6 +36,9 @@ manifest, prints the status line, and fails when something Flight needs is missi
 any number of times. A pull request that needs anything more lists it in
 its changelog entry.
 
+`wp flight counting off` stops counting on production (`on` starts it
+again); counting never runs on other environments.
+
 `wp flight status` prints the status line on its own; Flight > Overview in
 wp-admin shows the same.
 
