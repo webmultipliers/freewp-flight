@@ -68,6 +68,9 @@ test( 'signed-out visitors can not open the Flight screen', async ( { page } ) =
 } );
 
 test( 'with Flight off the page still works: no zone, no script, no scheduled job', async ( { page } ) => {
+	// Counting isn't checked here: a count sent from the first page could
+	// arrive while Flight is being switched off.
+	await page.route( /blockstudio(\/|%2F)v1(\/|%2F)fn(\/|%2F)freewp-flight/, ( route ) => route.abort() );
 	await page.goto( '/' );
 	await expect( page.locator( '[data-flight-zone]' ) ).toHaveCount( 2 );
 

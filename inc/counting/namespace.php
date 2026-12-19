@@ -22,6 +22,7 @@
 
 namespace Freewp\Flight\Counting;
 
+use Freewp\Flight\Dependencies;
 use Freewp\Flight\Manifest;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
@@ -124,10 +125,12 @@ function bootstrap(): void {
 }
 
 /**
- * Whether messages are counted here and now: production, and the switch on.
+ * Whether messages are counted here and now: production, the switch on,
+ * the tables made, and everything Flight needs present (without Meta Box
+ * Flight's records aren't registered, so nothing can be checked).
  */
 function on(): bool {
-	return 'production' === wp_get_environment_type() && switched_on() && ready();
+	return 'production' === wp_get_environment_type() && switched_on() && ready() && Dependencies\ready();
 }
 
 /**
