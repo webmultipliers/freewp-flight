@@ -47,4 +47,10 @@ if ( null === $freewp_flight_zone ) {
 		</span>
 	</template>
 	<?php endif; ?>
+	<?php if ( in_array( 'custom', $freewp_flight_zone['formats'], true ) ) : ?>
+	<template data-flight-format="custom">
+		<span class="flight-zone__label"><?php echo esc_html( $freewp_flight_zone['label'] ); ?></span>
+		<div class="flight-zone__custom" data-flight-slot></div>
+	</template>
+	<?php endif; ?>
 <?php echo $freewp_flight_zone['landmark'] ? '</aside>' : '</div>'; ?>

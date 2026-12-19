@@ -73,7 +73,7 @@
 			} );
 			return { kind: 'standard', format, fields };
 		}
-		return { kind: 'custom', format: '', fields: {} };
+		return { kind: 'custom', format: 'custom', fields: {} };
 	}
 
 	/**
@@ -89,7 +89,8 @@
 			return [ __( 'The creative is empty: add a text ad or an image ad.', 'freewp-flight' ) ];
 		}
 		if ( 'custom' === creative.kind ) {
-			return [ __( "This is a custom creative: the canvas holds something other than exactly one format block. Custom creatives are served from a later version of Flight, so for now it can't fly.", 'freewp-flight' ) ];
+			// What a custom creative serves is decided when it is saved; the list says what is wrong then.
+			return [];
 		}
 		const found = [];
 		const optional = settings.optional[ creative.format ] || [];

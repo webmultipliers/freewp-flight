@@ -288,6 +288,30 @@ final class ManifestTest extends TestCase {
 		$this->assertSame( 'format', Manifest\verdict( $this->flight(), $creative, self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) ) );
 	}
 
+	public function test_a_custom_creative_carries_its_html_in_place_of_fields(): void {
+		$zones                                   = self::ZONES;
+		$zones['category-header']['formats'][] = 'custom';
+		$creative                                = $this->creative(
+			[
+				'kind'   => 'custom',
+				'format' => 'custom',
+				'fields' => [],
+				'html'   => '<p>Spring <a href="https://kinsta.com/" rel="sponsored nofollow noopener">hosting</a></p>',
+			]
+		);
+		$entries = Manifest\entries( [ $this->flight() ], [ 381 => $creative ], $zones, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
+
+		$this->assertCount( 1, $entries );
+		$this->assertSame( 'custom', $entries[0]['format'] );
+		$this->assertSame( $creative['html'], $entries[0]['html'] ?? null );
+		$this->assertArrayNotHasKey( 'fields', $entries[0] );
+
+		// Only in a zone that takes custom creatives, and only with something to serve.
+		$this->assertSame( 'format', Manifest\verdict( $this->flight(), $creative, self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) ) );
+		$creative['html'] = '';
+		$this->assertSame( 'kind', Manifest\verdict( $this->flight(), $creative, $zones, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) ) );
+	}
+
 	public function test_flights_that_can_not_show_are_not_listed(): void {
 		$flights = [
 			$this->flight( [ 'id' => 1 ] ),

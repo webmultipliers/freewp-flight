@@ -39,7 +39,7 @@ function register_zones(): void {
 		[
 			'label'   => 'Test footer',
 			'target'  => 'none',
-			'formats' => [ 'text', 'image' ],
+			'formats' => [ 'text', 'image', 'custom' ],
 		]
 	);
 }

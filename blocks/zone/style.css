@@ -73,3 +73,14 @@
 .flight-zone__title {
 	font-weight: 600;
 }
+
+/* A custom creative: built on the canvas, laid out in one frame. */
+.flight-zone__custom {
+	flex: 1 1 100%;
+	min-width: 0;
+}
+
+.flight-zone__custom img {
+	max-width: 100%;
+	height: auto;
+}

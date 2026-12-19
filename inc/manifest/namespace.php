@@ -134,7 +134,7 @@ function window( string $starts, string $ends, DateTimeZone $zone ): ?array {
  * listed. Pure.
  *
  * @param flight_array $flight The flight.
- * @param array{kind: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>, sponsors: list<array{slug: string, name: string}>}|null $creative What its creative holds, and its sponsors.
+ * @param array{kind: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>, html?: string, sponsors: list<array{slug: string, name: string}>}|null $creative What its creative holds, and its sponsors.
  * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones Registered zones by slug.
  * @param array<int, string> $targets Taxonomy of each term a flight may name, by term ID.
  * @param DateTimeZone       $zone    The site's time zone.
@@ -178,7 +178,8 @@ function verdict( array $flight, ?array $creative, array $zones, array $targets,
 		return 'later';
 	}
 
-	if ( null === $creative || 'standard' !== $creative['kind'] ) {
+	// A standard creative, or a custom one with something left to serve.
+	if ( null === $creative || ! ( 'standard' === $creative['kind'] || ( 'custom' === $creative['kind'] && '' !== ( $creative['html'] ?? '' ) ) ) ) {
 		return 'kind';
 	}
 	if ( ! in_array( $creative['format'], $zones[ $flight['zone'] ]['formats'], true ) ) {
@@ -198,12 +199,12 @@ function verdict( array $flight, ?array $creative, array $zones, array $targets,
  * address: the saved content is never changed.
  *
  * @param list<flight_array> $flights Every flight.
- * @param array<int, array{kind: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>, sponsors: list<array{slug: string, name: string}>}> $creatives What each creative holds and its sponsors, by creative ID.
+ * @param array<int, array{kind: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>, html?: string, sponsors: list<array{slug: string, name: string}>}> $creatives What each creative holds and its sponsors, by creative ID.
  * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones Registered zones by slug.
  * @param array<int, string> $targets Taxonomy of each term a flight may name, by term ID.
  * @param DateTimeZone       $zone    The site's time zone.
  * @param int                $now     Unix time.
- * @return list<array{id: int, zone: string, target: int|string, from: int, to: int, tier: string, weight: int, creative: int, sponsor: string, name: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>}>
+ * @return list<array{id: int, zone: string, target: int|string, from: int, to: int, tier: string, weight: int, creative: int, sponsor: string, name: string, format: string, fields?: array<string, string>, html?: string, images?: array<string, array{src: string, width: int, height: int, alt: string}>}>
  */
 function entries( array $flights, array $creatives, array $zones, array $targets, DateTimeZone $zone, int $now ): array {
 	$entries = [];
@@ -227,8 +228,13 @@ function entries( array $flights, array $creatives, array $zones, array $targets
 			'sponsor'     => $creative['sponsors'][0]['slug'],
 			'name'        => $creative['sponsors'][0]['name'],
 			'format'      => $creative['format'],
-			'fields'      => Creative\served( $creative['fields'] ),
 		];
+		// A custom creative carries its prepared HTML in place of fields.
+		if ( 'custom' === $creative['kind'] ) {
+			$entry['html'] = $creative['html'] ?? '';
+		} else {
+			$entry['fields'] = Creative\served( $creative['fields'] );
+		}
 		// The images, for the image ad: address, size and alternative text.
 		if ( [] !== ( $creative['images'] ?? [] ) ) {
 			$entry['images'] = $creative['images'];
@@ -272,7 +278,7 @@ function built_of( string $key ): ?int {
  * What a creative holds and its sponsors, as entries() reads them.
  *
  * @param int $message_id The creative.
- * @return array{kind: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>, sponsors: list<array{slug: string, name: string}>}|null
+ * @return array{kind: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>, html?: string, sponsors: list<array{slug: string, name: string}>}|null
  */
 function creative( int $message_id ): ?array {
 	$post = get_post( $message_id );

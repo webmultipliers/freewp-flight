@@ -4,8 +4,8 @@
  *
  * A canvas holding exactly one format block and nothing else is a standard
  * creative, served as that format's fields (and, for the image ad, its
- * images from the media library). Anything else is custom (served from a
- * later version). The format blocks live in blocks/, and Blockstudio
+ * images from the media library). Anything else is custom: Custom\ prepares
+ * its HTML when it is saved. The format blocks live in blocks/, and Blockstudio
  * registers them from there.
  *
  * read() and problems() decide; they are pure. The rest wires them into
@@ -19,6 +19,12 @@ namespace Freewp\Flight\Creative;
 
 use Freewp\Flight;
 use Freewp\Flight\Records;
+
+/**
+ * The post meta key holding a custom creative's prepared HTML, the HTML
+ * the manifest serves. Permanent.
+ */
+const HTML = 'flight_html';
 
 /**
  * Each format's fields and their limits in characters; 0 is no limit.
@@ -81,8 +87,9 @@ const SHAPE_SLACK = 0.02;
  */
 function title( string $format ): string {
 	$titles = [
-		'text'  => __( 'Text ad', 'freewp-flight' ),
-		'image' => __( 'Image ad', 'freewp-flight' ),
+		'text'   => __( 'Text ad', 'freewp-flight' ),
+		'image'  => __( 'Image ad', 'freewp-flight' ),
+		'custom' => __( 'Custom creative', 'freewp-flight' ),
 	];
 	return $titles[ $format ] ?? $format;
 }
@@ -145,8 +152,8 @@ function starting_layout( array $args, string $post_type ): array {
 }
 
 /**
- * The blocks a creative's canvas takes. Until custom creatives are
- * served, that is the format blocks only.
+ * The blocks a creative's canvas takes: the format blocks, and the blocks a
+ * custom creative is built from.
  *
  * @param bool|string[]            $allowed What WordPress would allow.
  * @param \WP_Block_Editor_Context $context Where the editor is.
@@ -154,7 +161,7 @@ function starting_layout( array $args, string $post_type ): array {
  */
 function allowed_blocks( bool|array $allowed, \WP_Block_Editor_Context $context ): bool|array {
 	if ( $context->post instanceof \WP_Post && Records\CREATIVE === $context->post->post_type ) {
-		return array_keys( format_blocks() );
+		return array_merge( array_keys( format_blocks() ), Custom\BLOCKS );
 	}
 	return $allowed;
 }
@@ -290,7 +297,7 @@ function read( array $blocks ): array {
 
 	return [
 		'kind'   => 'custom',
-		'format' => '',
+		'format' => 'custom',
 		'fields' => [],
 	];
 }
@@ -346,7 +353,7 @@ function problems( array $creative ): array {
 		return [ __( 'The creative is empty: add a text ad or an image ad.', 'freewp-flight' ) ];
 	}
 	if ( 'custom' === $creative['kind'] ) {
-		return [ __( 'This is a custom creative: the canvas holds something other than exactly one format block. Custom creatives are served from a later version of Flight, so for now it can\'t fly.', 'freewp-flight' ) ];
+		return [];
 	}
 
 	$problems = [];
@@ -458,12 +465,37 @@ function images( array $fields ): array {
  * What a creative holds, read from its saved content, with its images.
  *
  * @param \WP_Post $post The creative.
- * @return array{kind: string, format: string, fields: array<string, string>, images: array<string, array{src: string, width: int, height: int, alt: string}>}
+ * @return array{kind: string, format: string, fields: array<string, string>, images: array<string, array{src: string, width: int, height: int, alt: string}>, html: string}
  */
 function of_post( \WP_Post $post ): array {
 	$creative = read( parse_blocks( $post->post_content ) );
+	$html     = 'custom' === $creative['kind'] ? get_post_meta( $post->ID, HTML, true ) : '';
 
-	return $creative + [ 'images' => images( $creative['fields'] ) ];
+	return $creative + [
+		'images' => images( $creative['fields'] ),
+		'html'   => is_string( $html ) ? $html : '',
+	];
+}
+
+/**
+ * What is wrong with a custom creative beyond its content: nothing left
+ * once it is cleaned, or flights in more than one zone. Pure.
+ *
+ * @param string       $html  Its prepared HTML.
+ * @param string[]     $zones The zone of each of its flights.
+ * @return list<string>
+ */
+function custom_problems( string $html, array $zones ): array {
+	$problems = [];
+	if ( '' === trim( wp_strip_all_tags( $html ) ) && ! str_contains( $html, '<img' ) ) {
+		$problems[] = __( 'Nothing in this custom creative is left once it is cleaned for serving, so it shows nothing.', 'freewp-flight' );
+	}
+	$zones = array_values( array_unique( $zones ) );
+	if ( count( $zones ) > 1 ) {
+		/* translators: %s: zone slugs. */
+		$problems[] = sprintf( __( 'A custom creative is made for one zone, but its flights are in %s. Make a creative for each zone.', 'freewp-flight' ), implode( ', ', $zones ) );
+	}
+	return $problems;
 }
 
 /**
@@ -473,8 +505,12 @@ function of_post( \WP_Post $post ): array {
  * @return list<string>
  */
 function post_problems( \WP_Post $post ): array {
-	$problems = problems( of_post( $post ) );
-	$terms    = get_the_terms( $post->ID, Records\BRAND );
+	$creative = of_post( $post );
+	$problems = problems( $creative );
+	if ( 'custom' === $creative['kind'] ) {
+		$problems = array_merge( $problems, custom_problems( $creative['html'], array_column( Flight\Preview\aims( $post->ID ), 'zone' ) ) );
+	}
+	$terms = get_the_terms( $post->ID, Records\BRAND );
 	if ( ! is_array( $terms ) || 1 !== count( $terms ) ) {
 		$problems[] = __( 'A creative is filed under exactly one sponsor.', 'freewp-flight' );
 	}

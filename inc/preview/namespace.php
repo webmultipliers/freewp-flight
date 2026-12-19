@@ -154,11 +154,11 @@ function days( mixed $value ): int {
  *
  * Fields and images are what the manifest would carry (Creative\served()).
  *
- * @param array{kind: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>} $creative What the creative holds.
+ * @param array{kind: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>, html?: string} $creative What the creative holds.
  * @param string                                                             $sponsor  Its sponsor's name.
  * @param list<array{zone: string, target: string}>                          $flights  Where its flights are aimed, whatever their dates and states.
  * @param array<string, string>                                              $notes    The banner's wording: scheduled, unscheduled, elsewhere.
- * @return array{ok: true, format: string, sponsor: string, fields: array<string, string>, images: array<string, array{src: string, width: int, height: int, alt: string}>, flights: list<array{zone: string, target: string}>, notes: array<string, string>}
+ * @return array{ok: true, format: string, sponsor: string, fields: array<string, string>, images: array<string, array{src: string, width: int, height: int, alt: string}>, html: string, flights: list<array{zone: string, target: string}>, notes: array<string, string>}
  */
 function answer( array $creative, string $sponsor, array $flights, array $notes ): array {
 	return [
@@ -167,6 +167,7 @@ function answer( array $creative, string $sponsor, array $flights, array $notes 
 		'sponsor' => $sponsor,
 		'fields'  => Creative\served( $creative['fields'] ),
 		'images'  => $creative['images'] ?? [],
+		'html'    => $creative['html'] ?? '',
 		'flights' => $flights,
 		'notes'   => $notes,
 	];
@@ -407,7 +408,7 @@ function receive( array $params ): array {
 	}
 
 	$creative = Manifest\creative( $post->ID );
-	if ( null === $creative || 'standard' !== $creative['kind'] ) {
+	if ( null === $creative || 'empty' === $creative['kind'] ) {
 		return [
 			'ok'   => false,
 			'note' => $notes['closed'],

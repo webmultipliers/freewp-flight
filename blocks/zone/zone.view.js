@@ -621,6 +621,122 @@ function close( zone ) {
 }
 
 /**
+ * The tags and attributes a custom creative may hold. The server keeps
+ * only these when it prepares one (Creative\Custom\ALLOWED); the script
+ * checks again before anything reaches the page. Change both.
+ */
+export const CUSTOM_TAGS = {
+	P: [ 'class' ],
+	H2: [ 'class' ],
+	H3: [ 'class' ],
+	H4: [ 'class' ],
+	STRONG: [],
+	EM: [],
+	BR: [],
+	SPAN: [ 'class' ],
+	DIV: [ 'class' ],
+	FIGURE: [ 'class' ],
+	FIGCAPTION: [ 'class' ],
+	IMG: [ 'src', 'alt', 'width', 'height', 'class' ],
+	A: [ 'href', 'class' ],
+};
+
+/**
+ * A clean copy of a parsed custom creative: allowed elements rebuilt one by
+ * one with only their allowed attributes, text as text. Anything else is
+ * left out with what it holds; an image without a web address is left out,
+ * and a link without one loses its address.
+ *
+ * @param {Node}     source The parsed creative (inert: from DOMParser).
+ * @param {Document} doc    The document to build in.
+ * @return {DocumentFragment} The copy.
+ */
+export function cleanCopy( source, doc ) {
+	const out = doc.createDocumentFragment();
+	for ( const child of source.childNodes ) {
+		if ( child.nodeType === 3 ) {
+			out.append( doc.createTextNode( child.textContent ) );
+			continue;
+		}
+		const allowed = child.nodeType === 1 ? CUSTOM_TAGS[ child.tagName ] : undefined;
+		if ( ! allowed ) {
+			continue;
+		}
+		if ( child.tagName === 'IMG' && ! isWebAddress( child.getAttribute( 'src' ) ) ) {
+			continue;
+		}
+		const copy = doc.createElement( child.tagName.toLowerCase() );
+		for ( const name of allowed ) {
+			const value = child.getAttribute( name );
+			if ( value !== null && ! ( name === 'href' && ! isWebAddress( value ) ) ) {
+				copy.setAttribute( name, value );
+			}
+		}
+		copy.append( cleanCopy( child, doc ) );
+		out.append( copy );
+	}
+	return out;
+}
+
+/**
+ * Point a link at the sponsor, marked sponsored, and count it when it is
+ * followed; or take its address away when there is no web address.
+ *
+ * @param {HTMLAnchorElement} link    The link.
+ * @param {*}                 url     Where it goes.
+ * @param {Element}           zone    The zone.
+ * @param {Object}            flight  The flight.
+ * @param {boolean}           preview Whether this is a preview.
+ */
+function wire( link, url, zone, flight, preview ) {
+	if ( ! isWebAddress( url ) ) {
+		link.removeAttribute( 'href' );
+		return;
+	}
+	link.href = url;
+	link.rel = 'sponsored nofollow noopener';
+	if ( preview ) {
+		link.rel += ' noreferrer';
+		link.referrerPolicy = 'no-referrer';
+		return;
+	}
+	const followed = ( event ) => {
+		// A click, the keyboard, or the middle button: the ways a link is followed.
+		if ( event.type === 'auxclick' && event.button !== 1 ) {
+			return;
+		}
+		announce( zone, 'click', flight );
+		count( zone, flight, 'click' );
+	};
+	link.addEventListener( 'click', followed );
+	link.addEventListener( 'auxclick', followed );
+}
+
+/**
+ * Put a custom creative into its zone's frame: its HTML parsed inertly,
+ * copied through cleanCopy(), and every link wired as a click for its
+ * flight.
+ *
+ * @param {DocumentFragment} content The zone's custom style, cloned.
+ * @param {Element}          zone    The zone.
+ * @param {Object}           flight  The flight, or in a preview the creative.
+ * @param {boolean}          preview Whether this is a preview.
+ * @return {boolean} Whether the style has a slot for it.
+ */
+function placeCustom( content, zone, flight, preview ) {
+	const slot = content.querySelector( '[data-flight-slot]' );
+	if ( ! slot || typeof flight.html !== 'string' || flight.html === '' ) {
+		return false;
+	}
+	const parsed = new DOMParser().parseFromString( flight.html, 'text/html' );
+	slot.append( cleanCopy( parsed.body, document ) );
+	for ( const link of slot.querySelectorAll( 'a' ) ) {
+		wire( link, link.getAttribute( 'href' ), zone, flight, preview );
+	}
+	return true;
+}
+
+/**
  * Write a flight into a zone's style for its format, as text.
  *
  * In a preview nothing is counted or announced, and following the link
@@ -639,6 +755,9 @@ function draw( zone, flight, preview = false ) {
 
 	const fields = flight.fields || {};
 	const content = style.content.cloneNode( true );
+	if ( flight.format === 'custom' && ! placeCustom( content, zone, flight, preview ) ) {
+		return false;
+	}
 	for ( const slot of content.querySelectorAll( 'img[data-flight]' ) ) {
 		placeImage( slot, ( flight.images || {} )[ slot.dataset.flight ] );
 	}
@@ -651,27 +770,7 @@ function draw( zone, flight, preview = false ) {
 		slot.textContent = value;
 	}
 	for ( const link of content.querySelectorAll( 'a[data-flight], a[data-flight-link]' ) ) {
-		if ( isWebAddress( fields.url ) ) {
-			link.href = fields.url;
-			link.rel = 'sponsored nofollow noopener';
-			if ( preview ) {
-				link.rel += ' noreferrer';
-				link.referrerPolicy = 'no-referrer';
-				continue;
-			}
-			const followed = ( event ) => {
-				// A click, the keyboard, or the middle button: the ways a link is followed.
-				if ( event.type === 'auxclick' && event.button !== 1 ) {
-					return;
-				}
-				announce( zone, 'click', flight );
-				count( zone, flight, 'click' );
-			};
-			link.addEventListener( 'click', followed );
-			link.addEventListener( 'auxclick', followed );
-		} else {
-			link.removeAttribute( 'href' );
-		}
+		wire( link, fields.url, zone, flight, preview );
 	}
 
 	// Marked, so the inspector can take out what was drawn and nothing else.
@@ -763,7 +862,7 @@ function fillPreview( zone, answer ) {
 	const here = zones.map( ( one ) => [ one.dataset.flightZone, one.dataset.flightTarget ] );
 	const flights = Array.isArray( answer.flights ) ? answer.flights : [];
 	const which = previewCase( flights, zone.dataset.flightZone, zone.dataset.flightTarget, here );
-	const creative = { format: answer.format, fields: answer.fields, images: answer.images, sponsor: answer.sponsor };
+	const creative = { format: answer.format, fields: answer.fields, images: answer.images, html: answer.html, sponsor: answer.sponsor };
 	if ( ! which || ! draw( zone, creative, true ) ) {
 		close( zone );
 		return;
