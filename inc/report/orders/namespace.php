@@ -145,7 +145,7 @@ function kind_totals( array $orders ): array {
 /**
  * Category sell-through: in each category, what was delivered under Paid,
  * Comp and valued House orders and with no order, and Paid's share of the
- * viewable impressions. Pure.
+ * viewable impressions. Categories with nothing viewable are left out. Pure.
  *
  * @param list<array{target: int, kind: string, seen: int}> $rows Viewable impressions by category and the kind of order they ran under ('' for none).
  * @return array<int, array{paid: int, comp: int, house: int, none: int, paid_share: float|null}>
@@ -153,7 +153,7 @@ function kind_totals( array $orders ): array {
 function sell_through( array $rows ): array {
 	$by = [];
 	foreach ( $rows as $row ) {
-		if ( $row['target'] < 1 ) {
+		if ( $row['target'] < 1 || $row['seen'] < 1 ) {
 			continue;
 		}
 		$by[ $row['target'] ] ??= [
