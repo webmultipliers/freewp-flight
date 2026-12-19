@@ -3,6 +3,43 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.12.0
+
+The inspector, and the explain-decision ability (build plan, step 7, the
+rest of it): every zone's decision explained on the page and over MCP.
+
+- **The inspector.** On any page that has a zone, a signed-in
+  administrator gets "Flight inspector" in the admin bar. Switched on, it
+  outlines every zone, closed ones too, and puts a panel under each: what
+  it shows, the winning tier, and every flight considered with its
+  sponsor, tier, target, weight, share of the draw and why it is in or out
+  (another page, not started, ended, a higher tier wins, a flight aimed at
+  this page wins, already shown on this page). A corner box says when the
+  manifest was built, its age, how far the browser's clock is off, and
+  that nothing is counted.
+- **Try things:** draw again, show one chosen flight, or see a zone at
+  another date and time or for another target. Another date reads the full
+  schedule from an administrators-only address (POST, `no-store`), which
+  also lists the flights left out at that time and why (not published, no
+  order that lets it run, starts later, and so on).
+- **One source of truth.** The zone script's deciding function now returns
+  its reasons with its pick (`explain()`, `choose()`), the inspector only
+  prints them, and nothing is counted or announced to the page or Fathom
+  while it is on. Visitors never get any of it, even asking for it.
+- **`freewp-flight/explain-decision`** gives the same explanation for a
+  zone, target and time over REST and MCP. Its PHP rules are checked
+  against the script's on the same cases (`tests/fixtures/explain.json`).
+  Tick it in Easy MCP AI to use it there.
+
+Checked: `composer check` (PHPUnit adds `InspectorTest`: the shared cases
+and reading a time), `npm run test:unit` (adds `explain.test.mjs`: the
+shared cases), and the browser checks (adds `inspector.spec.js`: visitors
+never get it, the admin bar switch, every zone's reasons, nothing counted,
+one chosen flight, drawing again, another date with what is left out, the
+ability's answers and refusals).
+
+After it deploys: `wp flight deploy`.
+
 ## 0.11.0
 
 Sponsor previews: a link a sponsor can open to see their creative in place

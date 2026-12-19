@@ -1,0 +1,71 @@
+/*
+ * The Flight inspector: outlines every zone, closed ones too, and sets the
+ * panels apart from the page. Loaded only while an administrator has the
+ * inspector on.
+ */
+.flight-inspecting [data-flight-zone] {
+	outline: 2px dashed #d63638;
+	outline-offset: 2px;
+}
+
+.flight-inspecting [data-flight-zone][hidden] {
+	display: block !important;
+	min-height: 1.5em;
+}
+
+.flight-inspecting [data-flight-zone][hidden]::before {
+	content: attr(data-flight-zone) " (closed)";
+	font: 12px/1.5 system-ui, sans-serif;
+}
+
+.flight-inspector,
+.flight-inspector-health {
+	margin: 0.5em 0 1em;
+	padding: 0.5em 0.75em;
+	border: 1px solid #d63638;
+	background: #fff;
+	color: #1d2327;
+	font: 13px/1.5 system-ui, sans-serif;
+	text-align: start;
+}
+
+.flight-inspector summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.flight-inspector table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.flight-inspector th,
+.flight-inspector td {
+	padding: 0.25em 0.5em;
+	border-bottom: 1px solid #dcdcde;
+	text-align: start;
+}
+
+.flight-inspector tr[data-flight-reason="in"] {
+	font-weight: 600;
+}
+
+.flight-inspector__try {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em;
+	align-items: center;
+}
+
+.flight-inspector-health {
+	position: fixed;
+	inset-block-end: 1em;
+	inset-inline-end: 1em;
+	z-index: 99999;
+	max-width: 22em;
+	box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+}
+
+.flight-inspector-health p {
+	margin: 0;
+}

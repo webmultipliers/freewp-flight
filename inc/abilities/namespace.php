@@ -97,6 +97,7 @@ function register_abilities(): void {
 	Orders\register_abilities();
 	Report\register_abilities();
 	Previews\register_abilities();
+	Decisions\register_abilities();
 }
 
 /**

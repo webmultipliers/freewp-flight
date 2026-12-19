@@ -77,6 +77,7 @@ function zone( string $slug, string $given ): ?array {
 	}
 
 	$about = get_queried_object();
+	placed( true );
 
 	return [
 		'slug'     => $slug,
@@ -86,6 +87,21 @@ function zone( string $slug, string $given ): ?array {
 		'landmark' => $zone['landmark'],
 		'formats'  => $zone['formats'],
 	];
+}
+
+/**
+ * Whether this page has printed a zone, so the admin bar offers the
+ * inspector only where there is something to inspect.
+ *
+ * @param bool|null $set True once a zone is printed; null to ask.
+ */
+function placed( ?bool $set = null ): bool {
+	static $placed = false;
+	if ( true === $set ) {
+		$placed = true;
+	}
+
+	return true === $placed;
 }
 
 /**
