@@ -6,7 +6,8 @@
  * Settings > Data (the option `freewp_flight_remove_data` is `yes`).
  * Otherwise deleting the plugin leaves everything in place, so reinstalling
  * it brings the schedule and the numbers back, and only Flight's own
- * bookkeeping goes. Nothing of the theme's is touched.
+ * bookkeeping (its locks, its upgrade error, the hourly rebuild) goes. Only
+ * the site it runs on is cleaned: on a network, each site's own data stays. Nothing of the theme's is touched.
  *
  * Flight's code isn't loaded here, so the names below are written out:
  * they are the permanent names in AGENTS.md, rule 9.
@@ -16,8 +17,11 @@
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
-delete_option( 'freewp_flight_upgrade_lock' );
-delete_option( 'freewp_flight_upgrade_error' );
+foreach ( [ 'freewp_flight_upgrade_lock', 'freewp_flight_upgrade_error', 'freewp_flight_upgrade_failed_at', 'freewp_flight_manifest_lock', 'freewp_flight_manifest_dirty' ] as $freewp_flight_option ) {
+	delete_option( $freewp_flight_option );
+}
+// The hourly rebuild runs Flight's code, which is gone.
+wp_clear_scheduled_hook( 'blockstudio_cron_freewp_flight_zone_manifest' );
 
 if ( 'yes' !== get_option( 'freewp_flight_remove_data' ) ) {
 	return;
@@ -35,6 +39,7 @@ if ( $freewp_flight_db instanceof wpdb ) {
 }
 
 foreach ( [ 'flight_placement', 'flight_order', 'flight_creative' ] as $freewp_flight_type ) {
+	$freewp_flight_tried = [];
 	do {
 		$freewp_flight_posts = get_posts(
 			[
@@ -46,10 +51,14 @@ foreach ( [ 'flight_placement', 'flight_order', 'flight_creative' ] as $freewp_f
 				'suppress_filters' => false,
 			]
 		);
-		foreach ( $freewp_flight_posts as $freewp_flight_post ) {
-			wp_delete_post( (int) $freewp_flight_post, true );
+		// A post another plugin won't let go comes back in the next batch: stop
+		// once a batch holds nothing new, rather than ask for it forever.
+		$freewp_flight_new = array_diff( array_map( 'intval', $freewp_flight_posts ), $freewp_flight_tried );
+		foreach ( $freewp_flight_new as $freewp_flight_post ) {
+			$freewp_flight_tried[] = $freewp_flight_post;
+			wp_delete_post( $freewp_flight_post, true );
 		}
-	} while ( [] !== $freewp_flight_posts );
+	} while ( [] !== $freewp_flight_new );
 }
 
 // The taxonomy isn't registered while Flight isn't loaded; register it
@@ -67,7 +76,6 @@ foreach ( is_array( $freewp_flight_terms ) ? $freewp_flight_terms : [] as $freew
 	wp_delete_term( (int) $freewp_flight_term, 'flight_brand' );
 }
 
-foreach ( [ 'freewp_flight_counting', 'freewp_flight_counting_history', 'freewp_flight_ceiling', 'freewp_flight_label', 'freewp_flight_preview_days', 'freewp_flight_manifest', 'freewp_flight_manifest_lock', 'freewp_flight_data_version', 'freewp_flight_remove_data', 'freewp_flight_abilities' ] as $freewp_flight_option ) {
+foreach ( [ 'freewp_flight_counting', 'freewp_flight_counting_history', 'freewp_flight_ceiling', 'freewp_flight_label', 'freewp_flight_preview_days', 'freewp_flight_manifest', 'freewp_flight_data_version', 'freewp_flight_remove_data', 'freewp_flight_abilities' ] as $freewp_flight_option ) {
 	delete_option( $freewp_flight_option );
 }
-wp_clear_scheduled_hook( 'blockstudio_cron_freewp_flight_zone_manifest' );

@@ -52,4 +52,10 @@ final class UpgradeTest extends TestCase {
 			$this->assertTrue( function_exists( $step ), $step );
 		}
 	}
+
+	public function test_wp_admin_waits_before_trying_a_failed_upgrade_again(): void {
+		$this->assertFalse( Upgrade\waiting( 0, 1000 ), 'Nothing failed.' );
+		$this->assertTrue( Upgrade\waiting( 1000, 1000 + Upgrade\RETRY_AFTER - 1 ) );
+		$this->assertFalse( Upgrade\waiting( 1000, 1000 + Upgrade\RETRY_AFTER ) );
+	}
 }

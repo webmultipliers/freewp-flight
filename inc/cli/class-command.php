@@ -51,7 +51,7 @@ class Command {
 				);
 				break;
 			case 'busy':
-				WP_CLI::warning( __( 'Another upgrade is running. Run this again in a minute.', 'freewp-flight' ) );
+				WP_CLI::warning( __( 'Another upgrade is running.', 'freewp-flight' ) );
 				break;
 		}
 
@@ -60,6 +60,11 @@ class Command {
 		}
 
 		$this->print_status();
+
+		if ( 'busy' === $result['status'] ) {
+			// Not deployed yet: a deploy script must not carry on as if it were.
+			WP_CLI::error( __( 'The upgrade did not run because another one is running. Run wp flight deploy again in a minute.', 'freewp-flight' ) );
+		}
 
 		if ( 'failed' === $result['status'] ) {
 			/* translators: %s: the error message. */

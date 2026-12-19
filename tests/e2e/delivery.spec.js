@@ -304,6 +304,21 @@ test( 'saving, trashing and restoring records rebuild the manifest', async ( { r
 	expect( listed( await manifest( request ) ), 'at the end' ).toEqual( [ paid, cover ].sort() );
 } );
 
+test( 'a change made while another rebuild holds the lock waits, and the next manifest has it', async ( { request } ) => {
+	const now = Math.floor( Date.now() / 1000 );
+	wp( `option add freewp_flight_manifest_lock "someone-else|${ now }" --autoload=no` );
+	try {
+		wp( `post update ${ paid } --post_status=draft` );
+		expect( Number( wp( 'option get freewp_flight_manifest_dirty' ).trim() ) ).toBeGreaterThanOrEqual( now );
+	} finally {
+		wp( 'option delete freewp_flight_manifest_lock' );
+	}
+	expect( listed( await manifest( request ) ), 'the waiting change' ).toEqual( [ cover ] );
+	expect( () => wp( 'option get freewp_flight_manifest_dirty' ) ).toThrow();
+	wp( `post update ${ paid } --post_status=publish` );
+	expect( listed( await manifest( request ) ) ).toEqual( [ paid, cover ].sort() );
+} );
+
 test( 'the time comes from the server, and a flight starts on its second against an older manifest', async ( { page } ) => {
 	const now = Math.floor( Date.now() / 1000 );
 	let requests = 0;

@@ -19,6 +19,7 @@ namespace Freewp\Flight\Manifest;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Freewp\Flight;
 use Freewp\Flight\Counting;
 use Freewp\Flight\Creative;
 use Freewp\Flight\Dependencies;
@@ -38,6 +39,12 @@ const OPTION = 'freewp_flight_manifest';
  * The option that is the rebuild lock.
  */
 const LOCK = 'freewp_flight_manifest_lock';
+
+/**
+ * The option that says a change is waiting for a rebuild (dirty()). Not
+ * autoloaded.
+ */
+const DIRTY = 'freewp_flight_manifest_dirty';
 
 /**
  * The manifest's version number. The script closes its zones on a number
@@ -337,35 +344,36 @@ function build( int $now ): array {
  * @return bool Whether this call rebuilt it.
  */
 function rebuild(): bool {
-	if ( ! Dependencies\ready() || ! lock() ) {
+	if ( ! Dependencies\ready() ) {
+		return false;
+	}
+	$token = Flight\take_lock( LOCK, LOCK_FOR );
+	if ( '' === $token ) {
 		return false;
 	}
 
 	try {
-		update_option( OPTION, build( time() ), false );
+		$now = time();
+		update_option( OPTION, build( $now ), false );
+		// A change marked while this one was building waits for the next.
+		if ( dirty() < $now ) {
+			delete_option( DIRTY );
+		}
 	} finally {
-		delete_option( LOCK );
+		Flight\release_lock( LOCK, $token );
 	}
 
 	return true;
 }
 
 /**
- * Take the rebuild lock. Adding an option is atomic: it fails when the row
- * exists. A lock older than LOCK_FOR was left by a request that died.
+ * When a change the stored manifest may not have yet was made, Unix time,
+ * or 0 when there is none.
  */
-function lock(): bool {
-	if ( add_option( LOCK, (string) time(), '', false ) ) {
-		return true;
-	}
+function dirty(): int {
+	$since = get_option( DIRTY, 0 );
 
-	$taken = get_option( LOCK );
-	if ( is_numeric( $taken ) && (int) $taken < time() - LOCK_FOR ) {
-		update_option( LOCK, (string) time(), false );
-		return true;
-	}
-
-	return false;
+	return is_numeric( $since ) ? (int) $since : 0;
 }
 
 /**
@@ -398,14 +406,15 @@ function stored(): ?array {
 }
 
 /**
- * The manifest to serve: the stored one, rebuilt first when there is none
- * or it is more than STALE old.
+ * The manifest to serve: the stored one, rebuilt first when there is none,
+ * it is more than STALE old, or a change it doesn't have is waiting
+ * (dirty()).
  *
  * @return array{v: int, built: int, key: string, count: bool, flights: list<array<mixed>>}|null
  */
 function current(): ?array {
 	$manifest = stored();
-	if ( ( null === $manifest || $manifest['built'] < time() - STALE ) && rebuild() ) {
+	if ( ( null === $manifest || $manifest['built'] < time() - STALE || $manifest['built'] <= dirty() ) && rebuild() ) {
 		$manifest = stored();
 	}
 
@@ -439,9 +448,14 @@ function mark(): void {
  * Rebuild at the end of a request that changed something.
  */
 function flush(): void {
-	if ( pending() ) {
-		pending( false );
-		rebuild();
+	if ( ! pending() ) {
+		return;
+	}
+	pending( false );
+	if ( ! rebuild() && Dependencies\ready() ) {
+		// Another rebuild held the lock and may have read the records before
+		// this change: the next manifest request, or the next flush, rebuilds.
+		update_option( DIRTY, (string) time(), false );
 	}
 }
 

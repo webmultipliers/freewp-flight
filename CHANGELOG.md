@@ -3,6 +3,20 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.18.2
+
+Locks that can't be lost or freed by the wrong request, a deploy that says when it didn't run, and a gentler retry. From the outside code review of 0.17.1 (items 4, 22, 24 and 25).
+
+- **A change is never lost behind another rebuild.** When a record changed while another request was rebuilding the manifest, Flight skipped its own rebuild, and the other one might have read the records before the change, so the change could wait for the hourly rebuild. Now Flight marks the change as waiting (option `freewp_flight_manifest_dirty`) and the next manifest request rebuilds first.
+- **Locks have owners.** The manifest and upgrade locks now hold a token, and only their holder frees them, so a slow request whose lock was taken over never frees the new holder's. A lock left by a request that died is still taken over after its time.
+- **`wp flight deploy` fails when another upgrade is running.** It warned and still exited 0, so a deploy script carried on as if the data were current. It now exits with an error that says to run it again.
+- **A failed upgrade waits five minutes** before wp-admin tries it again, instead of running on every page an administrator opens. `wp flight deploy` always tries.
+- **Deleting Flight** clears its locks and the hourly rebuild even when the data is kept, and when the data is removed it no longer loops forever on a post another plugin won't let it delete. On a network it cleans only the site it runs on, as before.
+
+Checked: `composer check`, and browser checks for a deploy while another upgrade holds the lock (fails), a dead lock (taken over), and a change made while the manifest lock is held (the next manifest has it).
+
+After it deploys: `wp flight deploy`.
+
 ## 0.18.1
 
 The audit trail now records only changes that were really saved, and every change to an order's terms. From the outside code review of 0.17.1 (items 2 and 3).
