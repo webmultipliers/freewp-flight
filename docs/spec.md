@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 301, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 303, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -339,7 +339,7 @@ The lists have a sortable, filterable column for every key field, so the whole s
 | Orders | Sponsor, kind, amount and currency, status, payment state and due date, term, flights, reference, last changed by and when |
 | Sponsors | Slug and whether it is locked, creatives, live flights, impressions and clicks to date |
 
-**Change history:** creatives keep WordPress revisions, so every version of a creative can be read and restored, and each flight keeps a change log of who changed what, when, from which value to which, including changes made over MCP. Each order keeps a log of its status changes, each with its required reason. A change saved without one is still saved, and the order lists it as a problem. Both logs show on the record's own screen and through freewp-flight/get-change-log.
+**Change history:** creatives keep WordPress revisions, so every version of a creative can be read and restored, and each flight keeps a change log of who changed what, when, from which value to which, including changes made over MCP. Each order keeps a change log of every other field (kind, amount, currency, payment, due date, term, reference, sponsor, title), and a log of its status changes, each with its required reason. Only changes that were saved are logged. A change saved without one is still saved, and the order lists it as a problem. Both logs show on the record's own screen and through freewp-flight/get-change-log.
 
 ### Abilities, for MCP
 
@@ -352,7 +352,7 @@ Flight registers its actions with WordPress’s [Abilities API](https://develope
 | `freewp-flight/list-flights` | The schedule, filtered by zone, target, status or dates | Read | Yes |
 | `freewp-flight/explain-decision` | For a zone, target and time: the same explanation the inspector shows | Read | Yes |
 | `freewp-flight/get-status` | Manifest health and every open problem; `freewp-flight/deploy` runs what `wp flight deploy` runs (upgrade, manifest rebuild) and returns the same | Read | Yes |
-| `freewp-flight/get-report` | Totals by sponsor, creative, zone, page or day for a range of days, with the filtered counts and when counting was off; with `orders`, the internal order report too (each order’s figures, the three totals, category sell-through); freewp-flight/get-change-log returns a flight’s change log or an order’s status log, newest first | Read | Yes |
+| `freewp-flight/get-report` | Totals by sponsor, creative, zone, page or day for a range of days, with the filtered counts and when counting was off; with `orders`, the internal order report too (each order’s figures, the three totals, category sell-through); freewp-flight/get-change-log returns a flight’s change log, or an order’s status log and change log, newest first | Read | Yes |
 | `freewp-flight/create-creative`, `freewp-flight/update-creative` | Write a creative as block content, saved as a draft; freewp-flight/publish-creative publishes it so its flights can show | Write | Yes |
 | `freewp-flight/create-flight`, `freewp-flight/update-flight` | Schedule a flight, saved as a draft | Write | Yes |
 | `freewp-flight/create-preview-link`, `freewp-flight/revoke-preview-link` | Preview links | Write | Yes |

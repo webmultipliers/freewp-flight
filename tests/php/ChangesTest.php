@@ -41,6 +41,17 @@ final class ChangesTest extends TestCase {
 		$this->assertSame( [ $second, $first ], Changes\rows( [ $first, $second ] ) );
 	}
 
+	public function test_every_order_field_is_followed_and_its_status_has_its_own_log(): void {
+		foreach ( [ 'flight_order_kind', 'flight_order_amount', 'flight_order_currency', 'flight_order_payment', 'flight_order_due', 'flight_order_starts', 'flight_order_ends', 'flight_order_reference' ] as $key ) {
+			$this->assertSame( Changes\LOG, Changes\log_for( 'flight_order', $key ), $key );
+		}
+		$this->assertSame( Changes\STATUS_LOG, Changes\log_for( 'flight_order', 'flight_order_status' ) );
+		$this->assertSame( Changes\LOG, Changes\log_for( 'flight_placement', 'flight_order' ) );
+		$this->assertSame( '', Changes\log_for( 'flight_placement', 'flight_order_amount' ) );
+		$this->assertSame( '', Changes\log_for( 'flight_order', Changes\LOG ) );
+		$this->assertSame( '', Changes\log_for( 'post', 'flight_zone' ) );
+	}
+
 	public function test_a_log_shows_at_most_its_limit(): void {
 		$stored = [];
 		for ( $i = 0; $i < Changes\SHOWN + 5; $i++ ) {

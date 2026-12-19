@@ -72,6 +72,15 @@ test( 'a flight logs who changed which field, from what to what, and how', async
 	const byAbility = log.log.find( ( row ) => 'flight_weight' === row.field );
 	expect( byAbility.user ).toBeGreaterThan( 0 );
 
+	// A write another plugin stops is never logged, whether it stops it before or after Flight looks.
+	for ( const priority of [ 5, 20 ] ) {
+		const rows = wp( `eval 'add_filter( "update_post_metadata", "__return_false", ${ priority } ); update_post_meta( ${ created.data.id }, "flight_weight", "9" ); echo count( get_post_meta( ${ created.data.id }, "flight_change" ) );'` );
+		expect( Number( rows ), `stopped at ${ priority }` ).toBe( log.log.length );
+	}
+	// Nor is a write that changes nothing.
+	wp( `post meta update ${ created.data.id } flight_tier paid` );
+	expect( ( await run( 'get-change-log', { id: created.data.id } ) ).data.log.length ).toBe( log.log.length );
+
 	const page = await logIn( browser );
 	await page.goto( `/wp-admin/post.php?post=${ created.data.id }&action=edit` );
 	const box = page.locator( '#flight-change-log [data-flight-log]' );
@@ -97,6 +106,25 @@ test( 'an order status change over an ability needs a reason, which the status l
 	expect( log.log[ 0 ] ).toMatchObject( { from: 'draft', to: 'authorized', reason: 'Signed by the sponsor', via: 'ability' } );
 	expect( log.log[ 1 ] ).toMatchObject( { from: '', to: 'draft', reason: '' } );
 	expect( ( await run( 'get-change-log', { id: creative } ) ).status ).toBe( 404 );
+} );
+
+test( 'every other order field is logged too: money, term, payment, sponsor', async () => {
+	const created = await run( 'create-order', { title: 'Money log e2e', sponsor, kind: 'paid', amount: 75000, currency: 'USD', status: 'draft', payment: 'unpaid', starts: '2099-01-01', ends: '2099-01-31' } );
+	made.posts.push( created.data.id );
+	await run( 'update-order', { id: created.data.id, amount: 50000, ends: '2099-02-28' } );
+	wp( `post meta update ${ created.data.id } flight_order_payment paid` );
+	const other = Number( wp( 'term create flight_brand "Change log other sponsor e2e" --porcelain' ).trim() );
+	made.terms.push( other );
+	wp( `post term set ${ created.data.id } flight_brand ${ other } --by=id` );
+
+	const log = ( await run( 'get-change-log', { id: created.data.id } ) ).data;
+	const fields = log.changes.map( ( row ) => [ row.field, row.from, row.to, row.via ] );
+	expect( fields ).toContainEqual( [ 'flight_order_amount', '75000', '50000', 'ability' ] );
+	expect( fields ).toContainEqual( [ 'flight_order_ends', '2099-01-31', '2099-02-28', 'ability' ] );
+	expect( fields ).toContainEqual( [ 'flight_order_payment', 'unpaid', 'paid', 'cli' ] );
+	expect( fields ).toContainEqual( [ 'sponsor', String( sponsor ), String( other ), 'cli' ] );
+	expect( fields.map( ( row ) => row[ 0 ] ) ).not.toContain( 'flight_order_status' );
+	expect( log.log[ 0 ] ).toMatchObject( { from: '', to: 'draft' } );
 } );
 
 test( 'the order panel asks for the reason, and a change without one is a problem', async ( { browser } ) => {

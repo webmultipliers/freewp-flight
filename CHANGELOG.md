@@ -3,6 +3,17 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.18.1
+
+The audit trail now records only changes that were really saved, and every change to an order's terms. From the outside code review of 0.17.1 (items 2 and 3).
+
+- **Only saved changes are logged.** Flight wrote a log row from WordPress's filters that run before a field is saved. If another plugin stopped that save, the log still said the field changed. Now Flight notes the value before and writes the row from the hooks that run after the save, so a save that was stopped, failed or changed nothing leaves no row.
+- **Every order field is logged.** Only an order's status was logged before, so its amount, kind, currency, payment state, due date, term, reference and sponsor could change without a trace. Each of those changes now goes to the order's change log (who, when, from, to, and how), shown in a Change log box on the order's screen and returned by `get-change-log` as `changes`, beside the status log in `log`. Its title and publishing status are logged too. The status keeps its own log, with its reason.
+
+Checked: `composer check`, and the browser checks for the change log: a save stopped by another plugin, before or after Flight looks, and a save that changes nothing leave no row; an order's amount, term end, payment and sponsor changes are logged with how they were made.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.18.0
 
 An order now bounds when its flights show, and the order check is stricter about kinds and sponsors. From the outside code review of 0.17.1 (items 1, 9 and 10).
