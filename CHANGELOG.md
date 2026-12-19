@@ -3,6 +3,30 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.5.2
+
+A theme can now write its own look for a zone. Flight's zone block always
+said a theme overrides it, but the values the template prints (the zone's
+target on this page, the manifest's address, the label, its formats) could
+only be read from inside Flight.
+
+- **`freewp_flight_zone( $slug, $target = '' )`** returns them for a zone
+  the theme registered, or null when the zone isn't registered or Flight
+  can't run, so a theme's template prints nothing then. It joins
+  `freewp_flight_register_zone()` and `freewp_flight_label()` as the
+  functions a theme may call. Flight's own zone template now reads it too,
+  so both print from the same values.
+
+Nothing changes on the site until the theme places a zone (freewp-theme's
+category header is the first).
+
+Checked with the repository check, PHPCS, PHPStan, PHPUnit, the deciding
+function's tests and the browser checks, with an empty PHP log; and with
+freewp-theme's override on a local site, where the category header zone
+filled.
+
+After it deploys: `wp flight deploy`
+
 ## 0.5.1
 
 The record that holds what is shown is now called a Creative, not a

@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 276, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 277, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -604,7 +604,7 @@ The theme places `<bs:freewp-flight-zone zone="category-header" />` in a templat
 </aside>
 ```
 
-A zone registered as a landmark prints as shown; any other zone prints as a plain div with no label. A zone prints one such template for each format it accepts, and a plain frame with a creative slot for custom creatives. The zone is not hidden in the page: its style reserves its room, and a style rule hides it where scripts are off. Flight fills a zone in place, hides it only when nothing can be shown, watches for zones added later, and announces what happened as page events the theme can listen to: `flight:filled`, `flight:seen` and `flight:click`, each naming the sponsor’s slug, the zone and the flight.
+A theme’s override reads what to print from freewp\_flight\_zone( slug, target ), which returns the zone’s slug, target, source address, label, landmark and formats for the page, or nothing when the zone isn’t registered or Flight can’t run; the override then prints nothing. A zone registered as a landmark prints as shown; any other zone prints as a plain div with no label. A zone prints one such template for each format it accepts, and a plain frame with a creative slot for custom creatives. The zone is not hidden in the page: its style reserves its room, and a style rule hides it where scripts are off. Flight fills a zone in place, hides it only when nothing can be shown, watches for zones added later, and announces what happened as page events the theme can listen to: `flight:filled`, `flight:seen` and `flight:click`, each naming the sponsor’s slug, the zone and the flight.
 
 ### 3. The manifest (Flight writes, Flight’s script reads)
 

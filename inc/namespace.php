@@ -13,7 +13,7 @@ namespace Freewp\Flight;
 /**
  * The code's version. Stored data is brought up to it by the upgrade routine.
  */
-const VERSION = '0.5.1';
+const VERSION = '0.5.2';
 
 /**
  * Start every feature. Called once, from the main plugin file.
