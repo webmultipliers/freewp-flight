@@ -1,0 +1,91 @@
+<?xml version="1.0"?>
+<!--
+	Flight's PHP standards (`composer lint`). Warnings fail too.
+
+	Two rulesets, as the spec's engineering standards say:
+	- WordPress VIP (automattic/vipwpcs), the platform rules, as in the theme.
+	- Human Made's HM (humanmade/coding-standards), the structure rules:
+	  one namespace per feature in inc/<feature>/namespace.php, classes in
+	  class-<name>.php, files that either declare or run, short arrays.
+	Where the two disagree, VIP wins and the exception is written here.
+-->
+<ruleset name="FreeWP Flight">
+	<description>WordPress VIP plus Human Made structure rules for FreeWP Flight.</description>
+
+	<file>.</file>
+	<exclude-pattern>/vendor/*</exclude-pattern>
+	<exclude-pattern>/node_modules/*</exclude-pattern>
+	<exclude-pattern>/tests/*</exclude-pattern>
+
+	<arg name="extensions" value="php"/>
+	<arg name="basepath" value="."/>
+	<arg name="colors"/>
+	<arg value="sp"/>
+	<config name="ignore_warnings_on_exit" value="0"/>
+
+	<config name="minimum_wp_version" value="7.1"/>
+	<config name="testVersion" value="8.2-"/>
+
+	<rule ref="WordPress-VIP-Go"/>
+
+	<rule ref="HM">
+		<!-- JavaScript is linted on its own; this sniff shells out to ESLint. -->
+		<exclude name="HM.Debug.ESLint"/>
+	</rule>
+
+	<!--
+		Conflict: HM turns Yoda conditions off; WordPress (through VIP) wants
+		them. VIP wins.
+	-->
+	<rule ref="WordPress.PHP.YodaConditions"/>
+
+	<!-- HM treats every project as a theme for file names; Flight is a plugin. -->
+	<rule ref="WordPress.Files.FileName">
+		<properties>
+			<property name="is_theme" value="false"/>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="freewp-flight"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="freewp_flight"/>
+				<element value="Freewp\Flight"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!-- scripts/ are command-line tools run in CI and on a developer's machine, never loaded by WordPress. -->
+	<rule ref="WordPress.WP.AlternativeFunctions">
+		<exclude-pattern>/scripts/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.Security.EscapeOutput">
+		<exclude-pattern>/scripts/*</exclude-pattern>
+	</rule>
+	<rule ref="HM.Security.EscapeOutput">
+		<exclude-pattern>/scripts/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<exclude-pattern>/scripts/*</exclude-pattern>
+	</rule>
+	<rule ref="HM.Functions.NamespacedFunctions">
+		<exclude-pattern>/scripts/*</exclude-pattern>
+	</rule>
+	<rule ref="PSR1.Files.SideEffects">
+		<exclude-pattern>/scripts/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPressVIPMinimum.Performance.FetchingRemoteData.FileGetContentsUnknown">
+		<exclude-pattern>/scripts/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_fwrite">
+		<exclude-pattern>/scripts/*</exclude-pattern>
+	</rule>
+</ruleset>

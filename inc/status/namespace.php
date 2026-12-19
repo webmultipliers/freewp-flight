@@ -1,0 +1,144 @@
+<?php
+/**
+ * The status line: what Flight is running on and whether it is healthy.
+ *
+ * The same lines are shown on the Flight screen in wp-admin and printed by
+ * `wp flight status`, so what an administrator reads and what a deploy
+ * prints can't differ. Later versions add the manifest's health and the
+ * counting switch here.
+ *
+ * @package freewp-flight
+ */
+
+namespace Freewp\Flight\Status;
+
+use Freewp\Flight;
+use Freewp\Flight\Dependencies;
+use Freewp\Flight\Upgrade;
+
+/**
+ * The facts the status line is built from, read now.
+ *
+ * @return array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool}
+ */
+function facts(): array {
+	$found = Dependencies\found();
+
+	return [
+		'version'       => Flight\VERSION,
+		'data_version'  => Upgrade\data_version(),
+		'upgrade_error' => Upgrade\last_error(),
+		'blockstudio'   => $found['blockstudio'],
+		'meta_box'      => $found['meta_box'],
+		'environment'   => wp_get_environment_type(),
+		'object_cache'  => (bool) wp_using_ext_object_cache(),
+	];
+}
+
+/**
+ * The status line, one item per fact. `state` is `ok`, `warning` or `info`.
+ *
+ * @param array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool} $facts Facts from facts().
+ * @return list<array{key: string, label: string, state: string, text: string}>
+ */
+function items( array $facts ): array {
+	$items    = [];
+	$problems = Dependencies\problems(
+		[
+			'blockstudio' => $facts['blockstudio'],
+			'meta_box'    => $facts['meta_box'],
+		]
+	);
+
+	$items[] = [
+		'key'   => 'version',
+		'label' => __( 'Flight', 'freewp-flight' ),
+		'state' => 'info',
+		'text'  => $facts['version'],
+	];
+
+	$items[] = data_item( $facts );
+
+	$items[] = [
+		'key'   => 'blockstudio',
+		'label' => __( 'Blockstudio', 'freewp-flight' ),
+		'state' => '' !== $facts['blockstudio'] && version_compare( $facts['blockstudio'], Dependencies\BLOCKSTUDIO_MIN, '>=' ) ? 'ok' : 'warning',
+		'text'  => '' !== $facts['blockstudio'] ? $facts['blockstudio'] : __( 'Missing', 'freewp-flight' ),
+	];
+
+	$items[] = [
+		'key'   => 'meta_box',
+		'label' => __( 'Meta Box', 'freewp-flight' ),
+		'state' => '' !== $facts['meta_box'] ? 'ok' : 'warning',
+		'text'  => '' !== $facts['meta_box'] ? $facts['meta_box'] : __( 'Missing', 'freewp-flight' ),
+	];
+
+	$items[] = [
+		'key'   => 'running',
+		'label' => __( 'Running', 'freewp-flight' ),
+		'state' => [] === $problems ? 'ok' : 'warning',
+		'text'  => [] === $problems ? __( 'Yes', 'freewp-flight' ) : __( 'No: Flight shows nothing until the dependencies above are in place.', 'freewp-flight' ),
+	];
+
+	$items[] = [
+		'key'   => 'environment',
+		'label' => __( 'Environment', 'freewp-flight' ),
+		'state' => 'info',
+		'text'  => 'production' === $facts['environment']
+			/* translators: %s: environment type, such as production. */
+			? sprintf( __( '%s: impressions and clicks may be counted here.', 'freewp-flight' ), $facts['environment'] )
+			/* translators: %s: environment type, such as staging. */
+			: sprintf( __( '%s: impressions and clicks are never counted here, and nothing goes to Fathom.', 'freewp-flight' ), $facts['environment'] ),
+	];
+
+	$items[] = [
+		'key'   => 'object_cache',
+		'label' => __( 'Object cache', 'freewp-flight' ),
+		'state' => 'info',
+		'text'  => $facts['object_cache']
+			? __( 'In use: the server also limits each page view to one count and one click per flight, and limits repeats from one sender.', 'freewp-flight' )
+			: __( 'Not in use: the once-per-page-view rules run in the browser only, and repeats from one sender are not limited.', 'freewp-flight' ),
+	];
+
+	return $items;
+}
+
+/**
+ * The line about stored data: up to date, behind, ahead after a rollback,
+ * or failed.
+ *
+ * @param array{version: string, data_version: string, upgrade_error: string} $facts Facts from facts().
+ * @return array{key: string, label: string, state: string, text: string}
+ */
+function data_item( array $facts ): array {
+	$item = [
+		'key'   => 'data',
+		'label' => __( 'Stored data', 'freewp-flight' ),
+		'state' => 'ok',
+		'text'  => '',
+	];
+
+	if ( '' !== $facts['upgrade_error'] ) {
+		$item['state'] = 'warning';
+		/* translators: %s: the error message. */
+		$item['text'] = sprintf( __( 'The last upgrade failed: %s', 'freewp-flight' ), $facts['upgrade_error'] );
+		return $item;
+	}
+
+	if ( '' === $facts['data_version'] || version_compare( $facts['data_version'], $facts['version'], '<' ) ) {
+		$item['state'] = 'warning';
+		$item['text']  = __( 'Not yet upgraded. Run `wp flight deploy`, or open any wp-admin screen as an administrator.', 'freewp-flight' );
+		return $item;
+	}
+
+	if ( version_compare( $facts['data_version'], $facts['version'], '>' ) ) {
+		/* translators: %s: version that last wrote the data. */
+		$item['text'] = sprintf( __( 'Written by %s, a newer version. That is expected after a rollback, and Flight runs as normal.', 'freewp-flight' ), $facts['data_version'] );
+		return $item;
+	}
+
+	/* translators: %s: version. */
+	$item['text'] = sprintf( __( 'Up to date (%s)', 'freewp-flight' ), $facts['data_version'] );
+
+	return $item;
+}

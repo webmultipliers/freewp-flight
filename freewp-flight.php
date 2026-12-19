@@ -1,0 +1,31 @@
+<?php
+/**
+ * Plugin Name:       FreeWP Flight
+ * Plugin URI:        https://github.com/webmultipliers/freewp-flight
+ * Description:       FreeWP's own first-party sponsorship engine: sponsors, sponsorships, zones and flights, decided in the browser, counted first-party.
+ * Version:           0.1.0
+ * Requires at least: 7.1
+ * Requires PHP:      8.2
+ * Author:            Web Multipliers
+ * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       freewp-flight
+ *
+ * The only file that runs code. It loads each feature's namespace and calls
+ * Freewp\Flight\bootstrap(), which calls every feature's bootstrap(), where
+ * every hook is added. Loading any other file hooks nothing.
+ *
+ * @package freewp-flight
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+require_once __DIR__ . '/inc/namespace.php';
+require_once __DIR__ . '/inc/dependencies/namespace.php';
+require_once __DIR__ . '/inc/upgrade/namespace.php';
+require_once __DIR__ . '/inc/status/namespace.php';
+require_once __DIR__ . '/inc/admin/namespace.php';
+require_once __DIR__ . '/inc/cli/namespace.php';
+require_once __DIR__ . '/inc/cli/class-command.php';
+
+Freewp\Flight\bootstrap();

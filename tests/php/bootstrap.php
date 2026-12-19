@@ -1,0 +1,19 @@
+<?php
+/**
+ * Loads Flight's declare-only files without WordPress. Nothing is hooked:
+ * the main plugin file, which calls bootstrap(), is not loaded.
+ *
+ * @package freewp-flight
+ */
+
+define( 'ABSPATH', __DIR__ . '/' );
+
+require_once dirname( __DIR__, 2 ) . '/vendor/autoload.php';
+
+$freewp_flight_root = dirname( __DIR__, 2 );
+
+require_once $freewp_flight_root . '/inc/namespace.php';
+require_once $freewp_flight_root . '/inc/dependencies/namespace.php';
+require_once $freewp_flight_root . '/inc/upgrade/namespace.php';
+require_once $freewp_flight_root . '/inc/status/namespace.php';
+require_once $freewp_flight_root . '/tests/php/class-testcase.php';
