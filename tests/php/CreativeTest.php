@@ -275,9 +275,20 @@ final class CreativeTest extends TestCase {
 	}
 
 	public function test_web_addresses(): void {
-		$this->assertTrue( Creative\is_web_address( 'https://kinsta.com/' ) );
-		$this->assertTrue( Creative\is_web_address( 'http://example.org/a?b=c&utm_source=freewp' ) );
-		$this->assertFalse( Creative\is_web_address( 'https://localhost' ) );
-		$this->assertFalse( Creative\is_web_address( 'ftp://kinsta.com/' ) );
+		$cases = json_decode( (string) file_get_contents( dirname( __DIR__ ) . '/fixtures/web-addresses.json' ), true );
+		$this->assertIsArray( $cases );
+		foreach ( $cases['yes'] as $address ) {
+			$this->assertTrue( Creative\is_web_address( $address ), $address );
+		}
+		foreach ( $cases['no'] as $address ) {
+			$this->assertFalse( Creative\is_web_address( $address ), $address );
+		}
+	}
+
+	public function test_the_script_and_the_panel_hold_the_same_rule(): void {
+		$root = dirname( __DIR__, 2 );
+		foreach ( [ 'blocks/zone/zone.view.js', 'assets/creative-panel.js' ] as $file ) {
+			$this->assertStringContainsString( 'String.raw`' . Creative\WEB_ADDRESS . '`', (string) file_get_contents( $root . '/' . $file ), $file );
+		}
 	}
 }

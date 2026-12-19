@@ -3,6 +3,17 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.18.8
+
+One rule for web addresses everywhere, and theme functions that can't clash. From the outside code review of 0.17.1 (items 26 and 27).
+
+- **One web address rule, checked the same on both sides.** The server, the editor panel and the zone script each had their own test for a web address, and the script's was the loosest. Each accepted addresses such as `https://trusted.example@evil.example` (which goes to evil.example), `https://a.` or ones holding quotes. Now all three hold the same rule: http or https, a host that is a domain name or an IPv4 address with nothing before it, an optional port, and no spaces, quotes, angle brackets, backslashes or backticks. A shared list of cases (`tests/fixtures/web-addresses.json`) checks the server and the script, and a test fails if the three copies of the rule drift apart. A creative whose link no longer passes keeps saving, with its warning, and stops filling zones.
+- **Theme functions are declared only once.** `freewp_flight_register_zone()`, `freewp_flight_label()` and `freewp_flight_zone()` are now declared only when nothing has declared them first, so a must-use plugin or another plugin with the same fallback can't stop the site when Flight loads.
+
+Checked: `composer check` and `npm run test:unit` (the same cases on both sides, and the three copies match).
+
+After it deploys: `wp flight deploy`.
+
 ## 0.18.7
 
 Zones that keep to what may show, in a page left open or hidden, and a manifest address that can't be abused. From the outside code review of 0.17.1 (items 17, 18 and 19).

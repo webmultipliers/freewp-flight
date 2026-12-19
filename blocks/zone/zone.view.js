@@ -391,9 +391,18 @@ export function viewNumber( fill ) {
 	return Array.from( bytes, ( byte ) => byte.toString( 16 ).padStart( 2, '0' ) ).join( '' );
 }
 
-/** Whether an address is a web address: the only kind a link may carry. */
+/**
+ * What a web address looks like: the same text as the server's
+ * Creative\WEB_ADDRESS and the editor panel's, checked against
+ * tests/fixtures/web-addresses.json. Change all three.
+ */
+export const WEB_ADDRESS = String.raw`^https?://(?:(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})|(?:\d{1,3}\.){3}\d{1,3})(?::\d{1,5})?(?:[/?#][^\s\x22\x27\x3c\x3e\x5c\x60]*)?$`;
+
+const webAddress = new RegExp( WEB_ADDRESS, 'i' );
+
+/** Whether an address is a web address: the only kind a link or image may carry. */
 export function isWebAddress( address ) {
-	return typeof address === 'string' && /^https?:\/\/[^\s]+$/i.test( address );
+	return typeof address === 'string' && webAddress.test( address );
 }
 
 /**

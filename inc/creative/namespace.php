@@ -303,12 +303,22 @@ function read( array $blocks ): array {
 }
 
 /**
+ * What a web address looks like, the one rule for every link and image:
+ * http or https, a host that is a domain name or an IPv4 address and nothing
+ * before it (no `name@`), an optional port, and no spaces, quotes, angle
+ * brackets, backslashes or backticks. The zone script and the editor panel
+ * hold the same text (WEB_ADDRESS); tests/fixtures/web-addresses.json holds
+ * the cases both are checked against.
+ */
+const WEB_ADDRESS = '^https?://(?:(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})|(?:\d{1,3}\.){3}\d{1,3})(?::\d{1,5})?(?:[/?#][^\s\x22\x27\x3c\x3e\x5c\x60]*)?$';
+
+/**
  * Whether an address is a web address. Pure.
  *
  * @param string $url The address.
  */
 function is_web_address( string $url ): bool {
-	return 1 === preg_match( '#^https?://[^\s/?\#]+\.[^\s]*$#i', $url );
+	return 1 === preg_match( '~' . WEB_ADDRESS . '~iD', $url );
 }
 
 /**
