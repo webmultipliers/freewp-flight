@@ -95,7 +95,7 @@ test( 'the Zones screen lists each zone with its cover and the months ahead', as
 test( 'Settings saves the label, and an empty label goes back to Sponsored', async ( { browser } ) => {
 	const page = await logIn( browser );
 	await page.goto( '/wp-admin/admin.php?page=flight-settings' );
-	await expect( page.locator( '.nav-tab-wrapper .nav-tab' ) ).toHaveText( [ 'Label', 'Counting', 'Abilities', 'Data' ] );
+	await expect( page.locator( '.nav-tab-wrapper .nav-tab' ) ).toHaveText( [ 'Label', 'Counting', 'Previews', 'Abilities', 'Data' ] );
 	await page.fill( '#flight-label', '  Partner <b>content</b> ' );
 	await page.click( '#flight-settings-label [type="submit"]' );
 	await expect( page.locator( '[data-flight-saved]' ) ).toBeVisible();

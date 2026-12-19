@@ -15,6 +15,7 @@ namespace Freewp\Flight\Lists;
 use Freewp\Flight\Creative;
 use Freewp\Flight\Fields;
 use Freewp\Flight\Orders;
+use Freewp\Flight\Preview;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Zones;
@@ -322,8 +323,30 @@ function creative_columns( array $columns ): array {
 	$columns['flight_format']   = __( 'Format', 'freewp-flight' );
 	$columns['flight_flights']  = __( 'Flights', 'freewp-flight' );
 	$columns['flight_problems'] = __( 'Problems', 'freewp-flight' );
+	$columns['flight_preview']  = __( 'Preview link', 'freewp-flight' );
 	$columns['flight_changed'] = __( 'Last changed', 'freewp-flight' );
 	return $columns;
+}
+
+/**
+ * Print a creative's preview link state.
+ *
+ * @param int $post_id The creative.
+ */
+function preview_cell( int $post_id ): void {
+	$link = Preview\state_of( $post_id );
+	$form = get_option( 'date_format' );
+	$date = wp_date( is_string( $form ) && '' !== $form ? $form : 'Y-m-d', $link['expires'] );
+	$date = is_string( $date ) ? $date : '';
+	$says = [
+		'none'    => __( 'None', 'freewp-flight' ),
+		/* translators: %s: the date the link stops working. */
+		'active'  => sprintf( __( 'Works until %s', 'freewp-flight' ), $date ),
+		/* translators: %s: the date the link stopped working. */
+		'expired' => sprintf( __( 'Expired %s', 'freewp-flight' ), $date ),
+	];
+
+	printf( '<span data-flight-preview-state="%1$s">%2$s</span>', esc_attr( $link['state'] ), esc_html( $says[ $link['state'] ] ?? '' ) );
 }
 
 /**
@@ -339,6 +362,10 @@ function creative_cell( string $column, int $post_id ): void {
 	}
 	if ( 'flight_changed' === $column ) {
 		echo esc_html( changed( $post ) );
+		return;
+	}
+	if ( 'flight_preview' === $column ) {
+		preview_cell( $post_id );
 		return;
 	}
 	if ( 'flight_format' === $column ) {

@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 281, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 284, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -291,12 +291,12 @@ Flights and zones report delivery; orders report money. Every figure is worked o
 
 ## Sponsor previews
 
-Every creative has a preview link with a secret token. You copy it, send it to the sponsor, and can revoke it. Opening it shows the normal cached page; the script reads the token, asks for that one creative with a POST that is answered `no-store`, and shows it under a clear Preview banner in every zone on the page where it has a flight, whatever the dates. A creative with no flight yet shows in every zone on the page, and the banner says it isn’t scheduled. It works for drafts and future dates.
+Every creative has a preview link with a secret token. You copy it, send it to the sponsor, and can revoke it. Opening it shows the normal cached page; the script reads the token, asks for that one creative with a POST that is answered `no-store`, and shows it under a clear Preview banner in every zone on the page where it has a flight, whatever the dates. A creative with no flight yet, or with none on this page, shows in every zone on the page, and the banner says so. The page’s other zones stay empty. It works for drafts and future dates. A link that has expired, was turned off or was never made opens nothing, and the page says the link has expired or was turned off.
 
-- **The token** belongs to one creative, is long and random, is stored only as a hash, expires after 14 days, and can be revoked sooner. The lifetime is a setting.
+- **The token** belongs to one creative, is long and random, is stored only as a hash, expires after 14 days, and can be revoked sooner. The lifetime is a setting (1 to 90 days). Making a new link turns the old one off.
 - **It doesn’t leak.** The token sits in the part of the address after the `#`, which is never sent to the server, the CDN or Fathom. The script removes it from the address bar as soon as it has read it, and the preview sends no referrer when the sponsor clicks through.
 - **Nothing is counted** in preview: not Flight’s totals and not Fathom’s events.
-- **The preview address is rate-limited.**
+- **The preview address is rate-limited: one sender, at most 30 requests in five minutes, and none from another site.**
 
 ## Seeing, managing and auditing
 

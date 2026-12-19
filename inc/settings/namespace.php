@@ -3,8 +3,8 @@
  * Settings: Flight's settings screen, in tabs, each its own page.
  *
  * Label (the wording every zone prints before its creative), Counting (the
- * counting switch, with its history, and the daily ceiling), Abilities
- * (what programs and the MCP connector can do, and where they are switched
+ * counting switch, with its history, and the daily ceiling), Previews (how
+ * long a sponsor's preview link works), Abilities (what programs and the MCP connector can do, and where they are switched
  * on) and Data (whether deleting Flight deletes its data). Each tab saves on
  * its own through admin-post, checking a nonce and the person's capability.
  *
@@ -20,6 +20,7 @@ use Freewp\Flight\Admin\Overview;
 use Freewp\Flight\Counting;
 use Freewp\Flight\Delivery;
 use Freewp\Flight\Manifest;
+use Freewp\Flight\Preview;
 
 /**
  * The Settings screen's page slug.
@@ -74,6 +75,7 @@ function tabs(): array {
 	return [
 		'label'     => __( 'Label', 'freewp-flight' ),
 		'counting'  => __( 'Counting', 'freewp-flight' ),
+		'previews'  => __( 'Previews', 'freewp-flight' ),
 		'abilities' => __( 'Abilities', 'freewp-flight' ),
 		'data'      => __( 'Data', 'freewp-flight' ),
 	];
@@ -85,7 +87,7 @@ function tabs(): array {
  *
  * @param string       $tab   A key of tabs().
  * @param array<mixed> $input What the form sent, unslashed.
- * @return array{label?: string, counting?: bool, ceiling?: int, remove?: bool}
+ * @return array{label?: string, counting?: bool, ceiling?: int, preview_days?: int, remove?: bool}
  */
 function clean( string $tab, array $input ): array {
 	if ( 'label' === $tab ) {
@@ -100,6 +102,9 @@ function clean( string $tab, array $input ): array {
 			'counting' => 'on' === ( $input['counting'] ?? '' ),
 			'ceiling'  => max( 0, $ceiling ),
 		];
+	}
+	if ( 'previews' === $tab ) {
+		return [ 'preview_days' => Preview\days( $input['preview_days'] ?? null ) ];
 	}
 	if ( 'data' === $tab ) {
 		return [ 'remove' => 'yes' === ( $input['remove'] ?? '' ) ];
@@ -139,6 +144,9 @@ function save(): void {
 		} else {
 			delete_option( Counting\CEILING );
 		}
+	}
+	if ( isset( $values['preview_days'] ) ) {
+		update_option( Preview\DAYS, $values['preview_days'], false );
 	}
 	if ( isset( $values['remove'] ) ) {
 		update_option( REMOVE, $values['remove'] ? 'yes' : 'no', false );
@@ -199,6 +207,8 @@ function render(): void {
 
 	if ( 'counting' === $tab ) {
 		render_counting();
+	} elseif ( 'previews' === $tab ) {
+		render_previews();
 	} elseif ( 'abilities' === $tab ) {
 		render_abilities();
 	} elseif ( 'data' === $tab ) {
@@ -299,6 +309,22 @@ function render_abilities(): void {
 		);
 	}
 	echo '</tbody></table>';
+}
+
+/**
+ * Print the Previews tab.
+ */
+function render_previews(): void {
+	open_form( 'previews' );
+	printf(
+		'<tr><th scope="row"><label for="flight-preview-days">%1$s</label></th><td><input type="number" class="small-text" id="flight-preview-days" name="preview_days" min="1" max="%2$d" step="1" value="%3$d" /> %4$s<p class="description">%5$s</p></td></tr>',
+		esc_html__( 'A preview link works for', 'freewp-flight' ),
+		(int) Preview\MOST_DAYS,
+		(int) Preview\lifetime(),
+		esc_html__( 'days', 'freewp-flight' ),
+		esc_html__( 'Applies to links made from now on. A link already sent keeps its date; turn it off on its creative to stop it sooner.', 'freewp-flight' )
+	);
+	close_form();
 }
 
 /**
