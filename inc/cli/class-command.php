@@ -55,6 +55,10 @@ class Command {
 				break;
 		}
 
+		if ( \Freewp\Flight\Manifest\rebuild() ) {
+			WP_CLI::log( __( 'The manifest is rebuilt.', 'freewp-flight' ) );
+		}
+
 		$this->print_status();
 
 		if ( 'failed' === $result['status'] ) {

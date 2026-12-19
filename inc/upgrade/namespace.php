@@ -132,6 +132,11 @@ function run(): array {
 		update_option( OPTION, Flight\VERSION, false );
 		delete_option( ERROR );
 		$result['status'] = 'upgraded';
+
+		/**
+		 * Stored data was brought up to a new version.
+		 */
+		do_action( 'freewp_flight_upgraded' );
 	} catch ( Throwable $error ) {
 		$result['status'] = 'failed';
 		$result['error']  = $error->getMessage();

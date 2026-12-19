@@ -22,6 +22,8 @@ them; Flight owns everything else.
   `wp flight`.
   Technical names say "flight", never "sponsor" or "ad", because blocker
   lists match those words.
+- `blocks/zone/` is the zone block a theme places, with the script that
+  fills it and the hourly job (`cron.php`) that rebuilds the manifest.
 - `blocks/` holds Flight's format blocks (Blockstudio folders, names
   `freewp-flight/<format>`, field names from IAB OpenRTB Native 1.2's assets);
   `inc/creative/` registers them and decides whether a sponsorship's
@@ -42,6 +44,9 @@ them; Flight owns everything else.
 | Change a creative format (the text ad) or its limits | `blocks/<format>/block.json`, `inc/creative/namespace.php` (`FORMATS`, `problems()`) | `assets/creative-panel.js` mirrors `read()` and `problems()`: change both; `tests/php/CreativeTest.php`, `tests/e2e/creative.spec.js` |
 | Change a flight's state or problems | `inc/schedule/namespace.php` (pure) | `tests/php/ScheduleTest.php` |
 | Change an order's fields, problems, or what a flight needs from its order | `inc/orders/namespace.php` (`gate()` and `problems()` are pure; `KEYS` names the meta keys), `inc/fields/namespace.php` (the Order panel) | `tests/php/OrdersTest.php`, `tests/e2e/orders.spec.js`; the spec's Orders section |
+| Change which flights the manifest lists, when it is rebuilt, or its address | `inc/manifest/namespace.php` (`window()`, `verdict()` and `entries()` are pure) | `tests/php/ManifestTest.php`, `tests/e2e/delivery.spec.js`; the spec's appendix, part 3: raise `Manifest\FORMAT` and the script's `VERSION` together when its shape changes |
+| Change how a zone is decided, filled or closed | `blocks/zone/zone.view.js` (`decide()`, `pool()` and `eligible()` are exported and pure) | `tests/js/decide.test.mjs` (`npm run test:unit`), `tests/e2e/delivery.spec.js` |
+| Change what a zone prints into the page | `blocks/zone/index.php`, `inc/delivery/namespace.php` | the spec's appendix, part 2: the `data-flight-*` hooks are the contract with the theme |
 | Change the Flights, Sponsorships, Orders or Sponsors lists | `inc/lists/namespace.php` | `tests/e2e/records.spec.js` |
 | Change how a theme registers zones | `inc/zones/namespace.php`, `inc/functions.php` | the spec's appendix; it is the contract with the theme |
 | Change the status line (wp-admin and `wp flight status`) | `inc/status/namespace.php` | `tests/php/StatusTest.php` |
@@ -83,7 +88,12 @@ them; Flight owns everything else.
     reference is a plain ID; `Orders\reference()` drops a link). Nothing
     about an order ever reaches the manifest, a page, an event or Fathom,
     and the payment state never decides whether a flight shows.
-12. Never loosen a check to get green. A `phpcs:ignore` names the sniff and
+12. The manifest is public: it lists only flights that can show now or
+    within three hours, and only what the script needs. A new key in it is
+    a decision, not a convenience.
+13. The script writes a creative's fields as text, never as HTML, and
+    stores nothing on the reader's device.
+14. Never loosen a check to get green. A `phpcs:ignore` names the sniff and
    says why. PHPStan has no baseline.
 
 ## PHP
@@ -142,6 +152,7 @@ retries. A step must be safe to run twice.
 | `composer lint` | PHPCS: WordPress VIP plus Human Made. Warnings fail |
 | `composer analyse` | PHPStan at level max with WordPress's types. Blockstudio's PHPStan preset joins once Flight ships blocks |
 | `composer test` | PHPUnit on the pure functions, with Brain Monkey for WordPress functions |
+| `npm run test:unit` | Node's test runner on the deciding function in `blocks/zone/zone.view.js`, with the time and the draw fixed. It is not part of `composer check` |
 
 `npm test` runs the browser checks (`tests/e2e/`) against a running site
 with the test theme active: `SITE_URL` (default `http://127.0.0.1:8080`)

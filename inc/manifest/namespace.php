@@ -1,0 +1,536 @@
+<?php
+/**
+ * The manifest: the one public list Flight's script decides from.
+ *
+ * It holds the flights that can show now or within the next three hours,
+ * each with exact start and end times and its creative, and nothing else:
+ * no drafts, nothing further away, and never anything about an order. It is
+ * stored whole in one option that isn't autoloaded, replaced in one step,
+ * and served from one address the CDN may keep for a minute, so no page
+ * view decides anything on the server and no flight needs a cache purge.
+ *
+ * entries(), verdict() and window() are pure: they take values and return
+ * values, and the tests fix the time.
+ *
+ * @package freewp-flight
+ */
+
+namespace Freewp\Flight\Manifest;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use Freewp\Flight\Creative;
+use Freewp\Flight\Dependencies;
+use Freewp\Flight\Orders;
+use Freewp\Flight\Records;
+use Freewp\Flight\Schedule;
+use Freewp\Flight\Zones;
+use WP_Post;
+use WP_REST_Response;
+
+/**
+ * The option the manifest is stored in. Not autoloaded.
+ */
+const OPTION = 'freewp_flight_manifest';
+
+/**
+ * The option that is the rebuild lock.
+ */
+const LOCK = 'freewp_flight_manifest_lock';
+
+/**
+ * The manifest's version number. The script closes its zones on a number
+ * it doesn't know, so the theme, Flight and cached pages deploy in any order.
+ */
+const FORMAT = 1;
+
+/**
+ * How far ahead a flight is listed, in seconds: three hours, so a late
+ * hourly rebuild can't leave a starting flight out.
+ */
+const AHEAD = 10800;
+
+/**
+ * The age, in seconds, at which a manifest that is asked for is rebuilt.
+ */
+const STALE = 5400;
+
+/**
+ * How long a rebuild may hold the lock, in seconds.
+ */
+const LOCK_FOR = 60;
+
+/**
+ * How long the CDN and browsers may keep the manifest, in seconds.
+ */
+const KEEP = 60;
+
+/**
+ * The REST namespace and route of the manifest's address.
+ */
+const REST_NAMESPACE = 'freewp-flight/v1';
+const ROUTE          = '/manifest';
+
+/**
+ * Hook in.
+ */
+function bootstrap(): void {
+	add_action( 'rest_api_init', __NAMESPACE__ . '\\register_route' );
+
+	add_action( 'save_post_' . Records\MESSAGE, __NAMESPACE__ . '\\mark' );
+	add_action( 'save_post_' . Records\PLACEMENT, __NAMESPACE__ . '\\mark' );
+	add_action( 'save_post_' . Records\ORDER, __NAMESPACE__ . '\\mark' );
+	add_action( 'deleted_post', __NAMESPACE__ . '\\on_deleted_post', 10, 2 );
+	add_action( 'added_post_meta', __NAMESPACE__ . '\\on_meta', 10, 3 );
+	add_action( 'updated_post_meta', __NAMESPACE__ . '\\on_meta', 10, 3 );
+	add_action( 'deleted_post_meta', __NAMESPACE__ . '\\on_meta', 10, 3 );
+	add_action( 'set_object_terms', __NAMESPACE__ . '\\on_terms_set', 10, 4 );
+	add_action( 'edited_' . Records\BRAND, __NAMESPACE__ . '\\mark' );
+	add_action( 'delete_term', __NAMESPACE__ . '\\on_deleted_term', 10, 3 );
+	add_action( 'update_option_timezone_string', __NAMESPACE__ . '\\mark' );
+	add_action( 'update_option_gmt_offset', __NAMESPACE__ . '\\mark' );
+	add_action( 'freewp_flight_upgraded', __NAMESPACE__ . '\\mark' );
+	add_action( 'shutdown', __NAMESPACE__ . '\\flush' );
+
+	register_deactivation_hook( dirname( __DIR__, 2 ) . '/freewp-flight.php', __NAMESPACE__ . '\\unschedule' );
+}
+
+/**
+ * The exact times a flight's dates mean: the first second of its first day
+ * to the last second of its last, in the site's time zone. Pure.
+ *
+ * @param string       $starts Y-m-d.
+ * @param string       $ends   Y-m-d, or empty for a flight with no end.
+ * @param DateTimeZone $zone   The site's time zone.
+ * @return array{from: int, to: int}|null Unix times, `to` 0 for no end; null when a date isn't one.
+ */
+function window( string $starts, string $ends, DateTimeZone $zone ): ?array {
+	$from = DateTimeImmutable::createFromFormat( '!Y-m-d', $starts, $zone );
+	if ( false === $from || $from->format( 'Y-m-d' ) !== $starts ) {
+		return null;
+	}
+	if ( '' === $ends ) {
+		return [
+			'from' => $from->getTimestamp(),
+			'to'   => 0,
+		];
+	}
+
+	$to = DateTimeImmutable::createFromFormat( '!Y-m-d', $ends, $zone );
+	if ( false === $to || $to->format( 'Y-m-d' ) !== $ends || $ends < $starts ) {
+		return null;
+	}
+
+	return [
+		'from' => $from->getTimestamp(),
+		// The day after's first second, less one: right across a clock change.
+		'to'   => $to->modify( '+1 day' )->getTimestamp() - 1,
+	];
+}
+
+/**
+ * Why a flight is left out of the manifest, or an empty string when it is
+ * listed. Pure.
+ *
+ * @param flight_array $flight The flight.
+ * @param array{kind: string, format: string, fields: array<string, string>, sponsors: list<array{slug: string, name: string}>}|null $creative Its sponsorship's creative and sponsors.
+ * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones Registered zones by slug.
+ * @param array<int, string> $targets Taxonomy of each term a flight may name, by term ID.
+ * @param DateTimeZone       $zone    The site's time zone.
+ * @param int                $now     Unix time.
+ * @return string draft, sponsorship, order, zone, target, tier, weight, dates, ended, later, creative, format, sponsor, or empty.
+ */
+function verdict( array $flight, ?array $creative, array $zones, array $targets, DateTimeZone $zone, int $now ): string {
+	if ( 'publish' !== $flight['status'] ) {
+		return 'draft';
+	}
+	if ( 0 === $flight['parent'] || 'publish' !== $flight['parent_status'] ) {
+		return 'sponsorship';
+	}
+	if ( '' !== $flight['gate'] ) {
+		return 'order';
+	}
+	if ( ! isset( $zones[ $flight['zone'] ] ) ) {
+		return 'zone';
+	}
+	if ( 'any' !== $flight['target'] ) {
+		$term_id = ctype_digit( $flight['target'] ) ? (int) $flight['target'] : 0;
+		if ( ! isset( $targets[ $term_id ] ) || Zones\taxonomy( $zones[ $flight['zone'] ]['target'] ) !== $targets[ $term_id ] ) {
+			return 'target';
+		}
+	}
+	if ( ! in_array( $flight['tier'], Schedule\TIERS, true ) ) {
+		return 'tier';
+	}
+	if ( ! ctype_digit( $flight['weight'] ) || (int) $flight['weight'] < 1 ) {
+		return 'weight';
+	}
+
+	$window = window( $flight['starts'], $flight['ends'], $zone );
+	if ( null === $window ) {
+		return 'dates';
+	}
+	if ( 0 !== $window['to'] && $window['to'] < $now ) {
+		return 'ended';
+	}
+	if ( $window['from'] > $now + AHEAD ) {
+		return 'later';
+	}
+
+	if ( null === $creative || 'standard' !== $creative['kind'] ) {
+		return 'creative';
+	}
+	if ( ! in_array( $creative['format'], $zones[ $flight['zone'] ]['formats'], true ) ) {
+		return 'format';
+	}
+	if ( 1 !== count( $creative['sponsors'] ) ) {
+		return 'sponsor';
+	}
+
+	return '';
+}
+
+/**
+ * The manifest's flights. Pure.
+ *
+ * A field that is empty is left out, and so is a link that isn't a web
+ * address: the saved content is never changed.
+ *
+ * @param list<flight_array> $flights Every flight.
+ * @param array<int, array{kind: string, format: string, fields: array<string, string>, sponsors: list<array{slug: string, name: string}>}> $creatives Creative and sponsors by sponsorship ID.
+ * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones Registered zones by slug.
+ * @param array<int, string> $targets Taxonomy of each term a flight may name, by term ID.
+ * @param DateTimeZone       $zone    The site's time zone.
+ * @param int                $now     Unix time.
+ * @return list<array{id: int, zone: string, target: int|string, from: int, to: int, tier: string, weight: int, sponsorship: int, sponsor: string, name: string, format: string, fields: array<string, string>}>
+ */
+function entries( array $flights, array $creatives, array $zones, array $targets, DateTimeZone $zone, int $now ): array {
+	$entries = [];
+
+	foreach ( $flights as $flight ) {
+		$creative = $creatives[ $flight['parent'] ] ?? null;
+		$window   = window( $flight['starts'], $flight['ends'], $zone );
+		if ( null === $creative || null === $window || '' !== verdict( $flight, $creative, $zones, $targets, $zone, $now ) ) {
+			continue;
+		}
+
+		$fields = [];
+		foreach ( $creative['fields'] as $name => $value ) {
+			if ( '' === $value || ( 'url' === $name && ! Creative\is_web_address( $value ) ) ) {
+				continue;
+			}
+			$fields[ $name ] = $value;
+		}
+
+		$entries[] = [
+			'id'          => $flight['id'],
+			'zone'        => $flight['zone'],
+			'target'      => 'any' === $flight['target'] ? 'any' : (int) $flight['target'],
+			'from'        => $window['from'],
+			'to'          => $window['to'],
+			'tier'        => $flight['tier'],
+			'weight'      => (int) $flight['weight'],
+			'sponsorship' => $flight['parent'],
+			'sponsor'     => $creative['sponsors'][0]['slug'],
+			'name'        => $creative['sponsors'][0]['name'],
+			'format'      => $creative['format'],
+			'fields'      => $fields,
+		];
+	}
+
+	return $entries;
+}
+
+/**
+ * The manifest key: says how recent a manifest is, to the server that built
+ * it. Derived from the build time and a site secret, never stored on its own.
+ *
+ * @param int $built When the manifest was built.
+ */
+function key( int $built ): string {
+	return substr( hash_hmac( 'sha256', 'flight-manifest-' . $built, wp_salt( 'auth' ) ), 0, 12 );
+}
+
+/**
+ * A sponsorship's creative and sponsors, as entries() reads them.
+ *
+ * @param int $message_id The sponsorship.
+ * @return array{kind: string, format: string, fields: array<string, string>, sponsors: list<array{slug: string, name: string}>}|null
+ */
+function creative( int $message_id ): ?array {
+	$post = get_post( $message_id );
+	if ( ! $post instanceof WP_Post || Records\MESSAGE !== $post->post_type ) {
+		return null;
+	}
+
+	$sponsors = [];
+	$terms    = get_the_terms( $post, Records\BRAND );
+	if ( is_array( $terms ) ) {
+		foreach ( $terms as $term ) {
+			$sponsors[] = [
+				'slug' => $term->slug,
+				'name' => $term->name,
+			];
+		}
+	}
+
+	return Creative\of_post( $post ) + [ 'sponsors' => $sponsors ];
+}
+
+/**
+ * Build the manifest from what is stored now.
+ *
+ * @param int $now Unix time.
+ * @return array{v: int, built: int, key: string, count: bool, flights: list<array<mixed>>}
+ */
+function build( int $now ): array {
+	$flights   = Schedule\load();
+	$creatives = [];
+	foreach ( $flights as $flight ) {
+		if ( $flight['parent'] > 0 && ! isset( $creatives[ $flight['parent'] ] ) ) {
+			$creative = creative( $flight['parent'] );
+			if ( null !== $creative ) {
+				$creatives[ $flight['parent'] ] = $creative;
+			}
+		}
+	}
+
+	return [
+		'v'       => FORMAT,
+		'built'   => $now,
+		'key'     => key( $now ),
+		// Counting arrives in a later version; until then the script sends nothing.
+		'count'   => false,
+		'flights' => entries( $flights, $creatives, Zones\all(), Schedule\targets(), wp_timezone(), $now ),
+	];
+}
+
+/**
+ * Build the manifest and store it, replacing the old one in one step. Only
+ * one rebuild runs at a time; another caller keeps the stored manifest.
+ *
+ * @return bool Whether this call rebuilt it.
+ */
+function rebuild(): bool {
+	if ( ! Dependencies\ready() || ! lock() ) {
+		return false;
+	}
+
+	try {
+		update_option( OPTION, build( time() ), false );
+	} finally {
+		delete_option( LOCK );
+	}
+
+	return true;
+}
+
+/**
+ * Take the rebuild lock. Adding an option is atomic: it fails when the row
+ * exists. A lock older than LOCK_FOR was left by a request that died.
+ */
+function lock(): bool {
+	if ( add_option( LOCK, (string) time(), '', false ) ) {
+		return true;
+	}
+
+	$taken = get_option( LOCK );
+	if ( is_numeric( $taken ) && (int) $taken < time() - LOCK_FOR ) {
+		update_option( LOCK, (string) time(), false );
+		return true;
+	}
+
+	return false;
+}
+
+/**
+ * The stored manifest, or null when none has been built.
+ *
+ * @return array{v: int, built: int, key: string, count: bool, flights: list<array<mixed>>}|null
+ */
+function stored(): ?array {
+	$manifest = get_option( OPTION );
+	if ( ! is_array( $manifest ) ) {
+		return null;
+	}
+
+	$version = $manifest['v'] ?? null;
+	$built   = $manifest['built'] ?? null;
+	$key     = $manifest['key'] ?? null;
+	$count   = $manifest['count'] ?? null;
+	$flights = $manifest['flights'] ?? null;
+	if ( ! is_int( $version ) || ! is_int( $built ) || ! is_string( $key ) || ! is_bool( $count ) || ! is_array( $flights ) ) {
+		return null;
+	}
+
+	return [
+		'v'       => $version,
+		'built'   => $built,
+		'key'     => $key,
+		'count'   => $count,
+		'flights' => array_values( array_filter( $flights, 'is_array' ) ),
+	];
+}
+
+/**
+ * The manifest to serve: the stored one, rebuilt first when there is none
+ * or it is more than STALE old.
+ *
+ * @return array{v: int, built: int, key: string, count: bool, flights: list<array<mixed>>}|null
+ */
+function current(): ?array {
+	$manifest = stored();
+	if ( ( null === $manifest || $manifest['built'] < time() - STALE ) && rebuild() ) {
+		$manifest = stored();
+	}
+
+	return $manifest;
+}
+
+/**
+ * Ask for a rebuild at the end of this request, or say whether one was
+ * asked for. Record changes arrive in pieces (the post, then its fields,
+ * then its terms), so the rebuild waits until they are all in.
+ *
+ * @param bool|null $set True to ask, false to clear, null to read.
+ */
+function pending( ?bool $set = null ): bool {
+	static $pending = false;
+	if ( null !== $set ) {
+		$pending = $set;
+	}
+
+	return true === $pending;
+}
+
+/**
+ * Something the manifest is built from changed.
+ */
+function mark(): void {
+	pending( true );
+}
+
+/**
+ * Rebuild at the end of a request that changed something.
+ */
+function flush(): void {
+	if ( pending() ) {
+		pending( false );
+		rebuild();
+	}
+}
+
+/**
+ * A record was deleted for good.
+ *
+ * @param int     $post_id The post.
+ * @param WP_Post $post    What it was.
+ */
+function on_deleted_post( int $post_id, WP_Post $post ): void {
+	unset( $post_id );
+	if ( in_array( $post->post_type, [ Records\MESSAGE, Records\PLACEMENT, Records\ORDER ], true ) ) {
+		mark();
+	}
+}
+
+/**
+ * A field of a flight or an order changed, from any door.
+ *
+ * @param int|int[] $meta_id  The meta row or rows.
+ * @param int       $post_id  The post.
+ * @param string    $meta_key The field.
+ */
+function on_meta( int|array $meta_id, int $post_id, string $meta_key ): void {
+	unset( $meta_id, $post_id );
+	if ( Orders\LINK === $meta_key || in_array( $meta_key, Schedule\KEYS, true ) || in_array( $meta_key, Orders\KEYS, true ) ) {
+		mark();
+	}
+}
+
+/**
+ * A sponsorship or an order was filed under a sponsor.
+ *
+ * @param int                    $object_id The post.
+ * @param array<int, int|string> $terms     The terms.
+ * @param int[]                  $tt_ids    Their term taxonomy IDs.
+ * @param string                 $taxonomy  The taxonomy.
+ */
+function on_terms_set( int $object_id, array $terms, array $tt_ids, string $taxonomy ): void {
+	unset( $object_id, $terms, $tt_ids );
+	if ( Records\BRAND === $taxonomy ) {
+		mark();
+	}
+}
+
+/**
+ * A term was deleted: a sponsor, or a category a flight may aim at.
+ *
+ * @param int    $term     The term.
+ * @param int    $tt_id    Its term taxonomy ID.
+ * @param string $taxonomy Its taxonomy.
+ */
+function on_deleted_term( int $term, int $tt_id, string $taxonomy ): void {
+	unset( $term, $tt_id );
+	if ( Records\BRAND === $taxonomy ) {
+		mark();
+		return;
+	}
+	foreach ( Zones\all() as $zone ) {
+		if ( Zones\taxonomy( $zone['target'] ) === $taxonomy ) {
+			mark();
+			return;
+		}
+	}
+}
+
+/**
+ * The manifest's address.
+ */
+function register_route(): void {
+	if ( ! Dependencies\ready() ) {
+		return;
+	}
+
+	// The optional number is the minute, for a CDN that keeps the plain address too long.
+	register_rest_route(
+		REST_NAMESPACE,
+		ROUTE . '(?:/(?P<minute>\d+))?',
+		[
+			'methods'             => 'GET',
+			'callback'            => __NAMESPACE__ . '\\serve',
+			'permission_callback' => '__return_true',
+		]
+	);
+}
+
+/**
+ * Answer the manifest's address.
+ */
+function serve(): WP_REST_Response {
+	$manifest = current();
+	if ( null === $manifest ) {
+		$response = new WP_REST_Response( [ 'v' => 0 ], 503 );
+		$response->header( 'Cache-Control', 'no-store' );
+		return $response;
+	}
+
+	$response = new WP_REST_Response( $manifest, 200 );
+	$response->header( 'Cache-Control', sprintf( 'public, max-age=%1$d, s-maxage=%1$d', KEEP ) );
+
+	return $response;
+}
+
+/**
+ * The manifest's address, as the zone block prints it.
+ */
+function address(): string {
+	return rest_url( REST_NAMESPACE . ROUTE );
+}
+
+/**
+ * Switching Flight off unschedules its own jobs by name. Blockstudio's own
+ * clean-up would take the theme's jobs too.
+ */
+function unschedule(): void {
+	wp_clear_scheduled_hook( 'blockstudio_cron_freewp_flight_zone_manifest' );
+}

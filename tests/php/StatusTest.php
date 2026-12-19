@@ -17,7 +17,7 @@ final class StatusTest extends TestCase {
 	/**
 	 * A healthy production site.
 	 *
-	 * @return array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int, orders: int, order_problems: int}
+	 * @return status_array
 	 */
 	private function facts(): array {
 		return [
@@ -33,13 +33,16 @@ final class StatusTest extends TestCase {
 			'flight_problems' => 0,
 			'orders'          => 2,
 			'order_problems'  => 0,
+			'manifest_built'   => 1_800_000_000,
+			'manifest_flights' => 2,
+			'now'              => 1_800_000_300,
 		];
 	}
 
 	/**
 	 * Items by key.
 	 *
-	 * @param array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int, orders: int, order_problems: int} $facts Facts.
+	 * @param status_array $facts Facts.
 	 * @return array<string, array{key: string, label: string, state: string, text: string}>
 	 */
 	private function by_key( array $facts ): array {
@@ -52,7 +55,7 @@ final class StatusTest extends TestCase {
 
 	public function test_lines_come_in_a_fixed_order(): void {
 		$this->assertSame(
-			[ 'version', 'data', 'blockstudio', 'meta_box', 'running', 'zones', 'flights', 'orders', 'environment', 'object_cache' ],
+			[ 'version', 'data', 'blockstudio', 'meta_box', 'running', 'zones', 'flights', 'orders', 'manifest', 'environment', 'object_cache' ],
 			array_column( Status\items( $this->facts() ), 'key' )
 		);
 	}
@@ -163,5 +166,22 @@ final class StatusTest extends TestCase {
 		$item                    = $this->by_key( $facts )['orders'];
 		$this->assertSame( 'warning', $item['state'] );
 		$this->assertStringStartsWith( '2 orders, 1 with problems', $item['text'] );
+	}
+
+	public function test_the_manifest_says_its_age_and_warns_when_old(): void {
+		$item = $this->by_key( $this->facts() )['manifest'];
+		$this->assertSame( 'ok', $item['state'] );
+		$this->assertSame( 'Built 5 minutes ago. 2 flights live or starting within three hours.', $item['text'] );
+
+		$facts        = $this->facts();
+		$facts['now'] = 1_800_000_000 + 5401;
+		$item         = $this->by_key( $facts )['manifest'];
+		$this->assertSame( 'warning', $item['state'] );
+		$this->assertStringContainsString( 'too old', $item['text'] );
+
+		$facts['manifest_built'] = 0;
+		$item                    = $this->by_key( $facts )['manifest'];
+		$this->assertSame( 'warning', $item['state'] );
+		$this->assertStringContainsString( 'Not built yet', $item['text'] );
 	}
 }

@@ -1,0 +1,32 @@
+/* The plain zone Flight ships. A theme's override replaces it and reserves
+   the zone's real room at each width. */
+.flight-zone {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25em 1em;
+	align-items: baseline;
+	min-height: 3em;
+	padding: 0.75em 1em;
+}
+
+.flight-zone__label {
+	font-size: 0.75em;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.flight-zone [data-flight="desc"] {
+	flex: 1 1 20em;
+}
+
+/* Nothing can be shown: the zone closes. */
+[data-flight-zone][hidden] {
+	display: none;
+}
+
+/* Scripts are off: the zone takes no space. */
+@media (scripting: none) {
+	[data-flight-zone] {
+		display: none;
+	}
+}

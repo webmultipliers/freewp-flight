@@ -18,4 +18,5 @@ parameters:
 		# `gate` is why its order stops it showing (Orders\gate()), or ''.
 		flight_array: 'array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string, order: int, gate: string, order_starts: string, order_ends: string}'
 		# An order as Orders\from_post() reads it. `status` is the post's; `state` is the order's own.
+		status_array: 'array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int, orders: int, order_problems: int, manifest_built: int, manifest_flights: int, now: int}'
 		order_array: 'array{id: int, title: string, status: string, state: string, kind: string, amount: string, currency: string, payment: string, due: string, starts: string, ends: string, reference: string, sponsors: list<int>}'

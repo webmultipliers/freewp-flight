@@ -14,6 +14,7 @@ namespace Freewp\Flight\Status;
 
 use Freewp\Flight;
 use Freewp\Flight\Dependencies;
+use Freewp\Flight\Manifest;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Upgrade;
@@ -22,7 +23,7 @@ use Freewp\Flight\Zones;
 /**
  * The facts the status line is built from, read now.
  *
- * @return array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int, orders: int, order_problems: int}
+ * @return status_array
  */
 function facts(): array {
 	$found   = Dependencies\found();
@@ -45,6 +46,8 @@ function facts(): array {
 		}
 	}
 
+	$manifest = Manifest\stored();
+
 	return [
 		'version'       => Flight\VERSION,
 		'data_version'  => Upgrade\data_version(),
@@ -58,13 +61,53 @@ function facts(): array {
 		'flight_problems' => $broken,
 		'orders'          => count( $orders ),
 		'order_problems'  => $unsound,
+		'manifest_built'   => $manifest['built'] ?? 0,
+		'manifest_flights' => count( $manifest['flights'] ?? [] ),
+		'now'              => time(),
 	];
+}
+
+/**
+ * The manifest's item: when it was built and how many flights it lists.
+ *
+ * @param status_array $facts Facts from facts().
+ * @return array{key: string, label: string, state: string, text: string}
+ */
+function manifest_item( array $facts ): array {
+	$item = [
+		'key'   => 'manifest',
+		'label' => __( 'Manifest', 'freewp-flight' ),
+		'state' => 'warning',
+		'text'  => __( 'Not built yet. Run "wp flight deploy".', 'freewp-flight' ),
+	];
+	if ( 0 === $facts['manifest_built'] ) {
+		return $item;
+	}
+
+	$minutes = max( 0, intdiv( $facts['now'] - $facts['manifest_built'], 60 ) );
+	$listed  = sprintf(
+		/* translators: %d: number of flights. */
+		_n( '%d flight live or starting within three hours', '%d flights live or starting within three hours', $facts['manifest_flights'], 'freewp-flight' ),
+		$facts['manifest_flights']
+	);
+
+	if ( $facts['now'] - $facts['manifest_built'] > Manifest\STALE ) {
+		/* translators: 1: minutes, 2: how many flights it lists. */
+		$item['text'] = sprintf( __( 'Built %1$d minutes ago, which is too old: the hourly rebuild is not running. %2$s.', 'freewp-flight' ), $minutes, $listed );
+		return $item;
+	}
+
+	$item['state'] = 'ok';
+	/* translators: 1: minutes, 2: how many flights it lists. */
+	$item['text'] = sprintf( _n( 'Built %1$d minute ago. %2$s.', 'Built %1$d minutes ago. %2$s.', $minutes, 'freewp-flight' ), $minutes, $listed );
+
+	return $item;
 }
 
 /**
  * The status line, one item per fact. `state` is `ok`, `warning` or `info`.
  *
- * @param array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int, orders: int, order_problems: int} $facts Facts from facts().
+ * @param status_array $facts Facts from facts().
  * @return list<array{key: string, label: string, state: string, text: string}>
  */
 function items( array $facts ): array {
@@ -137,6 +180,8 @@ function items( array $facts ): array {
 			/* translators: 1: number of orders, 2: number with problems. */
 			: sprintf( _n( '%1$d order, %2$d with problems: see the Problems column under Orders', '%1$d orders, %2$d with problems: see the Problems column under Orders', $facts['orders'], 'freewp-flight' ), $facts['orders'], $facts['order_problems'] ),
 	];
+
+	$items[] = manifest_item( $facts );
 
 	$items[] = [
 		'key'   => 'environment',

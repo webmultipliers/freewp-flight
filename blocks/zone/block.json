@@ -1,0 +1,32 @@
+{
+	"$schema": "https://blockstudio.dev/schema/block",
+	"name": "freewp-flight/zone",
+	"title": "Flight zone",
+	"category": "widgets",
+	"icon": "align-wide",
+	"description": "A named zone the theme places. It prints empty, the same for every visitor: Flight's script fills it in the browser from the manifest. A theme restyles it by overriding this block.",
+	"keywords": [ "flight", "zone" ],
+	"supports": {
+		"html": false,
+		"reusable": false,
+		"inserter": false
+	},
+	"blockstudio": {
+		"attributes": [
+			{
+				"id": "zone",
+				"type": "text",
+				"label": "Zone",
+				"description": "The slug of a zone the theme registered.",
+				"default": ""
+			},
+			{
+				"id": "target",
+				"type": "text",
+				"label": "Target",
+				"description": "A term's number or \"any\". Leave empty to ask for the term the page is about.",
+				"default": ""
+			}
+		]
+	}
+}

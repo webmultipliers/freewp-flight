@@ -3,7 +3,7 @@
  * Plugin Name:       FreeWP Flight
  * Plugin URI:        https://github.com/webmultipliers/freewp-flight
  * Description:       FreeWP's own first-party sponsorship engine: sponsors, sponsorships, zones and flights, decided in the browser, counted first-party.
- * Version:           0.4.0
+ * Version:           0.5.0
  * Requires at least: 7.1
  * Requires PHP:      8.2
  * Author:            Web Multipliers
@@ -30,6 +30,8 @@ require_once __DIR__ . '/inc/records/namespace.php';
 require_once __DIR__ . '/inc/orders/namespace.php';
 require_once __DIR__ . '/inc/schedule/namespace.php';
 require_once __DIR__ . '/inc/creative/namespace.php';
+require_once __DIR__ . '/inc/manifest/namespace.php';
+require_once __DIR__ . '/inc/delivery/namespace.php';
 require_once __DIR__ . '/inc/fields/namespace.php';
 require_once __DIR__ . '/inc/lists/class-context.php';
 require_once __DIR__ . '/inc/lists/namespace.php';

@@ -73,7 +73,10 @@ function bootstrap(): void {
  */
 function register_blocks(): void {
 	if ( class_exists( '\\Blockstudio\\Build' ) ) {
-		\Blockstudio\Build::init( [ 'dir' => dirname( __DIR__, 2 ) . '/blocks' ] );
+		// The folder as WordPress knows it, not where a symlinked deploy really
+		// lives: Blockstudio builds asset addresses from this path.
+		$folder = dirname( plugin_basename( dirname( __DIR__, 2 ) . '/freewp-flight.php' ) );
+		\Blockstudio\Build::init( [ 'dir' => WP_PLUGIN_DIR . '/' . $folder . '/blocks' ] );
 	}
 }
 
