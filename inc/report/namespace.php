@@ -383,9 +383,12 @@ function zone_name( string $slug ): string {
  * @param string $target The term's ID, or 0.
  */
 function target_name( string $target ): string {
-	$term = (int) $target > 0 ? get_term( (int) $target ) : null;
+	if ( (int) $target < 1 ) {
+		return __( 'Any page', 'freewp-flight' );
+	}
+	$term = get_term( (int) $target );
 
-	return $term instanceof \WP_Term ? $term->name : __( 'Any page', 'freewp-flight' );
+	return $term instanceof \WP_Term ? $term->name : __( '(removed page)', 'freewp-flight' );
 }
 
 /**
@@ -457,6 +460,10 @@ function delivery( string $by, string $from, string $to, int $sponsor = 0 ): arr
 	$end   = min( time(), ( new \DateTimeImmutable( $to . ' 23:59:59', $zone ) )->getTimestamp() );
 	$off   = [];
 	foreach ( off_hours( Counting\history(), $start, $end ) as $span ) {
+		// A switch turned off and on again within a minute missed nothing worth naming.
+		if ( $span['to'] - $span['from'] < MINUTE_IN_SECONDS ) {
+			continue;
+		}
 		$off[] = [
 			'from' => wp_date( 'Y-m-d H:i', $span['from'] ) ?: '',
 			'to'   => wp_date( 'Y-m-d H:i', $span['to'] ) ?: '',

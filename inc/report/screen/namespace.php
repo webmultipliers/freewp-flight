@@ -233,9 +233,14 @@ function render(): void {
  */
 function render_delivery( array $report ): void {
 	echo '<h2 id="flight-delivery-heading">' . esc_html__( 'Delivery', 'freewp-flight' ) . '</h2>';
-	foreach ( $report['counting_off'] as $span ) {
-		/* translators: 1: when counting was turned off, 2: when it was turned on again. */
-		echo '<p class="notice notice-warning inline" data-flight-off>' . esc_html( sprintf( __( 'Counting was off from %1$s to %2$s; nothing was counted then.', 'freewp-flight' ), $span['from'], $span['to'] ) ) . '</p>';
+	if ( [] !== $report['counting_off'] ) {
+		$spans = [];
+		foreach ( $report['counting_off'] as $span ) {
+			/* translators: 1: when counting was turned off, 2: when it was turned on again. */
+			$spans[] = sprintf( __( '%1$s to %2$s', 'freewp-flight' ), $span['from'], $span['to'] );
+		}
+		/* translators: %s: the spans of time, separated by semicolons. */
+		echo '<p class="notice notice-warning inline" data-flight-off>' . esc_html( sprintf( __( 'Counting was off, so nothing was counted, from %s.', 'freewp-flight' ), implode( '; ', $spans ) ) ) . '</p>';
 	}
 
 	echo '<table class="widefat striped" id="flight-delivery" aria-labelledby="flight-delivery-heading"><thead><tr>';
