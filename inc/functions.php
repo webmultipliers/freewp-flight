@@ -30,3 +30,17 @@ function freewp_flight_register_zone( string $slug, array $args ): bool {
 function freewp_flight_label(): string {
 	return Freewp\Flight\Delivery\label();
 }
+
+/**
+ * What a theme's own zone style needs to print a zone: the hooks' values
+ * (the spec's appendix, part 2) for a zone it registered, on this page.
+ *
+ * Null when the zone isn't registered or Flight can't run: print nothing.
+ *
+ * @param string $slug   The zone's slug.
+ * @param string $target A term's number or "any"; empty asks for the term the page is about.
+ * @return array{slug: string, target: string, source: string, label: string, landmark: bool, formats: list<string>}|null
+ */
+function freewp_flight_zone( string $slug, string $target = '' ): ?array {
+	return Freewp\Flight\Delivery\zone( $slug, $target );
+}

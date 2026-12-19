@@ -12,7 +12,7 @@
 defined( 'ABSPATH' ) || exit;
 
 $freewp_flight_zone_fields = is_array( $a ?? null ) ? $a : [];
-$freewp_flight_zone        = \Freewp\Flight\Delivery\zone(
+$freewp_flight_zone        = freewp_flight_zone(
 	is_string( $freewp_flight_zone_fields['zone'] ?? null ) ? $freewp_flight_zone_fields['zone'] : '',
 	is_scalar( $freewp_flight_zone_fields['target'] ?? null ) ? (string) $freewp_flight_zone_fields['target'] : ''
 );

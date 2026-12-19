@@ -48,7 +48,7 @@ them; Flight owns everything else.
 | Change how a zone is decided, filled or closed | `blocks/zone/zone.view.js` (`decide()`, `pool()` and `eligible()` are exported and pure) | `tests/js/decide.test.mjs` (`npm run test:unit`), `tests/e2e/delivery.spec.js` |
 | Change what a zone prints into the page | `blocks/zone/index.php`, `inc/delivery/namespace.php` | the spec's appendix, part 2: the `data-flight-*` hooks are the contract with the theme |
 | Change the Flights, Creatives, Orders or Sponsors lists | `inc/lists/namespace.php` | `tests/e2e/records.spec.js` |
-| Change how a theme registers zones | `inc/zones/namespace.php`, `inc/functions.php` | the spec's appendix; it is the contract with the theme |
+| Change how a theme registers zones, or what its own zone style reads (`freewp_flight_zone()`, `freewp_flight_label()`) | `inc/zones/namespace.php`, `inc/functions.php` | the spec's appendix; it is the contract with the theme |
 | Change the status line (wp-admin and `wp flight status`) | `inc/status/namespace.php` | `tests/php/StatusTest.php` |
 | Change what Flight needs | `inc/dependencies/namespace.php` | the versions in `.github/workflows/ci.yml` |
 | Change the post-deploy command | `inc/cli/class-command.php` | README, After a deploy |
