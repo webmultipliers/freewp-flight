@@ -214,7 +214,7 @@ function items( array $facts ): array {
 /**
  * The line about counting: on with today's numbers, or off and why.
  *
- * @param array{environment: string, counting_switch: bool, today: array{served: int, seen: int, clicks: int, refused: int}} $facts Facts from facts().
+ * @param array{environment: string, data_version: string, counting_switch: bool, today: array{served: int, seen: int, clicks: int, refused: int}} $facts Facts from facts().
  * @return array{key: string, label: string, state: string, text: string}
  */
 function counting_item( array $facts ): array {
@@ -235,6 +235,12 @@ function counting_item( array $facts ): array {
 	if ( ! $facts['counting_switch'] ) {
 		$item['state'] = 'warning';
 		$item['text']  = __( 'Off: the counting switch is off. Zones still fill and nothing is counted. Turn it on with: wp flight counting on', 'freewp-flight' );
+		return $item;
+	}
+
+	if ( version_compare( $facts['data_version'], Counting\INSTALLED_IN, '<' ) ) {
+		$item['state'] = 'warning';
+		$item['text']  = __( 'Waiting: counting starts once wp flight deploy has made its tables. Zones still fill.', 'freewp-flight' );
 		return $item;
 	}
 

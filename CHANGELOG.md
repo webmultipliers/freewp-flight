@@ -28,14 +28,16 @@ the site, and the site keeps a daily total per flight, zone and target.
   first count saw) and `{prefix}flight_filtered` (day, reason, flight,
   refused). `wp flight deploy` creates them.
 - **Production only, with a switch.** Counting runs only where
-  `wp_get_environment_type()` is `production`, and is on there by default.
+  `wp_get_environment_type()` is `production`, and is on there by default
+  once `wp flight deploy` has made the tables (until then nothing is sent,
+  and the status line says it is waiting).
   `wp flight counting off` turns it off (and `on` back on); each change is
   recorded with who and when, and the manifest tells the script whether to
   send. The status line shows today's totals.
 - The manifest key now carries the time it was built, signed with the
   site's secret, so a count can be checked against it.
 
-Checked with the repository check, PHPCS, PHPStan, PHPUnit (84 tests), the
+Checked with the repository check, PHPCS, PHPStan, PHPUnit (85 tests), the
 script's tests (26, now including when and what it sends), and the browser
 checks (46, with a new counting set: served, viewable after scrolling, one
 click, a click before viewable, every refusal by reason, 20 at once, the

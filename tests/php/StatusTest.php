@@ -21,8 +21,8 @@ final class StatusTest extends TestCase {
 	 */
 	private function facts(): array {
 		return [
-			'version'       => '0.1.0',
-			'data_version'  => '0.1.0',
+			'version'       => '0.6.0',
+			'data_version'  => '0.6.0',
 			'upgrade_error' => '',
 			'blockstudio'   => '7.7.15',
 			'meta_box'      => '5.10.0',
@@ -92,11 +92,11 @@ final class StatusTest extends TestCase {
 	}
 
 	public function test_counting_says_on_with_todays_numbers_or_off_and_why(): void {
-		$on = $this->by_key( $this->facts() )['counting'];
+		$facts = $this->facts();
+		$on    = $this->by_key( $facts )['counting'];
 		$this->assertSame( 'ok', $on['state'] );
 		$this->assertStringContainsString( '120 served, 80 viewable, 3 clicks, 2 refused', $on['text'] );
 
-		$facts                    = $this->facts();
 		$facts['counting_switch'] = false;
 		$off                      = $this->by_key( $facts )['counting'];
 		$this->assertSame( 'warning', $off['state'] );
@@ -106,6 +106,14 @@ final class StatusTest extends TestCase {
 		$staging              = $this->by_key( $facts )['counting'];
 		$this->assertSame( 'info', $staging['state'] );
 		$this->assertStringContainsString( 'only on production', $staging['text'] );
+	}
+
+	public function test_counting_waits_for_the_upgrade_that_makes_its_tables(): void {
+		$facts                 = $this->facts();
+		$facts['data_version'] = '0.5.2';
+		$waiting               = $this->by_key( $facts )['counting'];
+		$this->assertSame( 'warning', $waiting['state'] );
+		$this->assertStringContainsString( 'wp flight deploy', $waiting['text'] );
 	}
 
 	public function test_only_production_counts(): void {
@@ -128,7 +136,7 @@ final class StatusTest extends TestCase {
 		$item = Status\data_item( $this->facts() );
 
 		$this->assertSame( 'ok', $item['state'] );
-		$this->assertSame( 'Up to date (0.1.0)', $item['text'] );
+		$this->assertSame( 'Up to date (0.6.0)', $item['text'] );
 	}
 
 	public function test_data_never_upgraded_asks_for_the_deploy_command(): void {
@@ -142,14 +150,14 @@ final class StatusTest extends TestCase {
 
 	public function test_data_behind_the_code_is_a_warning(): void {
 		$facts            = $this->facts();
-		$facts['version'] = '0.2.0';
+		$facts['version'] = '0.7.0';
 
 		$this->assertSame( 'warning', Status\data_item( $facts )['state'] );
 	}
 
 	public function test_data_ahead_after_a_rollback_is_fine(): void {
 		$facts                 = $this->facts();
-		$facts['data_version'] = '0.2.0';
+		$facts['data_version'] = '0.7.0';
 		$item                  = Status\data_item( $facts );
 
 		$this->assertSame( 'ok', $item['state'] );

@@ -25,12 +25,18 @@ namespace Freewp\Flight\Counting;
 use Freewp\Flight\Manifest;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
+use Freewp\Flight\Upgrade;
 use Freewp\Flight\Zones;
 use RuntimeException;
 use wpdb;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
+
+/**
+ * The version whose upgrade step makes the tables.
+ */
+const INSTALLED_IN = '0.6.0';
 
 /**
  * The totals table, without the site's prefix. Its name and columns are
@@ -121,7 +127,16 @@ function bootstrap(): void {
  * Whether messages are counted here and now: production, and the switch on.
  */
 function on(): bool {
-	return 'production' === wp_get_environment_type() && switched_on();
+	return 'production' === wp_get_environment_type() && switched_on() && ready();
+}
+
+/**
+ * Whether the upgrade that makes the tables has run. Until `wp flight
+ * deploy` (or an administrator's wp-admin visit) runs it, nothing is sent
+ * and nothing is written, so a deploy never counts into missing tables.
+ */
+function ready(): bool {
+	return version_compare( Upgrade\data_version(), INSTALLED_IN, '>=' );
 }
 
 /**
