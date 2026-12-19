@@ -140,8 +140,9 @@ test( 'the manifest lists what can show, as the script needs it, and may be kept
 
 	const list = await response.json();
 	expect( list.v ).toBe( 1 );
-	expect( list.count ).toBe( false );
-	expect( list.key ).toMatch( /^[0-9a-f]{12}$/ );
+	// The counting switch: on only on production with the switch on (counting.spec.js).
+	expect( list.count ).toBe( 'production' === wp( 'eval "echo wp_get_environment_type();"' ).trim() );
+	expect( list.key ).toMatch( /^[a-z0-9]+\.[a-f0-9]{10}$/ );
 	expect( Math.abs( list.built - Date.now() / 1000 ) ).toBeLessThan( 5400 );
 	expect( listed( list ) ).toEqual( [ paid, cover ].sort() );
 

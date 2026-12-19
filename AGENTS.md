@@ -49,6 +49,7 @@ them; Flight owns everything else.
 | Change what a zone prints into the page | `blocks/zone/index.php`, `inc/delivery/namespace.php` | the spec's appendix, part 2: the `data-flight-*` hooks are the contract with the theme |
 | Change the Flights, Creatives, Orders or Sponsors lists | `inc/lists/namespace.php` | `tests/e2e/records.spec.js` |
 | Change how a theme registers zones, or what its own zone style reads (`freewp_flight_zone()`, `freewp_flight_label()`) | `inc/zones/namespace.php`, `inc/functions.php` | the spec's appendix; it is the contract with the theme |
+| Change what is counted, what is refused, or the counting switch | `inc/counting/namespace.php` (`read()` and `verdict()` are pure), `blocks/zone/rpc.php` (the open `count` function), `kindsFor()` in `blocks/zone/zone.view.js` | `tests/php/CountingTest.php`, `tests/js/count.test.mjs`, `tests/e2e/counting.spec.js` (runs only on a production site); the spec's Counting and reporting |
 | Change the status line (wp-admin and `wp flight status`) | `inc/status/namespace.php` | `tests/php/StatusTest.php` |
 | Change what Flight needs | `inc/dependencies/namespace.php` | the versions in `.github/workflows/ci.yml` |
 | Change the post-deploy command | `inc/cli/class-command.php` | README, After a deploy |
@@ -77,7 +78,9 @@ them; Flight owns everything else.
    the top entry of `CHANGELOG.md`. The check fails when they differ.
 9. Names stored in the database never change: post types
    `flight_creative` (creatives), `flight_placement` (flights) and
-   `flight_order` (orders), taxonomy `flight_brand` (sponsors), the meta
+   `flight_order` (orders), taxonomy `flight_brand` (sponsors), the tables
+   `flight_totals` and `flight_filtered` and their columns, the options
+   `freewp_flight_counting` and `freewp_flight_counting_history`, the meta
    keys in `Schedule\KEYS`, `Orders\KEYS`, `Orders\LINK` and
    `Fields\WEBSITE`, the values in `Orders\KINDS`, `STATES` and
    `PAYMENTS`, and zone slugs.

@@ -55,7 +55,9 @@ function bootstrap(): void {
  * @return array<string, string>
  */
 function steps(): array {
-	return [];
+	return [
+		'0.6.0' => 'Freewp\\Flight\\Counting\\install',
+	];
 }
 
 /**

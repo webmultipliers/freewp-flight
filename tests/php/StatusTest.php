@@ -36,6 +36,13 @@ final class StatusTest extends TestCase {
 			'manifest_built'   => 1_800_000_000,
 			'manifest_flights' => 2,
 			'now'              => 1_800_000_300,
+			'counting_switch'  => true,
+			'today'            => [
+				'served'  => 120,
+				'seen'    => 80,
+				'clicks'  => 3,
+				'refused' => 2,
+			],
 		];
 	}
 
@@ -55,7 +62,7 @@ final class StatusTest extends TestCase {
 
 	public function test_lines_come_in_a_fixed_order(): void {
 		$this->assertSame(
-			[ 'version', 'data', 'blockstudio', 'meta_box', 'running', 'zones', 'flights', 'orders', 'manifest', 'environment', 'object_cache' ],
+			[ 'version', 'data', 'blockstudio', 'meta_box', 'running', 'zones', 'flights', 'orders', 'manifest', 'counting', 'environment', 'object_cache' ],
 			array_column( Status\items( $this->facts() ), 'key' )
 		);
 	}
@@ -82,6 +89,23 @@ final class StatusTest extends TestCase {
 		$this->assertSame( 'warning', $items['blockstudio']['state'] );
 		$this->assertSame( '7.7.0', $items['blockstudio']['text'] );
 		$this->assertSame( 'warning', $items['running']['state'] );
+	}
+
+	public function test_counting_says_on_with_todays_numbers_or_off_and_why(): void {
+		$on = $this->by_key( $this->facts() )['counting'];
+		$this->assertSame( 'ok', $on['state'] );
+		$this->assertStringContainsString( '120 served, 80 viewable, 3 clicks, 2 refused', $on['text'] );
+
+		$facts                    = $this->facts();
+		$facts['counting_switch'] = false;
+		$off                      = $this->by_key( $facts )['counting'];
+		$this->assertSame( 'warning', $off['state'] );
+		$this->assertStringContainsString( 'counting switch is off', $off['text'] );
+
+		$facts['environment'] = 'staging';
+		$staging              = $this->by_key( $facts )['counting'];
+		$this->assertSame( 'info', $staging['state'] );
+		$this->assertStringContainsString( 'only on production', $staging['text'] );
 	}
 
 	public function test_only_production_counts(): void {
