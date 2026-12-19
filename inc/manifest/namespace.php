@@ -167,7 +167,8 @@ function verdict( array $flight, ?array $creative, array $zones, array $targets,
 		return 'weight';
 	}
 
-	$window = window( $flight['starts'], $flight['ends'], $zone );
+	$days   = Schedule\running( $flight );
+	$window = window( $days['starts'], $days['ends'], $zone );
 	if ( null === $window ) {
 		return 'dates';
 	}
@@ -211,7 +212,8 @@ function entries( array $flights, array $creatives, array $zones, array $targets
 
 	foreach ( $flights as $flight ) {
 		$creative = $creatives[ $flight['parent'] ] ?? null;
-		$window   = window( $flight['starts'], $flight['ends'], $zone );
+		$days     = Schedule\running( $flight );
+		$window   = window( $days['starts'], $days['ends'], $zone );
 		if ( null === $creative || null === $window || '' !== verdict( $flight, $creative, $zones, $targets, $zone, $now ) ) {
 			continue;
 		}

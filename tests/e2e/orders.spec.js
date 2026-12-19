@@ -271,13 +271,20 @@ test( 'a House flight shows without an order, and a linked order still has to be
 	expect( seen ).toEqual( { state: 'live', problems: '' } );
 } );
 
-test( 'flight dates outside the order\'s term are a warning, not a stop', async ( { browser } ) => {
+test( 'the order\'s term bounds delivery: a flight shows only on days of both', async ( { browser } ) => {
 	const page = await logIn( browser );
 	const short = makeOrder( { flight_order_starts: '2026-03-01', flight_order_ends: '2099-06-30' }, 'Short term e2e', sponsor );
 	const wide = flight( { flight_order: short }, 'Wider than its order e2e' );
-	const seen = await row( page, wide );
+	let seen = await row( page, wide );
 	expect( seen.state ).toBe( 'live' );
 	expect( seen.problems ).toContain( 'outside its order\'s term, 2026-03-01 to 2099-06-30' );
+
+	const over = makeOrder( { flight_order_starts: '2026-01-01', flight_order_ends: '2026-02-01' }, 'Ended term e2e', sponsor );
+	const late = flight( { flight_order: over }, 'Past its order term e2e' );
+	seen = await row( page, late );
+	expect( seen.state ).toBe( 'ended' );
+	const listed = wp( `eval 'echo wp_json_encode( array_column( Freewp\\Flight\\Manifest\\build( time() )["flights"], "id" ) );'` );
+	expect( JSON.parse( listed ) ).not.toContain( late );
 } );
 
 test( 'signed-out visitors can not read orders, from any door', async ( { request } ) => {

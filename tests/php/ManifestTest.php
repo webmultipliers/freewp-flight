@@ -183,7 +183,16 @@ final class ManifestTest extends TestCase {
 		$this->assertSame( '', $this->verdict( [], '2027-01-31 21:00:00' ), 'Three hours before its first second.' );
 		$this->assertSame( '', $this->verdict( [], '2027-02-28 23:59:59' ), 'Its last second.' );
 		$this->assertSame( 'ended', $this->verdict( [], '2027-03-01 00:00:00' ) );
-		$this->assertSame( '', $this->verdict( [ 'ends' => '' ], '2035-01-01 00:00:00' ), 'No end runs on.' );
+		$this->assertSame( '', $this->verdict( [ 'ends' => '', 'order' => 0, 'order_starts' => '', 'order_ends' => '' ], '2035-01-01 00:00:00' ), 'No end runs on.' );
+	}
+
+	public function test_its_orders_term_bounds_the_times_it_shows(): void {
+		$this->assertSame( 'ended', $this->verdict( [ 'ends' => '' ], '2027-03-01 00:00:00' ), 'Its order\'s term ended.' );
+		$this->assertSame( 'later', $this->verdict( [ 'starts' => '2027-01-01', 'order_starts' => '2027-02-10' ], '2027-02-05 12:00:00' ), 'Its order\'s term has not started.' );
+
+		$entries = Manifest\entries( [ $this->flight( [ 'starts' => '2027-01-01', 'ends' => '', 'order_starts' => '2027-02-05', 'order_ends' => '2027-02-20' ] ) ], [ 381 => $this->creative() ], self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
+		$this->assertSame( $this->at( '2027-02-05 00:00:00' ), $entries[0]['from'] );
+		$this->assertSame( $this->at( '2027-02-20 23:59:59' ), $entries[0]['to'] );
 	}
 
 	public function test_an_entry_holds_only_what_the_script_needs(): void {

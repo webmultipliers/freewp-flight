@@ -19,6 +19,7 @@
 namespace Freewp\Flight\Orders;
 
 use Freewp\Flight\Records;
+use Freewp\Flight\Schedule;
 
 /**
  * The flight's meta key that holds its order's ID. Permanent.
@@ -132,20 +133,56 @@ function payment_labels(): array {
 }
 
 /**
+ * The order kinds each tier may run under. A tier that isn't here runs
+ * under no order.
+ */
+const KINDS_FOR = [
+	'exclusive' => [ 'paid', 'comp' ],
+	'paid'      => [ 'paid', 'comp' ],
+	'house'     => [ 'house' ],
+];
+
+/**
+ * Whether a day is a real calendar day written Y-m-d. Pure.
+ *
+ * @param string $day The day.
+ */
+function is_day( string $day ): bool {
+	$parsed = \DateTimeImmutable::createFromFormat( '!Y-m-d', $day );
+
+	return false !== $parsed && $parsed->format( 'Y-m-d' ) === $day;
+}
+
+/**
+ * Whether an order's term is whole: two real days, the end not before the
+ * start. Pure.
+ *
+ * @param string $starts The term's first day.
+ * @param string $ends   Its last day.
+ */
+function has_term( string $starts, string $ends ): bool {
+	return is_day( $starts ) && is_day( $ends ) && $ends >= $starts;
+}
+
+/**
  * Why a flight's order stops it showing, or '' when it doesn't. Pure.
  *
  * - Paid and Exclusive flights need an order, of kind paid or comp.
- * - A House flight may run without one.
- * - Any linked order must exist, be published and be Authorized, and be
- *   filed under a sponsor of the flight's creative.
+ * - A House flight may run without one; with one, it is a house order.
+ * - Any linked order must exist, be published and be Authorized, be filed
+ *   under exactly one sponsor, that of the flight's creative, and have a
+ *   whole term that shares a day with the flight's dates. The term bounds
+ *   delivery: the flight shows only on days of both (Schedule\running()).
  *
- * @param string        $tier     The flight's tier.
- * @param int           $order_id The order the flight names, or 0.
+ * @param string           $tier     The flight's tier.
+ * @param int              $order_id The order the flight names, or 0.
  * @param order_array|null $order    That order, or null when it doesn't exist.
- * @param int[]         $sponsors The sponsors of the flight's creative.
- * @return string '', or missing, gone, trash, unpublished, unauthorized, kind, sponsor.
+ * @param int[]            $sponsors The sponsors of the flight's creative.
+ * @param string           $starts   The flight's first day, or ''.
+ * @param string           $ends     The flight's last day, or '' when it runs on.
+ * @return string '', or missing, gone, trash, unpublished, unauthorized, kind, sponsors, sponsor, term, outside.
  */
-function gate( string $tier, int $order_id, ?array $order, array $sponsors ): string {
+function gate( string $tier, int $order_id, ?array $order, array $sponsors, string $starts = '', string $ends = '' ): string {
 	$needs = in_array( $tier, [ 'paid', 'exclusive' ], true );
 
 	if ( 0 === $order_id ) {
@@ -163,11 +200,20 @@ function gate( string $tier, int $order_id, ?array $order, array $sponsors ): st
 	if ( 'authorized' !== $order['state'] ) {
 		return 'unauthorized';
 	}
-	if ( $needs && ! in_array( $order['kind'], [ 'paid', 'comp' ], true ) ) {
+	if ( ! in_array( $order['kind'], KINDS_FOR[ $tier ] ?? [], true ) ) {
 		return 'kind';
+	}
+	if ( 1 !== count( $order['sponsors'] ) ) {
+		return 'sponsors';
 	}
 	if ( [] === array_intersect( $order['sponsors'], $sponsors ) ) {
 		return 'sponsor';
+	}
+	if ( ! has_term( $order['starts'], $order['ends'] ) ) {
+		return 'term';
+	}
+	if ( '' !== $starts && ( $starts > $order['ends'] || ( '' !== $ends && $ends < $order['starts'] ) ) ) {
+		return 'outside';
 	}
 
 	return '';
@@ -185,8 +231,11 @@ function gate_problem( string $gate ): string {
 		'trash'        => __( 'Its order is in the trash, so it never shows.', 'freewp-flight' ),
 		'unpublished'  => __( 'Its order is not published, so it doesn\'t show yet.', 'freewp-flight' ),
 		'unauthorized' => __( 'Its order is not Authorized, so it doesn\'t show.', 'freewp-flight' ),
-		'kind'         => __( 'A Paid or Exclusive flight needs a Paid or Comp order. Its order is another kind, so it never shows.', 'freewp-flight' ),
+		'kind'         => __( 'Its order is the wrong kind for its tier, so it never shows. A Paid or Exclusive flight needs a Paid or Comp order, and a House flight a House order.', 'freewp-flight' ),
+		'sponsors'     => __( 'Its order is not filed under exactly one sponsor, so it never shows.', 'freewp-flight' ),
 		'sponsor'      => __( 'Its order belongs to a different sponsor than its creative, so it never shows.', 'freewp-flight' ),
+		'term'         => __( 'Its order has no whole term (a start and an end date), so it never shows.', 'freewp-flight' ),
+		'outside'      => __( 'Its dates share no day with its order\'s term, so it never shows.', 'freewp-flight' ),
 	];
 
 	return $problems[ $gate ] ?? '';
@@ -260,11 +309,13 @@ function problems( array $order, array $flights, string $today ): array {
 	}
 
 	if ( '' === $order['starts'] || '' === $order['ends'] ) {
-		$problems[] = __( 'Its term needs a start and an end date.', 'freewp-flight' );
+		$problems[] = __( 'Its term needs a start and an end date. Without one it authorizes nothing.', 'freewp-flight' );
+	} elseif ( ! is_day( $order['starts'] ) || ! is_day( $order['ends'] ) ) {
+		$problems[] = __( 'Its term\'s dates must be real days, written YYYY-MM-DD.', 'freewp-flight' );
 	} elseif ( $order['ends'] < $order['starts'] ) {
 		$problems[] = __( 'Its term ends before it starts.', 'freewp-flight' );
 	} elseif ( 'authorized' === $order['state'] && $today > $order['ends'] ) {
-		$problems[] = __( 'Its term has ended and it is still Authorized. Mark it Completed, or extend the term for a make-good.', 'freewp-flight' );
+		$problems[] = __( 'Its term has ended and it is still Authorized. Its flights no longer show. Mark it Completed, or extend the term for a make-good.', 'freewp-flight' );
 	}
 
 	if ( 'authorized' === $order['state'] && 'publish' !== $order['status'] && 'trash' !== $order['status'] ) {
@@ -383,10 +434,12 @@ function load(): array {
 function of_flight( \WP_Post $flight, string $tier ): array {
 	$order_id = absint( meta( $flight->ID, LINK ) );
 	$order    = get( $order_id );
+	$starts   = meta( $flight->ID, Schedule\KEYS['starts'] );
+	$ends     = meta( $flight->ID, Schedule\KEYS['ends'] );
 
 	return [
 		'order'        => $order_id,
-		'gate'         => gate( $tier, $order_id, $order, sponsors( $flight->post_parent ) ),
+		'gate'         => gate( $tier, $order_id, $order, sponsors( $flight->post_parent ), $starts, $ends ),
 		'order_starts' => null !== $order ? $order['starts'] : '',
 		'order_ends'   => null !== $order ? $order['ends'] : '',
 	];

@@ -63,6 +63,9 @@ final class OrdersTest extends TestCase {
 	public function test_a_house_flight_runs_without_an_order(): void {
 		$this->assertSame( '', Orders\gate( 'house', 0, null, [] ) );
 		$this->assertSame( '', Orders\gate( 'house', 77, $this->order( [ 'kind' => 'house' ] ), [ self::KINSTA ] ) );
+		$this->assertSame( 'kind', Orders\gate( 'house', 77, $this->order(), [ self::KINSTA ] ), 'A House flight never runs under a Paid order.' );
+		$this->assertSame( 'kind', Orders\gate( 'house', 77, $this->order( [ 'kind' => 'comp' ] ), [ self::KINSTA ] ) );
+		$this->assertSame( 'kind', Orders\gate( '', 77, $this->order(), [ self::KINSTA ] ), 'An unknown tier runs under no order.' );
 		$this->assertSame( 'unauthorized', Orders\gate( 'house', 77, $this->order( [ 'kind' => 'house', 'state' => 'paused' ] ), [ self::KINSTA ] ) );
 	}
 
@@ -82,7 +85,21 @@ final class OrdersTest extends TestCase {
 	public function test_the_orders_sponsor_must_be_the_flights(): void {
 		$this->assertSame( 'sponsor', Orders\gate( 'paid', 77, $this->order(), [ 9 ] ) );
 		$this->assertSame( 'sponsor', Orders\gate( 'paid', 77, $this->order(), [] ) );
-		$this->assertSame( 'sponsor', Orders\gate( 'house', 77, $this->order( [ 'kind' => 'house', 'sponsors' => [] ] ), [ self::KINSTA ] ) );
+		$this->assertSame( 'sponsors', Orders\gate( 'house', 77, $this->order( [ 'kind' => 'house', 'sponsors' => [] ] ), [ self::KINSTA ] ), 'An order under no sponsor.' );
+	}
+
+	public function test_an_order_is_filed_under_exactly_one_sponsor(): void {
+		$this->assertSame( 'sponsors', Orders\gate( 'paid', 77, $this->order( [ 'sponsors' => [ self::KINSTA, 9 ] ] ), [ self::KINSTA ] ) );
+	}
+
+	public function test_the_orders_term_bounds_delivery(): void {
+		$this->assertSame( 'term', Orders\gate( 'paid', 77, $this->order( [ 'ends' => '' ] ), [ self::KINSTA ] ) );
+		$this->assertSame( 'term', Orders\gate( 'paid', 77, $this->order( [ 'starts' => '2027-02-30' ] ), [ self::KINSTA ] ) );
+		$this->assertSame( 'term', Orders\gate( 'paid', 77, $this->order( [ 'ends' => '2027-01-01' ] ), [ self::KINSTA ] ) );
+		$this->assertSame( '', Orders\gate( 'paid', 77, $this->order(), [ self::KINSTA ], '2027-01-15', '2027-02-01' ), 'Sharing one day is enough.' );
+		$this->assertSame( '', Orders\gate( 'paid', 77, $this->order(), [ self::KINSTA ], '2027-02-10', '' ) );
+		$this->assertSame( 'outside', Orders\gate( 'paid', 77, $this->order(), [ self::KINSTA ], '2027-03-01', '' ) );
+		$this->assertSame( 'outside', Orders\gate( 'paid', 77, $this->order(), [ self::KINSTA ], '2027-01-01', '2027-01-31' ) );
 	}
 
 	public function test_a_healthy_order_has_no_problems(): void {
@@ -96,6 +113,7 @@ final class OrdersTest extends TestCase {
 		$this->assertStringContainsString( 'exactly one sponsor', $first( [ 'sponsors' => [] ] ) );
 		$this->assertStringContainsString( 'exactly one sponsor', $first( [ 'sponsors' => [ 5, 9 ] ] ) );
 		$this->assertStringContainsString( 'No kind', $first( [ 'kind' => '' ] ) );
+		$this->assertStringContainsString( 'real days', $first( [ 'ends' => '2026-99-99' ] ) );
 		$this->assertStringContainsString( 'whole number', $first( [ 'amount' => '750.00' ] ) );
 		$this->assertStringContainsString( 'whole number', $first( [ 'amount' => '' ] ) );
 		$this->assertStringContainsString( 'three-letter', $first( [ 'currency' => 'usd' ] ) );

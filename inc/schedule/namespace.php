@@ -57,12 +57,37 @@ function tier_labels(): array {
 }
 
 /**
- * A flight's state on a day. Pure.
+ * The days a flight can show: its own dates, cut to its order's term when
+ * it has an order with one. The term bounds delivery. Pure.
+ *
+ * @param array{starts: string, ends: string, order_starts?: string, order_ends?: string} $flight The flight.
+ * @return array{starts: string, ends: string} `ends` '' when it runs on.
+ */
+function running( array $flight ): array {
+	$starts       = $flight['starts'];
+	$ends         = $flight['ends'];
+	$order_starts = $flight['order_starts'] ?? '';
+	$order_ends   = $flight['order_ends'] ?? '';
+	if ( '' === $starts || ! Orders\has_term( $order_starts, $order_ends ) ) {
+		return [
+			'starts' => $starts,
+			'ends'   => $ends,
+		];
+	}
+
+	return [
+		'starts' => max( $starts, $order_starts ),
+		'ends'   => '' === $ends ? $order_ends : min( $ends, $order_ends ),
+	];
+}
+
+/**
+ * A flight's state on a day, from the days it can show (running()). Pure.
  *
  * A flight whose order stops it (`gate`, from Orders\gate()) can't run.
  *
- * @param array{status: string, parent: int, parent_status: string, starts: string, ends: string, gate: string} $flight The flight.
- * @param string                                                                                                  $today  Y-m-d in the site's time zone.
+ * @param array{status: string, parent: int, parent_status: string, starts: string, ends: string, gate: string, order_starts?: string, order_ends?: string} $flight The flight.
+ * @param string $today Y-m-d in the site's time zone.
  * @return string draft, paused, scheduled, live or ended.
  */
 function state( array $flight, string $today ): string {
@@ -72,10 +97,11 @@ function state( array $flight, string $today ): string {
 	if ( 0 === $flight['parent'] || 'publish' !== $flight['parent_status'] || '' === $flight['starts'] || '' !== $flight['gate'] ) {
 		return 'paused';
 	}
-	if ( $today < $flight['starts'] ) {
+	$days = running( $flight );
+	if ( $today < $days['starts'] ) {
 		return 'scheduled';
 	}
-	if ( '' !== $flight['ends'] && $today > $flight['ends'] ) {
+	if ( '' !== $days['ends'] && $today > $days['ends'] ) {
 		return 'ended';
 	}
 	return 'live';
@@ -171,7 +197,7 @@ function problems( array $flight, array $others, array $zones, array $targets ):
 	}
 	if ( '' !== $flight['starts'] && '' !== $flight['order_starts'] && '' !== $flight['order_ends'] && ( $flight['starts'] < $flight['order_starts'] || '' === $flight['ends'] || $flight['ends'] > $flight['order_ends'] ) ) {
 		/* translators: 1: order's term start, 2: its term end. */
-		$problems[] = sprintf( __( 'Its dates run outside its order\'s term, %1$s to %2$s.', 'freewp-flight' ), $flight['order_starts'], $flight['order_ends'] );
+		$problems[] = sprintf( __( 'Its dates run outside its order\'s term, %1$s to %2$s. It shows only on days within the term.', 'freewp-flight' ), $flight['order_starts'], $flight['order_ends'] );
 	}
 	if ( ! ctype_digit( $flight['weight'] ) || (int) $flight['weight'] < 1 ) {
 		$problems[] = __( 'Its weight must be a whole number of 1 or more.', 'freewp-flight' );

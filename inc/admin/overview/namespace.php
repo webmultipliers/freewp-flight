@@ -83,8 +83,9 @@ function coming( array $flights, string $today, int $days ): array {
 		if ( 'publish' !== $flight['status'] ) {
 			continue;
 		}
+		$days = Schedule\running( $flight );
 		foreach ( [ 'starts', 'ends' ] as $change ) {
-			$day = $flight[ $change ];
+			$day = $days[ $change ];
 			if ( '' !== $day && $day >= $today && $day <= $last ) {
 				$coming[] = [
 					'day'    => $day,
