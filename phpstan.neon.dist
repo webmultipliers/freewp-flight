@@ -1,0 +1,14 @@
+# PHPStan at the highest level, with WordPress's own types.
+# No baseline: a finding is fixed, not recorded.
+includes:
+	- vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+	level: max
+	paths:
+		- freewp-flight.php
+		- uninstall.php
+		- inc
+	scanFiles:
+		- vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php
+	treatPhpDocTypesAsCertain: false

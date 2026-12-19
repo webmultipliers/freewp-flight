@@ -1,0 +1,136 @@
+<?php
+/**
+ * The status line shown in wp-admin and by `wp flight status`.
+ *
+ * @package freewp-flight
+ */
+
+namespace Freewp\Flight\Tests;
+
+use Freewp\Flight\Status;
+
+/**
+ * Status\items() and data_item().
+ */
+final class StatusTest extends TestCase {
+
+	/**
+	 * A healthy production site.
+	 *
+	 * @return array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool}
+	 */
+	private function facts(): array {
+		return [
+			'version'       => '0.1.0',
+			'data_version'  => '0.1.0',
+			'upgrade_error' => '',
+			'blockstudio'   => '7.7.15',
+			'meta_box'      => '5.10.0',
+			'environment'   => 'production',
+			'object_cache'  => false,
+		];
+	}
+
+	/**
+	 * Items by key.
+	 *
+	 * @param array{version: string, data_version: string, upgrade_error: string, blockstudio: string, meta_box: string, environment: string, object_cache: bool} $facts Facts.
+	 * @return array<string, array{key: string, label: string, state: string, text: string}>
+	 */
+	private function by_key( array $facts ): array {
+		$items = [];
+		foreach ( Status\items( $facts ) as $item ) {
+			$items[ $item['key'] ] = $item;
+		}
+		return $items;
+	}
+
+	public function test_lines_come_in_a_fixed_order(): void {
+		$this->assertSame(
+			[ 'version', 'data', 'blockstudio', 'meta_box', 'running', 'environment', 'object_cache' ],
+			array_column( Status\items( $this->facts() ), 'key' )
+		);
+	}
+
+	public function test_healthy_site_has_no_warnings(): void {
+		$this->assertNotContains( 'warning', array_column( Status\items( $this->facts() ), 'state' ) );
+	}
+
+	public function test_missing_meta_box_stops_flight(): void {
+		$facts             = $this->facts();
+		$facts['meta_box'] = '';
+		$items             = $this->by_key( $facts );
+
+		$this->assertSame( 'warning', $items['meta_box']['state'] );
+		$this->assertSame( 'Missing', $items['meta_box']['text'] );
+		$this->assertSame( 'warning', $items['running']['state'] );
+	}
+
+	public function test_old_blockstudio_is_a_warning(): void {
+		$facts                = $this->facts();
+		$facts['blockstudio'] = '7.7.0';
+		$items                = $this->by_key( $facts );
+
+		$this->assertSame( 'warning', $items['blockstudio']['state'] );
+		$this->assertSame( '7.7.0', $items['blockstudio']['text'] );
+		$this->assertSame( 'warning', $items['running']['state'] );
+	}
+
+	public function test_only_production_counts(): void {
+		$this->assertStringContainsString( 'may be counted', $this->by_key( $this->facts() )['environment']['text'] );
+
+		$facts                = $this->facts();
+		$facts['environment'] = 'staging';
+		$this->assertStringContainsString( 'never counted', $this->by_key( $facts )['environment']['text'] );
+	}
+
+	public function test_object_cache_line_says_what_changes(): void {
+		$this->assertStringStartsWith( 'Not in use', $this->by_key( $this->facts() )['object_cache']['text'] );
+
+		$facts                 = $this->facts();
+		$facts['object_cache'] = true;
+		$this->assertStringStartsWith( 'In use', $this->by_key( $facts )['object_cache']['text'] );
+	}
+
+	public function test_data_up_to_date(): void {
+		$item = Status\data_item( $this->facts() );
+
+		$this->assertSame( 'ok', $item['state'] );
+		$this->assertSame( 'Up to date (0.1.0)', $item['text'] );
+	}
+
+	public function test_data_never_upgraded_asks_for_the_deploy_command(): void {
+		$facts                 = $this->facts();
+		$facts['data_version'] = '';
+		$item                  = Status\data_item( $facts );
+
+		$this->assertSame( 'warning', $item['state'] );
+		$this->assertStringContainsString( 'wp flight deploy', $item['text'] );
+	}
+
+	public function test_data_behind_the_code_is_a_warning(): void {
+		$facts            = $this->facts();
+		$facts['version'] = '0.2.0';
+
+		$this->assertSame( 'warning', Status\data_item( $facts )['state'] );
+	}
+
+	public function test_data_ahead_after_a_rollback_is_fine(): void {
+		$facts                 = $this->facts();
+		$facts['data_version'] = '0.2.0';
+		$item                  = Status\data_item( $facts );
+
+		$this->assertSame( 'ok', $item['state'] );
+		$this->assertStringContainsString( 'rollback', $item['text'] );
+	}
+
+	public function test_failed_upgrade_wins_and_shows_the_error(): void {
+		$facts                  = $this->facts();
+		$facts['data_version']  = '';
+		$facts['upgrade_error'] = 'Table could not be created.';
+		$item                   = Status\data_item( $facts );
+
+		$this->assertSame( 'warning', $item['state'] );
+		$this->assertStringContainsString( 'Table could not be created.', $item['text'] );
+	}
+}

@@ -1,0 +1,129 @@
+# AGENTS.md
+
+How to change FreeWP Flight, for agents and people. Read "Start here" and
+"Rules that break things" first. When this file and the code disagree, the
+code wins: fix this file in the same pull request.
+
+## What this is
+
+Flight is FreeWP's own sponsorship engine: a WordPress plugin that keeps
+sponsors, sponsorships and flights, decides in the browser what fills each
+zone the theme places, counts served and viewable impressions and clicks
+first-party, and reports on them. No ad network, no outside script, no
+cookies. The theme (`webmultipliers/freewp-theme`) places zones and styles
+them; Flight owns everything else.
+
+- The spec is `docs/spec.md`, a copy of the Claude Doc it names at the top.
+  It says what Flight does and why; when it and the code differ, ask
+  before changing either.
+- PHP namespace `Freewp\Flight\`, text domain `freewp-flight`, hook and
+  option names `freewp_flight_`, block names `flight/`, WP-CLI `wp flight`.
+  Technical names say "flight", never "sponsor" or "ad", because blocker
+  lists match those words.
+- Requires WordPress 7.1+, PHP 8.2+, Blockstudio 7.7.15+ (the theme's
+  bundled copy) and Meta Box. Without one of them Flight runs nothing and
+  tells administrators why.
+
+## Start here
+
+| Task | Read first | Then |
+| --- | --- | --- |
+| Anything | `docs/spec.md`, the section for the part you change | [Working rules](#working-rules) |
+| Add a feature | `freewp-flight.php`, `inc/namespace.php`, one existing feature | [PHP](#php) |
+| Change what an upgrade does to stored data | `inc/upgrade/namespace.php` | [Upgrades](#upgrades) |
+| Change the status line (wp-admin and `wp flight status`) | `inc/status/namespace.php` | `tests/php/StatusTest.php` |
+| Change what Flight needs | `inc/dependencies/namespace.php` | the versions in `.github/workflows/ci.yml` |
+| Change the post-deploy command | `inc/cli/class-command.php` | README, After a deploy |
+| Change what a browser test site has | `tests/theme/flight-test/` | `tests/e2e/` |
+
+## Rules that break things
+
+1. Loading a file hooks nothing. Every `add_action`/`add_filter` sits in
+   its feature's `bootstrap()`, and `Freewp\Flight\bootstrap()` calls every
+   feature's. `scripts/check.php` fails otherwise.
+2. Hook callbacks are named functions (`__NAMESPACE__ . '\\fn'`), never
+   closures, so any hook can be found and removed.
+3. Upgrades never rely on activation: a deploy replaces files on an active
+   plugin and never activates it. Stored data changes only in an upgrade
+   step, run by `wp flight deploy` or an administrator's wp-admin visit,
+   never on a visitor's request.
+4. Stored data only grows. No column, option or meta key is renamed or
+   removed, so the previous version still runs after a rollback.
+5. Content values are what the administrator chose. Code never fills in,
+   re-files or overwrites them. The only shipped default is the label
+   "Sponsored", which Settings overrides.
+6. Every page stays the same for every visitor: nothing per-visitor in the
+   HTML, no cookies, nothing stored on a reader's device.
+7. Counting happens only on production (`wp_get_environment_type()`).
+8. One version everywhere: the plugin header, `Freewp\Flight\VERSION` and
+   the top entry of `CHANGELOG.md`. The check fails when they differ.
+9. Never loosen a check to get green. A `phpcs:ignore` names the sniff and
+   says why. PHPStan has no baseline.
+
+## PHP
+
+Human Made's structure with WordPress VIP's platform rules. Where they
+disagree, VIP wins and `phpcs.xml.dist` says so.
+
+- `freewp-flight.php` is the only file that runs code: it loads every file
+  under `inc/` and calls `Freewp\Flight\bootstrap()`. Every other file
+  declares.
+- One namespace per feature: `inc/<feature>/namespace.php` is
+  `Freewp\Flight\<Feature>`; a class goes in `inc/<feature>/class-<name>.php`.
+  A new file needs a `require_once` in `freewp-flight.php`; a new feature's
+  `bootstrap()` needs a call in `inc/namespace.php`.
+- Keep the logic in pure functions that take values and return values
+  (`Dependencies\problems()`, `Upgrade\pending()`, `Status\items()`), and
+  test those with PHPUnit. The functions around them only read WordPress
+  and print.
+- Types on every parameter and return; array shapes in docblocks.
+- Escape at the `echo`; sanitise input where it arrives.
+- No direct SQL except Flight's own totals table (spec, How Flight is
+  built). Options Flight stores are not autoloaded unless every request
+  needs them.
+- No filesystem writes. No remote requests on the front end.
+
+## Upgrades
+
+`Upgrade\steps()` maps a version to the function that brings data up to it.
+`wp flight deploy` (or an administrator opening wp-admin) runs every step
+newer than the stored data version, in version order, under a lock, then
+stores the new version. A step that fails stops the run, keeps the error for
+the status line and leaves the version where it was, so the next run
+retries. A step must be safe to run twice.
+
+## Working rules
+
+1. Branch from `main`, one concern per pull request, following the spec's
+   build plan. Merges to `main` deploy to freewp.com, so every merge must be
+   safe to ship on its own.
+2. A change that ships code bumps the version in the three places together
+   (rule 8) with a new `## x.y.z` entry at the top of `CHANGELOG.md`: what
+   changed for the site and why, in plain words, how it was checked, and
+   the `wp` commands to run after it deploys. Docs-only changes need none.
+3. Every pull request lists the commands to run after deploy, even when it
+   is only `wp flight deploy`.
+4. Each merge to `main` with a new version becomes a tagged GitHub release
+   with an installable zip (`.github/workflows/release.yml`).
+
+## Checks
+
+`composer check` runs everything that needs no WordPress:
+
+| Command | What it runs |
+| --- | --- |
+| `composer repo-check` | `scripts/check.php`: one version everywhere, every `inc/` file loaded, every `bootstrap()` called, hooks only in `bootstrap()`, no closures on hooks |
+| `composer lint` | PHPCS: WordPress VIP plus Human Made. Warnings fail |
+| `composer analyse` | PHPStan at level max with WordPress's types. Blockstudio's PHPStan preset joins once Flight ships blocks |
+| `composer test` | PHPUnit on the pure functions, with Brain Monkey for WordPress functions |
+
+`npm test` runs the browser checks (`tests/e2e/`) against a running site
+with the test theme active: `SITE_URL` (default `http://127.0.0.1:8080`)
+and `WP_CLI`, the command that runs WP-CLI against it (default `wp`). CI
+(`.github/workflows/ci.yml`) builds that site from scratch: WordPress,
+Blockstudio, Meta Box, the test theme and Flight as a release ships it, runs
+`wp flight deploy`, the browser checks, and fails on any PHP notice.
+
+The test theme (`tests/theme/flight-test/`) is the smallest block theme
+that places Flight's zones, so Flight is tested without the real theme. It
+never ships.

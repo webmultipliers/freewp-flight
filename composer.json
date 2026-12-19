@@ -1,0 +1,47 @@
+{
+	"name": "webmultipliers/freewp-flight",
+	"description": "FreeWP Flight: FreeWP's own first-party sponsorship engine for WordPress.",
+	"type": "wordpress-plugin",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"php": ">=8.2"
+	},
+	"require-dev": {
+		"automattic/vipwpcs": "^3.0",
+		"brain/monkey": "^2.6",
+		"dealerdirect/phpcodesniffer-composer-installer": "^0.7 || ^1.0",
+		"humanmade/coding-standards": "^2.5",
+		"php-stubs/wp-cli-stubs": "^2.12",
+		"phpstan/phpstan": "^2.1",
+		"phpunit/phpunit": "^11.5",
+		"szepeviktor/phpstan-wordpress": "^2.0"
+	},
+	"config": {
+		"sort-packages": true,
+		"platform": {
+			"php": "8.2.0"
+		},
+		"allow-plugins": {
+			"dealerdirect/phpcodesniffer-composer-installer": true
+		}
+	},
+	"scripts": {
+		"lint": "phpcs",
+		"analyse": "phpstan analyse --no-progress --memory-limit=1G",
+		"test": "phpunit",
+		"repo-check": "@php scripts/check.php",
+		"check": [
+			"@repo-check",
+			"@lint",
+			"@analyse",
+			"@test"
+		]
+	},
+	"scripts-descriptions": {
+		"lint": "PHPCS: WordPress VIP plus Human Made. Warnings fail.",
+		"analyse": "PHPStan at level max with WordPress types. No baseline.",
+		"test": "PHPUnit on the pure PHP, without WordPress.",
+		"repo-check": "The repository's own rules (scripts/check.php).",
+		"check": "Everything that needs no WordPress."
+	}
+}

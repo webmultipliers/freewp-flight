@@ -1,0 +1,80 @@
+name: Release
+
+# Cuts a GitHub release with an installable plugin zip whenever main carries
+# a version that has no tag yet. A merge that does not bump the version
+# (docs, CI) finds the tag there and does nothing.
+#
+# Merges to main also reach freewp.com by the host's own deploy; the tag and
+# zip are the record of what shipped and the way to roll back. The zip is
+# `git archive` of the commit (export-ignore in .gitattributes keeps
+# development files out); Flight has no runtime Composer packages, so
+# nothing is added. Versions with a suffix (0.2.0-beta.1) are pre-releases.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - name: Read the version
+        id: version
+        run: |
+          php scripts/check.php > /dev/null   # fails when the header, VERSION and CHANGELOG.md disagree
+          version=$(sed -n 's/^ \* Version: *//p' freewp-flight.php | tr -d '\r[:space:]')
+          case "$version" in *-*) pre=true ;; *) pre=false ;; esac
+          { echo "version=$version"; echo "tag=v$version"; echo "prerelease=$pre"; } >> "$GITHUB_OUTPUT"
+
+      - name: Skip if already released
+        id: exists
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            echo "$TAG exists. Bump the version to cut a release."; echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the zip
+        if: steps.exists.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          SLUG=freewp-flight
+          git archive --format=zip --prefix="$SLUG/" -o "$SLUG.zip" HEAD
+          files=$(unzip -Z1 "$SLUG.zip")
+          for f in freewp-flight.php uninstall.php inc/namespace.php; do
+            grep -qxF "$SLUG/$f" <<< "$files" || { echo "::error::$f is missing from the zip"; exit 1; }
+          done
+          if grep -E "^$SLUG/(\.github/|tests/|scripts/|docs/|node_modules/|vendor/|AGENTS\.md|CLAUDE\.md|phpstan|phpcs|phpunit|package|composer|playwright)" <<< "$files"; then
+            echo "::error::Dev files (above) are in the zip; check .gitattributes"; exit 1
+          fi
+          sha256sum "$SLUG.zip" > "$SLUG.zip.sha256"
+          awk -v h="## $VERSION" '$0 == h {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+
+      - name: Publish
+        if: steps.exists.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          flags=(--latest)
+          [ "$PRERELEASE" = true ] && flags=(--prerelease)
+          gh release create "$TAG" freewp-flight.zip freewp-flight.zip.sha256 --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md "${flags[@]}"
