@@ -283,7 +283,7 @@ test( 'the order\'s term bounds delivery: a flight shows only on days of both', 
 	expect( seen.state ).toBe( 'live' );
 	expect( seen.problems ).toContain( 'outside its order\'s term, 2026-03-01 to 2099-06-30' );
 
-	const over = makeOrder( { flight_order_starts: '2026-01-01', flight_order_ends: '2099-02-01' }, 'Ended term e2e', sponsor );
+	const over = makeOrder( { flight_order_starts: '2026-01-01', flight_order_ends: '2026-02-01' }, 'Ended term e2e', sponsor );
 	const late = flight( { flight_order: over }, 'Past its order term e2e' );
 	seen = await row( page, late );
 	expect( seen.state ).toBe( 'ended' );
