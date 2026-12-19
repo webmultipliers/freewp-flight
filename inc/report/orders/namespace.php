@@ -184,13 +184,21 @@ function shown( ?int $amount, string $currency ): string {
 }
 
 /**
- * Every order with what it delivered and its figures.
+ * The most groups an order figure reads: every order, or every category
+ * and order, so a sum is never cut short.
+ */
+const ALL = 100000;
+
+/**
+ * Every order, or one sponsor's, with what it delivered and its figures.
+ * Figures run over each order's whole life, not a range of days.
  *
+ * @param int $sponsor Only this sponsor's orders, or 0 for every order.
  * @return list<array{order: order_array, delivered: array{served: int, seen: int, clicks: int}, figures: array{basis: string, amount: int|null, ecpm: int|null, vcpm: int|null, ecpc: int|null, term_days: int, term_elapsed: int, goal: int, delivery: float|null}}>
  */
-function report(): array {
+function report( int $sponsor = 0 ): array {
 	$delivered = [];
-	foreach ( Report\read( [ 'order_id' ], '1000-01-01', '9999-12-31' ) as $row ) {
+	foreach ( Report\read( [ 'order_id' ], '1000-01-01', '9999-12-31', 0, ALL ) as $row ) {
 		$delivered[ (int) ( $row['keys']['order_id'] ?? 0 ) ] = [
 			'served' => $row['served'],
 			'seen'   => $row['seen'],
@@ -208,6 +216,9 @@ function report(): array {
 	$today  = Schedule\today();
 	$orders = [];
 	foreach ( Orders\load() as $order ) {
+		if ( $sponsor > 0 && ! in_array( $sponsor, $order['sponsors'], true ) ) {
+			continue;
+		}
 		$counted  = $delivered[ $order['id'] ] ?? [
 			'served' => 0,
 			'seen'   => 0,
@@ -224,13 +235,15 @@ function report(): array {
 }
 
 /**
- * Category sell-through for a range of days, by category name.
+ * Category sell-through for a range of days, by category name (with its ID
+ * when two categories share a name).
  *
- * @param string $from The first day, Y-m-d.
- * @param string $to   The last day, Y-m-d.
+ * @param string $from    The first day, Y-m-d.
+ * @param string $to      The last day, Y-m-d.
+ * @param int    $sponsor Only this sponsor's viewable impressions, or 0 for every sponsor's.
  * @return array<string, array{paid: int, comp: int, house: int, none: int, paid_share: float|null}>
  */
-function categories( string $from, string $to ): array {
+function categories( string $from, string $to, int $sponsor = 0 ): array {
 	if ( ! Counting\installed() ) {
 		return [];
 	}
@@ -241,7 +254,7 @@ function categories( string $from, string $to ): array {
 	}
 
 	$rows = [];
-	foreach ( Report\read( [ 'target', 'order_id' ], $from, $to ) as $row ) {
+	foreach ( Report\read( [ 'target', 'order_id' ], $from, $to, $sponsor, ALL ) as $row ) {
 		$rows[] = [
 			'target' => (int) ( $row['keys']['target'] ?? 0 ),
 			'kind'   => $kinds[ (int) ( $row['keys']['order_id'] ?? 0 ) ] ?? '',
@@ -251,7 +264,12 @@ function categories( string $from, string $to ): array {
 
 	$named = [];
 	foreach ( sell_through( $rows ) as $target => $counts ) {
-		$named[ Report\target_name( (string) $target ) ] = $counts;
+		$name = Report\target_name( (string) $target );
+		if ( isset( $named[ $name ] ) ) {
+			/* translators: 1: category name, 2: its ID. */
+			$name = sprintf( __( '%1$s (#%2$d)', 'freewp-flight' ), $name, $target );
+		}
+		$named[ $name ] = $counts;
 	}
 	ksort( $named );
 

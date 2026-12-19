@@ -3,6 +3,20 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.18.4
+
+Reports that say when they are cut short, totals that are always whole, and a sponsor's report that holds only that sponsor's money. From the outside code review of 0.17.1 (items 6 and 7, and part of 21).
+
+- **Totals count every row.** A report lists at most 1,000 groups, the most served first, and its Total row added up only those, so a long range by day, page or creative could show a total that was too low. The Total now comes from the whole range, and when groups were left out the screen says so and `get-report` returns `more: true`. The sponsor CSV, which holds at most 5,000 rows, says in a last note line when it was cut, instead of stopping silently at 1,000.
+- **`get-report` for one sponsor keeps to that sponsor.** With a sponsor and `orders: true`, it returned every order's figures and totals, so a program asking about one sponsor got every sponsor's amounts. Now orders, their Cash, House and Foregone totals, and sell-through are that sponsor's only. It also reads the order report once instead of twice. Order figures still run over each order's whole life, and the ability now says so.
+- **Order figures and sell-through are never cut short.** They read every order's and every category's rows, not the first 1,000 groups.
+- **Two categories with the same name** each keep their own sell-through row; the second is named with its ID. Before, one overwrote the other.
+- **A failed read is not cached** for five minutes as an empty report.
+
+Checked: `composer check` (the CSV's note line), and the browser check that `get-report` for one sponsor leaves out another sponsor's order and returns the whole total.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.18.3
 
 Every ability that changes something can now be switched off. From the outside code review of 0.17.1 (item 5).

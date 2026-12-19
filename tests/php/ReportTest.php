@@ -269,5 +269,9 @@ final class ReportTest extends TestCase {
 		$this->assertNotContains( 'Tier', $lines[4] );
 		$this->assertNotContains( 'Flight', $lines[4] );
 		$this->assertNotContains( 'Amount', $lines[4] );
+		$this->assertCount( 6, $lines, 'Nothing cut, nothing said.' );
+
+		$cut = Screen\csv_rows( 'Kinsta', '2027-02-01', '2027-02-10', 'A note.', [], true );
+		$this->assertStringContainsString( (string) Screen\CSV_ROWS, end( $cut )[1] ?? '' );
 	}
 }
