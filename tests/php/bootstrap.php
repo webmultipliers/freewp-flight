@@ -26,4 +26,5 @@ require_once $freewp_flight_root . '/inc/delivery/namespace.php';
 require_once $freewp_flight_root . '/inc/counting/namespace.php';
 require_once $freewp_flight_root . '/inc/fields/namespace.php';
 require_once $freewp_flight_root . '/inc/status/namespace.php';
+require_once $freewp_flight_root . '/inc/abilities/namespace.php';
 require_once $freewp_flight_root . '/tests/php/class-testcase.php';

@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 277, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 279, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -342,7 +342,7 @@ The lists have a sortable, filterable column for every key field, so the whole s
 
 ### Abilities, for MCP
 
-Flight registers its actions with WordPress’s [Abilities API](https://developer.wordpress.org/apis/abilities-api/), in a `flight` category. The site’s MCP connector turns registered abilities into tools, so Flight needs no integration of its own. Each ability declares what it takes and returns, checks for an administrator, is marked read-only or destructive, and states whether it is shown in REST, since WordPress hides an ability from REST unless it says so.
+Flight registers its actions with WordPress’s [Abilities API](https://developer.wordpress.org/apis/abilities-api/), in a `flight` category. The site’s MCP connector turns registered abilities into tools, so Flight needs no integration of its own. Each ability declares what it takes and returns, checks for an administrator, is marked read-only or destructive, and states whether it is shown in REST, since WordPress hides an ability from REST unless it says so. Every Flight ability is shown in REST, at /wp-json/wp-abilities/v1/abilities/freewp-flight/<name>/run (GET to read, POST to write), and the MCP connector lists one once an administrator ticks it under Easy MCP AI > Tools > Abilities.
 
 | Ability | What it does | Kind | On by default |
 | --- | --- | --- | --- |
@@ -350,7 +350,7 @@ Flight registers its actions with WordPress’s [Abilities API](https://develope
 | `freewp-flight/list-sponsors`, `freewp-flight/list-creatives`, `freewp-flight/get-creative` | The records, including a creative’s prepared content | Read | Yes |
 | `freewp-flight/list-flights` | The schedule, filtered by zone, target, status or dates | Read | Yes |
 | `freewp-flight/explain-decision` | For a zone, target and time: the same explanation the inspector shows | Read | Yes |
-| `freewp-flight/get-status` | Manifest health and every open problem | Read | Yes |
+| `freewp-flight/get-status` | Manifest health and every open problem; `freewp-flight/deploy` runs what `wp flight deploy` runs (upgrade, manifest rebuild) and returns the same | Read | Yes |
 | `freewp-flight/get-report` | Totals by sponsor, creative, zone and dates | Read | Yes |
 | `freewp-flight/create-creative`, `freewp-flight/update-creative` | Write a creative as block content, saved as a draft | Write | Yes |
 | `freewp-flight/create-flight`, `freewp-flight/update-flight` | Schedule a flight, saved as a draft | Write | Yes |
