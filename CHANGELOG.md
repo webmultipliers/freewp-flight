@@ -3,6 +3,19 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.18.0
+
+An order now bounds when its flights show, and the order check is stricter about kinds and sponsors. From the outside code review of 0.17.1 (items 1, 9 and 10).
+
+- **The order's term bounds delivery** (Vinny's call, 2026-12-19). A flight with an order shows only on days within both its own dates and its order's term. Before, an Authorized order that ended last month, or starts next month, still let its flights show, and the term was only a warning. Now the manifest's times for the flight are cut to the term, so it leaves the manifest when the term ends and joins it when the term starts, and the Flights list, Overview and Zones screen read the same days (`Schedule\running()`). A flight whose dates share no day with the term, or whose order has no whole term, can't run and says why. A make-good still works by extending the term.
+- **Each tier runs under its own kind of order.** A House flight linked to an order needs a House order; a Paid or Comp order no longer lets it show, so House cover is never booked against a paid deal. A flight with no known tier runs under no order (`Orders\KINDS_FOR`).
+- **An order must be filed under exactly one sponsor.** That was a warning on the order; an order under several sponsors still let flights of any of them show. Now it authorizes nothing until it has one.
+- **Order terms must be real days.** `2026-99-99` is now a problem on the order, and such an order authorizes nothing.
+
+Checked: `composer check` (new unit tests for the term cut, the kinds by tier, one sponsor and bad dates) and the browser check for an order whose term has ended.
+
+After it deploys: `wp flight deploy`. On freewp.com the test flight 364 has no end date, so it now shows until its order 366's term ends on 2027-01-18.
+
 ## 0.17.1
 
 Security fix: Flight's records could be read without signing in, by asking for their REST address with different letter case.

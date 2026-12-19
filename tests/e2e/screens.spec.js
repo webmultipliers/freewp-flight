@@ -45,6 +45,13 @@ test.beforeAll( () => {
 	const paid = JSON.stringify( { flight_zone: 'test-footer', flight_target: 'any', flight_tier: 'paid', flight_weight: '1', flight_starts: shift( 3 ) } );
 	broken = Number( wp( `post create --post_type=flight_placement --post_status=publish --post_title="Screens test Paid without order" --post_parent=${ creative } --meta_input='${ paid }' --porcelain` ).trim() );
 	made.posts.push( broken );
+
+	// A Paid flight its order lets run: the Zones screen books only these.
+	const terms = JSON.stringify( { flight_order_kind: 'comp', flight_order_amount: '0', flight_order_currency: 'USD', flight_order_status: 'authorized', flight_order_payment: 'unpaid', flight_order_starts: shift( -30 ), flight_order_ends: shift( 60 ) } );
+	const order = Number( wp( `post create --post_type=flight_order --post_status=publish --post_title="Screens test order" --meta_input='${ terms }' --porcelain` ).trim() );
+	wp( `post term set ${ order } flight_brand ${ sponsor } --by=id` );
+	const booked = JSON.stringify( { flight_zone: 'test-footer', flight_target: 'any', flight_tier: 'paid', flight_weight: '1', flight_starts: shift( 3 ), flight_ends: shift( 10 ), flight_order: String( order ) } );
+	made.posts.push( order, Number( wp( `post create --post_type=flight_placement --post_status=publish --post_title="Screens test Paid booked" --post_parent=${ creative } --meta_input='${ booked }' --porcelain` ).trim() ) );
 } );
 
 test.afterEach( closeAdmins );
@@ -88,7 +95,8 @@ test( 'the Zones screen lists each zone with its cover and the months ahead', as
 	await expect( footer ).toContainText( 'Test footer' );
 	await expect( footer ).toContainText( 'test-footer' );
 	await expect( footer.locator( '[data-cover]' ) ).toHaveText( 'Yes' );
-	await expect( footer.locator( `[data-month="${ shift( 3 ).slice( 0, 7 ) }"]` ) ).toContainText( 'paid flight' );
+	// The booked flight counts; the one with no order can't run, so it doesn't.
+	await expect( footer.locator( `[data-month="${ shift( 3 ).slice( 0, 7 ) }"]` ) ).toContainText( '1 paid flight' );
 	await expect( page.locator( '[data-flight-zone-row="test-header"] [data-cover]' ) ).toHaveText( 'None' );
 } );
 

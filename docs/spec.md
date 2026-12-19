@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 298, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 301, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -131,12 +131,13 @@ An order is a private record under the Flight menu, with its fields in a Meta Bo
 
 ### When a flight is eligible
 
-A flight can show only when all of these hold: the flight is published, its creative is published, its zone is registered, the zone has a style for the creative’s format, its target exists, its dates include now, and its order allows it. Scheduled, Live and Ended are worked out from those and never stored. The Flights list is the schedule.
+A flight can show only when all of these hold: the flight is published, its creative is published, its zone is registered, the zone has a style for the creative’s format, its target exists, its dates include now, now is within its order’s term when it has an order, and its order allows it. Scheduled, Live and Ended are worked out from those and never stored. The Flights list is the schedule.
 
 - **Paid and Exclusive flights need an order.** They show only while linked to an Authorized order of kind Paid or Comp. One with no order is flagged and never shows, so nothing is delivered free by accident.
-- **House flights can run without one.** A House flight may link to an Authorized House order, to put a value on that inventory. With no order it still shows, as unvalued cover.
+- **House flights can run without one.** A House flight may link to an Authorized House order, and only a House order, to put a value on that inventory. With no order it still shows, as unvalued cover. A flight whose tier isn’t one of the three runs under no order.
 - **A linked order must be Authorized,** whatever the tier. Draft, Paused, Completed and Cancelled orders deliver nothing, so pausing or cancelling an order stops every flight linked to it, in every zone, at the next manifest.
-- **The order’s sponsor must be the flight’s sponsor.** A mismatch is flagged and never shows, so money and reports can’t cross sponsors.
+- **The order’s sponsor must be the flight’s sponsor.** A mismatch is flagged and never shows, so money and reports can’t cross sponsors. An order filed under no sponsor or several authorizes nothing.
+- **The order’s term bounds delivery** (Vinny’s call, 2026-12-19). A flight with an order shows only on days that are both within its own dates and within the order’s term, so an order that has ended or not yet started keeps its flights out of the manifest, and the manifest’s times for the flight are cut to the term. An order without a whole term (a start and an end) authorizes nothing. A make-good extends the term. Flight dates that run outside the term stay a warning, which says the flight shows only within the term.
 
 - **A creative with flights can be trashed,** which takes its flights out of the manifest and flags them. It can’t be deleted for good while flights point to it.
 - **A sponsor term in use can’t be deleted.**
@@ -145,7 +146,7 @@ A flight can show only when all of these hold: the flight is published, its crea
 
 ### Rules for records
 
-- **Problems are warnings, never blocks:** two Exclusive flights for the same zone and target, an end before a start, a creative with no link, link words that say nothing (“click here”), a placed zone with no live House flight, a flight whose zone has no style for its format, an edit to a flight or creative that is live or already has counts, a flight whose dates run outside its order’s term, and a change to a flight’s order once it has counts. Conflicts are also shown on the Flights list and the status line, not only on the edit screen.
+- **Problems are warnings, never blocks:** two Exclusive flights for the same zone and target, an end before a start, a creative with no link, link words that say nothing (“click here”), a placed zone with no live House flight, a flight whose zone has no style for its format, an edit to a flight or creative that is live or already has counts, a flight whose dates run outside its order’s term (it shows only within the term), and a change to a flight’s order once it has counts. Conflicts are also shown on the Flights list and the status line, not only on the edit screen.
 - **One message per creative.** Different words for another zone are a second creative, so nothing ever rewrites or shortens your work. A changed message is a new creative, so each message keeps its own numbers.
 - **Flight doesn’t dictate links.** A web link is served exactly as entered, tracking tags and affiliate links included. The one safety rule: a link that isn’t a web address, such as a script address, is left out of what is served, your saved content is not changed, and the edit screen shows a warning naming it.
 - **House messages are creatives too,** filed under FreeWP itself at the House tier. One House flight with target Any covers every category, so a new category needs no upkeep.

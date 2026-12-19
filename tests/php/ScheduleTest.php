@@ -96,11 +96,20 @@ final class ScheduleTest extends TestCase {
 		$this->assertSame( 'live', Schedule\state( $this->flight(), '2027-02-28' ), 'The end day is included.' );
 		$this->assertSame( 'scheduled', Schedule\state( $this->flight(), '2027-01-31' ) );
 		$this->assertSame( 'ended', Schedule\state( $this->flight(), '2027-03-01' ) );
-		$this->assertSame( 'live', Schedule\state( $this->flight( [ 'ends' => '' ] ), '2099-01-01' ), 'No end runs on.' );
+		$this->assertSame( 'live', Schedule\state( $this->flight( [ 'ends' => '', 'order' => 0, 'order_starts' => '', 'order_ends' => '' ] ), '2099-01-01' ), 'No end runs on.' );
+		$this->assertSame( 'ended', Schedule\state( $this->flight( [ 'ends' => '' ] ), '2027-03-01' ), 'Its order\'s term ends it.' );
+		$this->assertSame( 'scheduled', Schedule\state( $this->flight( [ 'starts' => '2027-01-01', 'order_starts' => '2027-02-05' ] ), '2027-02-04' ), 'Its order\'s term starts it.' );
 		$this->assertSame( 'draft', Schedule\state( $this->flight( [ 'status' => 'draft' ] ), self::TODAY ) );
 		$this->assertSame( 'paused', Schedule\state( $this->flight( [ 'parent_status' => 'trash' ] ), self::TODAY ) );
 		$this->assertSame( 'paused', Schedule\state( $this->flight( [ 'parent' => 0 ] ), self::TODAY ) );
 		$this->assertSame( 'paused', Schedule\state( $this->flight( [ 'gate' => 'unauthorized' ] ), self::TODAY ) );
+	}
+
+	public function test_the_days_a_flight_can_show_are_cut_to_its_orders_term(): void {
+		$this->assertSame( [ 'starts' => '2027-02-01', 'ends' => '2027-02-28' ], Schedule\running( $this->flight( [ 'starts' => '2027-01-01', 'ends' => '' ] ) ) );
+		$this->assertSame( [ 'starts' => '2027-02-10', 'ends' => '2027-02-20' ], Schedule\running( $this->flight( [ 'starts' => '2027-02-10', 'ends' => '2027-02-20' ] ) ) );
+		$this->assertSame( [ 'starts' => '2027-01-01', 'ends' => '' ], Schedule\running( $this->flight( [ 'starts' => '2027-01-01', 'ends' => '', 'order_starts' => '', 'order_ends' => '' ] ) ), 'No order term: its own dates.' );
+		$this->assertSame( [ 'starts' => '', 'ends' => '' ], Schedule\running( $this->flight( [ 'starts' => '', 'ends' => '' ] ) ) );
 	}
 
 	public function test_overlap(): void {
@@ -147,10 +156,11 @@ final class ScheduleTest extends TestCase {
 		$this->assertStringContainsString( 'different sponsor', $this->problems( [ 'gate' => 'sponsor' ] )[0] );
 		$this->assertStringContainsString( 'in the trash', $this->problems( [ 'gate' => 'trash' ] )[0] );
 
-		// Dates outside the order's term are a warning; the flight still shows.
+		// Dates outside the order's term are a warning; the flight shows on the term's days only.
 		$late = $this->flight( [ 'ends' => '2027-03-05' ] );
-		$this->assertSame( [ 'Its dates run outside its order\'s term, 2027-02-01 to 2027-02-28.' ], Schedule\problems( $late, [], self::ZONES, self::TARGETS ) );
+		$this->assertSame( [ 'Its dates run outside its order\'s term, 2027-02-01 to 2027-02-28. It shows only on days within the term.' ], Schedule\problems( $late, [], self::ZONES, self::TARGETS ) );
 		$this->assertSame( 'live', Schedule\state( $late, self::TODAY ) );
+		$this->assertSame( 'ended', Schedule\state( $late, '2027-03-01' ) );
 		$this->assertCount( 1, $this->problems( [ 'starts' => '2027-01-20' ] ) );
 	}
 

@@ -55,7 +55,8 @@ function register(): void {
 
 /**
  * For each of the coming months, how many published Paid or Exclusive
- * flights in a zone share a day with it. Pure.
+ * flights in a zone that their order lets run share a day with it, on the
+ * days they can show. Pure.
  *
  * @param list<flight_array> $flights Every flight.
  * @param string             $zone    The zone's slug.
@@ -74,7 +75,7 @@ function months( array $flights, string $zone, string $today, int $count ): arra
 		];
 		$booked = 0;
 		foreach ( $flights as $flight ) {
-			if ( $zone === $flight['zone'] && 'publish' === $flight['status'] && in_array( $flight['tier'], [ 'paid', 'exclusive' ], true ) && Schedule\overlap( $flight, $span ) ) {
+			if ( $zone === $flight['zone'] && 'publish' === $flight['status'] && in_array( $flight['tier'], [ 'paid', 'exclusive' ], true ) && '' === $flight['gate'] && Schedule\overlap( Schedule\running( $flight ), $span ) ) {
 				++$booked;
 			}
 		}
