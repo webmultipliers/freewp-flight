@@ -21,6 +21,7 @@
 
 namespace Freewp\Flight\Fields;
 
+use Freewp\Flight\Changes;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
@@ -350,6 +351,14 @@ function meta_boxes( array $boxes ): array {
 				'name' => __( 'External reference', 'freewp-flight' ),
 				'type' => 'text',
 				'desc' => __( 'A plain ID, such as a payment or invoice number. A web address is never kept.', 'freewp-flight' ),
+			],
+			[
+				'id'         => Changes\REASON_FIELD,
+				'name'       => __( 'Reason for a status change', 'freewp-flight' ),
+				'type'       => 'text',
+				'save_field' => false,
+				'attributes' => [ 'maxlength' => Changes\REASON_LENGTH ],
+				'desc'       => __( 'Required when you change the status, such as "Paused: creative update". It goes into the status log below, with who and when. It is not kept as a field, so it starts empty each time.', 'freewp-flight' ),
 			],
 		],
 	];

@@ -131,7 +131,11 @@ test( 'an order entered in its fields is saved exactly as chosen', async ( { bro
 	order = new URL( page.url() ).searchParams.get( 'post' );
 	made.orders.push( order );
 	const meta = JSON.parse( wp( `post meta list ${ order } --format=json` ) );
-	const values = Object.fromEntries( meta.filter( ( line ) => line.meta_key.startsWith( 'flight_' ) ).map( ( line ) => [ line.meta_key, line.meta_value ] ) );
+	const values = Object.fromEntries( meta.filter( ( line ) => line.meta_key.startsWith( 'flight_' ) && line.meta_key !== 'flight_order_status_log' ).map( ( line ) => [ line.meta_key, line.meta_value ] ) );
+	// The first status is logged, from nothing, and needs no reason.
+	const log = meta.filter( ( line ) => line.meta_key === 'flight_order_status_log' );
+	expect( log ).toHaveLength( 1 );
+	expect( log[ 0 ].meta_value ).toContain( 's:10:"authorized"' );
 	expect( values ).toEqual( {
 		flight_order_kind: 'paid',
 		flight_order_amount: '75000',

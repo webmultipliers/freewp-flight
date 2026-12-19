@@ -28,6 +28,7 @@ require_once $freewp_flight_root . '/inc/counting/namespace.php';
 require_once $freewp_flight_root . '/inc/preview/namespace.php';
 require_once $freewp_flight_root . '/inc/inspector/namespace.php';
 require_once $freewp_flight_root . '/inc/fields/namespace.php';
+require_once $freewp_flight_root . '/inc/changes/namespace.php';
 require_once $freewp_flight_root . '/inc/status/namespace.php';
 require_once $freewp_flight_root . '/inc/report/namespace.php';
 require_once $freewp_flight_root . '/inc/report/orders/namespace.php';

@@ -75,7 +75,7 @@ test( 'the abilities are registered in the flight category and shown in REST', a
 	expect( status ).toBe( 200 );
 	const ours = data.filter( ( ability ) => ability.name.startsWith( 'freewp-flight/' ) );
 	expect( ours.map( ( ability ) => ability.name ).sort() ).toEqual(
-		[ 'create-creative', 'create-flight', 'create-order', 'create-preview-link', 'deploy', 'end-flight', 'explain-decision', 'get-creative', 'get-order', 'get-report', 'get-status', 'list-creatives', 'list-flights', 'list-orders', 'list-sponsors', 'list-zones', 'publish-creative', 'publish-flight', 'publish-order', 'revoke-preview-link', 'update-creative', 'update-flight', 'update-order' ].map( ( name ) => `freewp-flight/${ name }` )
+		[ 'create-creative', 'create-flight', 'create-order', 'create-preview-link', 'deploy', 'end-flight', 'explain-decision', 'get-change-log', 'get-creative', 'get-order', 'get-report', 'get-status', 'list-creatives', 'list-flights', 'list-orders', 'list-sponsors', 'list-zones', 'publish-creative', 'publish-flight', 'publish-order', 'revoke-preview-link', 'update-creative', 'update-flight', 'update-order' ].map( ( name ) => `freewp-flight/${ name }` )
 	);
 	for ( const ability of ours ) {
 		expect( ability.category ).toBe( 'flight' );
@@ -173,7 +173,8 @@ test( 'an order made through the abilities lets a Paid flight show, and pausing 
 	await visitor.goto( '/' );
 	await expect( visitor.locator( '[data-flight-zone="test-header"]' ) ).toHaveAttribute( 'data-flight-id', String( flight.data.id ) );
 
-	const paused = await run( 'update-order', { id: created.data.id, status: 'paused' } );
+	expect( ( await run( 'update-order', { id: created.data.id, status: 'paused' } ) ).status ).toBe( 400 );
+	const paused = await run( 'update-order', { id: created.data.id, status: 'paused', reason: 'Paused: creative update' } );
 	expect( paused.data.status ).toBe( 'paused' );
 	const stopped = await run( 'get-order', { id: created.data.id }, 'GET' );
 	expect( stopped.data.flights ).toEqual( [ flight.data.id ] );

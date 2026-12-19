@@ -3,6 +3,40 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.16.0
+
+The audit trail: who changed a flight or an order's status, when, and why.
+
+- **Every flight keeps a change log.** Each change to its zone, target,
+  dates, tier, weight, cap, goal, order, creative, title or status is a
+  row: who, when, from which value to which, and whether it came from
+  wp-admin, WP-CLI or an ability (so over MCP too). The log sits in a
+  "Change log" box on the flight's screen, newest first. Rows are only
+  ever added, kept as post meta `flight_change`.
+- **Every order keeps a status log, with a reason.** The order panel has a
+  "Reason for the status change" field (up to 120 characters, not stored
+  on its own). Each status change is logged with who, when, from, to and
+  that reason, in post meta `flight_order_status_log`, and shown in a
+  "Status log" box. A change saved without a reason is still saved (a
+  problem is a warning, never a stop) and the order lists it as a problem
+  until the next change.
+- **Over an ability, the reason is required.** `update-order` takes a
+  `reason` and refuses a status change without one, since a program can
+  always give it.
+- **New ability `get-change-log`** returns a flight's change log or an
+  order's status log, read-only. Switch it on in Easy MCP AI to use it
+  over MCP.
+
+Checked: `composer check` (tests for row order, the limit, cleaning a
+reason, which changes lack one), `npm run test:unit`, and all 86 browser
+checks (`changes.spec.js`: changes made by an ability and by WP-CLI show
+in the flight's log; `update-order` refuses a status change without a
+reason; the order panel logs a reason, and a change without one is
+listed as a problem). The browser checks caught one status change
+logged twice on a new order's first save; fixed.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.15.0
 
 Custom creatives: for what no format fits, built freely on the canvas.
