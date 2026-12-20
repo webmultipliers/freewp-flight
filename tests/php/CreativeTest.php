@@ -52,10 +52,10 @@ final class CreativeTest extends TestCase {
 	 */
 	private function good(): array {
 		return [
-			'sponsored' => 'Kinsta',
+			'sponsored' => 'Northwind',
 			'desc'       => 'Managed WordPress hosting with a free first month.',
-			'ctatext'        => 'Try Kinsta free',
-			'url'        => 'https://kinsta.com/?ref=freewp',
+			'ctatext'        => 'Try Northwind free',
+			'url'        => 'https://northwind.example/?ref=freewp',
 		];
 	}
 
@@ -69,9 +69,9 @@ final class CreativeTest extends TestCase {
 	}
 
 	public function test_fields_are_trimmed_and_missing_ones_empty(): void {
-		$creative = Creative\read( [ $this->text_ad( [ 'sponsored' => '  Kinsta ' ] ) ] );
+		$creative = Creative\read( [ $this->text_ad( [ 'sponsored' => '  Northwind ' ] ) ] );
 
-		$this->assertSame( [ 'sponsored' => 'Kinsta', 'desc' => '', 'ctatext' => '', 'url' => '' ], $creative['fields'] );
+		$this->assertSame( [ 'sponsored' => 'Northwind', 'desc' => '', 'ctatext' => '', 'url' => '' ], $creative['fields'] );
 	}
 
 	public function test_attributes_saved_without_blockstudio_wrapper_still_read(): void {
@@ -119,7 +119,7 @@ final class CreativeTest extends TestCase {
 	}
 
 	public function test_a_link_that_is_not_a_web_address_is_named(): void {
-		foreach ( [ 'javascript:alert(1)', 'kinsta.com', 'mailto:hi@kinsta.com', 'https://' ] as $url ) {
+		foreach ( [ 'javascript:alert(1)', 'northwind.example', 'mailto:hi@northwind.example', 'https://' ] as $url ) {
 			$fields        = $this->good();
 			$fields['url'] = $url;
 			$problems      = Creative\problems( Creative\read( [ $this->text_ad( $fields ) ] ) );
@@ -133,7 +133,7 @@ final class CreativeTest extends TestCase {
 		foreach ( [ 'Click here', 'click here!', 'Learn more…', 'HERE', 'Read  more' ] as $words ) {
 			$this->assertTrue( Creative\is_vague( $words ), $words );
 		}
-		foreach ( [ 'Try Kinsta free', 'Get the plugin', 'Read the guide' ] as $words ) {
+		foreach ( [ 'Try Northwind free', 'Get the plugin', 'Read the guide' ] as $words ) {
 			$this->assertFalse( Creative\is_vague( $words ), $words );
 		}
 	}
@@ -148,20 +148,20 @@ final class CreativeTest extends TestCase {
 			'kind'   => 'standard',
 			'format' => 'image',
 			'fields' => [
-				'sponsored' => 'Kinsta',
+				'sponsored' => 'Northwind',
 				'title'     => 'Managed WordPress hosting, first month free',
 				'desc'      => '',
-				'ctatext'   => 'Try Kinsta free',
-				'url'       => 'https://kinsta.com/',
+				'ctatext'   => 'Try Northwind free',
+				'url'       => 'https://northwind.example/',
 				'img'       => '41',
 				'icon'      => '',
 			],
 			'images' => [
 				'img' => [
-					'src'    => 'https://freewp.com/wp-content/uploads/kinsta.png',
+					'src'    => 'https://site.example/wp-content/uploads/northwind.png',
 					'width'  => 1200,
 					'height' => 628,
-					'alt'    => 'The Kinsta dashboard',
+					'alt'    => 'The Northwind dashboard',
 				],
 			],
 		];
@@ -173,7 +173,7 @@ final class CreativeTest extends TestCase {
 		$block['attrs']     = [
 			'blockstudio' => [
 				'attributes' => [
-					'sponsored' => 'Kinsta',
+					'sponsored' => 'Northwind',
 					'img'       => 41,
 					'icon'      => [ 'ID' => 7 ],
 				],
@@ -201,7 +201,7 @@ final class CreativeTest extends TestCase {
 		$creative                   = $this->image_ad();
 		$creative['fields']['icon'] = '9';
 		$creative['images']['img']  = [
-			'src'    => 'https://freewp.com/wp-content/uploads/kinsta.png',
+			'src'    => 'https://site.example/wp-content/uploads/northwind.png',
 			'width'  => 1200,
 			'height' => 800,
 			'alt'    => '',
@@ -215,9 +215,9 @@ final class CreativeTest extends TestCase {
 
 		// Close enough to IAB's shape passes: 1200 by 630 is the common share size.
 		$creative['images']['img']['height'] = 630;
-		$creative['images']['img']['alt']    = 'The Kinsta dashboard';
+		$creative['images']['img']['alt']    = 'The Northwind dashboard';
 		$creative['images']['icon']          = [
-			'src'    => 'https://freewp.com/wp-content/uploads/k.png',
+			'src'    => 'https://site.example/wp-content/uploads/k.png',
 			'width'  => 300,
 			'height' => 300,
 			'alt'    => '',
@@ -245,14 +245,14 @@ final class CreativeTest extends TestCase {
 	public function test_what_is_served_leaves_out_empty_fields_image_ids_and_bad_links(): void {
 		$this->assertSame(
 			[
-				'sponsored' => 'Kinsta',
+				'sponsored' => 'Northwind',
 				'title'     => 'Managed WordPress hosting, first month free',
-				'ctatext'   => 'Try Kinsta free',
-				'url'       => 'https://kinsta.com/',
+				'ctatext'   => 'Try Northwind free',
+				'url'       => 'https://northwind.example/',
 			],
 			Creative\served( $this->image_ad()['fields'] )
 		);
-		$this->assertSame( [ 'sponsored' => 'Kinsta' ], Creative\served( [ 'sponsored' => 'Kinsta', 'url' => 'kinsta.com' ] ) );
+		$this->assertSame( [ 'sponsored' => 'Northwind' ], Creative\served( [ 'sponsored' => 'Northwind', 'url' => 'northwind.example' ] ) );
 	}
 
 	public function test_a_custom_creative_warns_when_nothing_is_left_or_it_flies_in_several_zones(): void {
@@ -324,14 +324,14 @@ final class CreativeTest extends TestCase {
 		$this->assertSame( 'wp-block-button__link wp-element-button has-text-align-center', Creative\Custom\kept_classes( ' freewp-offer-row wp-block-button__link  wp-element-button x has-text-align-center ' ) );
 		$this->assertSame( '', Creative\Custom\kept_classes( 'freewp-fz__cta offer' ) );
 
-		$base = 'https://freewp.com/wp-content/uploads';
-		$this->assertTrue( Creative\Custom\from_library( 'https://freewp.com/wp-content/uploads/2026/12/a.png', $base ) );
-		$this->assertTrue( Creative\Custom\from_library( 'http://freewp.com/wp-content/uploads/a.png', $base ), 'Either scheme.' );
+		$base = 'https://site.example/wp-content/uploads';
+		$this->assertTrue( Creative\Custom\from_library( 'https://site.example/wp-content/uploads/2026/12/a.png', $base ) );
+		$this->assertTrue( Creative\Custom\from_library( 'http://site.example/wp-content/uploads/a.png', $base ), 'Either scheme.' );
 		$this->assertFalse( Creative\Custom\from_library( 'https://tracker.example/pixel.gif', $base ) );
-		$this->assertFalse( Creative\Custom\from_library( 'https://freewp.com/wp-content/uploads-evil/a.png', $base ) );
-		$this->assertFalse( Creative\Custom\from_library( 'https://freewp.com/wp-content/uploads/../../a.png', $base ) );
-		$this->assertFalse( Creative\Custom\from_library( 'https://freewp.com.evil.example/wp-content/uploads/a.png', $base ) );
-		$this->assertFalse( Creative\Custom\from_library( 'https://freewp.com/wp-content/uploads/a.png', '' ) );
+		$this->assertFalse( Creative\Custom\from_library( 'https://site.example/wp-content/uploads-evil/a.png', $base ) );
+		$this->assertFalse( Creative\Custom\from_library( 'https://site.example/wp-content/uploads/../../a.png', $base ) );
+		$this->assertFalse( Creative\Custom\from_library( 'https://site.example.evil.example/wp-content/uploads/a.png', $base ) );
+		$this->assertFalse( Creative\Custom\from_library( 'https://site.example/wp-content/uploads/a.png', '' ) );
 	}
 
 	public function test_the_script_keeps_the_same_classes(): void {

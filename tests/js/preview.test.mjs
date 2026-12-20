@@ -17,14 +17,14 @@ test( 'the token is read from the fragment, and nothing else is', () => {
 
 test( 'the preview address sits beside the counting address', () => {
 	assert.equal(
-		fnAddress( 'https://freewp.com/wp-json/freewp-flight/v1/manifest', 'read' ),
-		'https://freewp.com/wp-json/blockstudio/v1/fn/freewp-flight/zone/read'
+		fnAddress( 'https://site.example/wp-json/freewp-flight/v1/manifest', 'read' ),
+		'https://site.example/wp-json/blockstudio/v1/fn/freewp-flight/zone/read'
 	);
 	assert.equal(
 		decodeURIComponent( fnAddress( 'http://127.0.0.1:8890/?rest_route=/freewp-flight/v1/manifest', 'read' ) ),
 		'http://127.0.0.1:8890/?rest_route=/blockstudio/v1/fn/freewp-flight/zone/read'
 	);
-	assert.equal( fnAddress( 'https://freewp.com/elsewhere', 'read' ), '' );
+	assert.equal( fnAddress( 'https://site.example/elsewhere', 'read' ), '' );
 } );
 
 test( 'a creative shows in the zones its flights aim at, whatever their dates', () => {

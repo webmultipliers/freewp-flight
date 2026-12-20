@@ -52,8 +52,8 @@ test( 'an unknown event sends nothing', () => {
 
 test( 'the counting address sits beside the manifest, in either form of address', () => {
 	assert.equal(
-		countAddress( 'https://freewp.com/wp-json/freewp-flight/v1/manifest' ),
-		'https://freewp.com/wp-json/blockstudio/v1/fn/freewp-flight/zone/count'
+		countAddress( 'https://site.example/wp-json/freewp-flight/v1/manifest' ),
+		'https://site.example/wp-json/blockstudio/v1/fn/freewp-flight/zone/count'
 	);
 	assert.equal(
 		countAddress( 'https://example.test/wp/wp-json/freewp-flight/v1/manifest/' ),
@@ -66,8 +66,8 @@ test( 'the counting address sits beside the manifest, in either form of address'
 } );
 
 test( 'a source that is not the manifest has no counting address', () => {
-	assert.equal( countAddress( 'https://freewp.com/wp-json/wp/v2/posts' ), '' );
-	assert.equal( countAddress( 'https://freewp.com/?rest_route=/wp/v2/posts' ), '' );
+	assert.equal( countAddress( 'https://site.example/wp-json/wp/v2/posts' ), '' );
+	assert.equal( countAddress( 'https://site.example/?rest_route=/wp/v2/posts' ), '' );
 } );
 
 test( 'a page view number is 32 hex characters from the random source', () => {

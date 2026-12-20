@@ -32,10 +32,10 @@ final class RecordsTest extends TestCase {
 		Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
 		Functions\when( 'esc_url_raw' )->returnArg();
 
-		$this->assertSame( 'https://kinsta.com/?ref=freewp', Fields\web_address( ' https://kinsta.com/?ref=freewp ' ) );
+		$this->assertSame( 'https://northwind.example/?ref=freewp', Fields\web_address( ' https://northwind.example/?ref=freewp ' ) );
 		$this->assertSame( 'http://example.com', Fields\web_address( 'http://example.com' ) );
 		$this->assertSame( '', Fields\web_address( 'javascript:alert(1)' ) );
-		$this->assertSame( '', Fields\web_address( 'kinsta.com' ) );
+		$this->assertSame( '', Fields\web_address( 'northwind.example' ) );
 		$this->assertSame( '', Fields\web_address( 7 ) );
 	}
 }

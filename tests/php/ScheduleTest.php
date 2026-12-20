@@ -57,7 +57,7 @@ final class ScheduleTest extends TestCase {
 	private function flight( array $changes = [] ): array {
 		$flight = [
 			'id'            => 412,
-			'title'         => 'Kinsta, hosting header',
+			'title'         => 'Northwind, hosting header',
 			'status'        => 'publish',
 			'parent'        => 381,
 			'parent_status' => 'publish',

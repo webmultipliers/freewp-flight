@@ -16,7 +16,7 @@ final class OrdersTest extends TestCase {
 
 	private const TODAY = '2027-02-10';
 
-	private const KINSTA = 5;
+	private const NORTHWIND = 5;
 
 	/**
 	 * A healthy Authorized Paid order, with changes.
@@ -27,7 +27,7 @@ final class OrdersTest extends TestCase {
 	private function order( array $changes = [] ): array {
 		$order = [
 			'id'        => 77,
-			'title'     => 'Kinsta, February',
+			'title'     => 'Northwind, February',
 			'status'    => 'publish',
 			'state'     => 'authorized',
 			'kind'      => 'paid',
@@ -38,7 +38,7 @@ final class OrdersTest extends TestCase {
 			'starts'    => '2027-02-01',
 			'ends'      => '2027-02-28',
 			'reference' => 'INV-1042',
-			'sponsors'  => [ self::KINSTA ],
+			'sponsors'  => [ self::NORTHWIND ],
 		];
 
 		/**
@@ -52,54 +52,54 @@ final class OrdersTest extends TestCase {
 	}
 
 	public function test_paid_and_exclusive_flights_need_an_order(): void {
-		$this->assertSame( 'missing', Orders\gate( 'paid', 0, null, [ self::KINSTA ] ) );
-		$this->assertSame( 'missing', Orders\gate( 'exclusive', 0, null, [ self::KINSTA ] ) );
-		$this->assertSame( '', Orders\gate( 'paid', 77, $this->order(), [ self::KINSTA ] ) );
-		$this->assertSame( '', Orders\gate( 'exclusive', 77, $this->order( [ 'kind' => 'comp' ] ), [ self::KINSTA ] ) );
-		$this->assertSame( 'kind', Orders\gate( 'paid', 77, $this->order( [ 'kind' => 'house' ] ), [ self::KINSTA ] ) );
-		$this->assertSame( 'kind', Orders\gate( 'exclusive', 77, $this->order( [ 'kind' => '' ] ), [ self::KINSTA ] ) );
+		$this->assertSame( 'missing', Orders\gate( 'paid', 0, null, [ self::NORTHWIND ] ) );
+		$this->assertSame( 'missing', Orders\gate( 'exclusive', 0, null, [ self::NORTHWIND ] ) );
+		$this->assertSame( '', Orders\gate( 'paid', 77, $this->order(), [ self::NORTHWIND ] ) );
+		$this->assertSame( '', Orders\gate( 'exclusive', 77, $this->order( [ 'kind' => 'comp' ] ), [ self::NORTHWIND ] ) );
+		$this->assertSame( 'kind', Orders\gate( 'paid', 77, $this->order( [ 'kind' => 'house' ] ), [ self::NORTHWIND ] ) );
+		$this->assertSame( 'kind', Orders\gate( 'exclusive', 77, $this->order( [ 'kind' => '' ] ), [ self::NORTHWIND ] ) );
 	}
 
 	public function test_a_house_flight_runs_without_an_order(): void {
 		$this->assertSame( '', Orders\gate( 'house', 0, null, [] ) );
-		$this->assertSame( '', Orders\gate( 'house', 77, $this->order( [ 'kind' => 'house' ] ), [ self::KINSTA ] ) );
-		$this->assertSame( 'kind', Orders\gate( 'house', 77, $this->order(), [ self::KINSTA ] ), 'A House flight never runs under a Paid order.' );
-		$this->assertSame( 'kind', Orders\gate( 'house', 77, $this->order( [ 'kind' => 'comp' ] ), [ self::KINSTA ] ) );
-		$this->assertSame( 'kind', Orders\gate( '', 77, $this->order(), [ self::KINSTA ] ), 'An unknown tier runs under no order.' );
-		$this->assertSame( 'unauthorized', Orders\gate( 'house', 77, $this->order( [ 'kind' => 'house', 'state' => 'paused' ] ), [ self::KINSTA ] ) );
+		$this->assertSame( '', Orders\gate( 'house', 77, $this->order( [ 'kind' => 'house' ] ), [ self::NORTHWIND ] ) );
+		$this->assertSame( 'kind', Orders\gate( 'house', 77, $this->order(), [ self::NORTHWIND ] ), 'A House flight never runs under a Paid order.' );
+		$this->assertSame( 'kind', Orders\gate( 'house', 77, $this->order( [ 'kind' => 'comp' ] ), [ self::NORTHWIND ] ) );
+		$this->assertSame( 'kind', Orders\gate( '', 77, $this->order(), [ self::NORTHWIND ] ), 'An unknown tier runs under no order.' );
+		$this->assertSame( 'unauthorized', Orders\gate( 'house', 77, $this->order( [ 'kind' => 'house', 'state' => 'paused' ] ), [ self::NORTHWIND ] ) );
 	}
 
 	public function test_only_an_authorized_published_order_delivers(): void {
 		foreach ( [ 'draft', 'paused', 'completed', 'cancelled', '' ] as $state ) {
-			$this->assertSame( 'unauthorized', Orders\gate( 'paid', 77, $this->order( [ 'state' => $state ] ), [ self::KINSTA ] ), $state );
+			$this->assertSame( 'unauthorized', Orders\gate( 'paid', 77, $this->order( [ 'state' => $state ] ), [ self::NORTHWIND ] ), $state );
 		}
-		$this->assertSame( 'unpublished', Orders\gate( 'paid', 77, $this->order( [ 'status' => 'draft' ] ), [ self::KINSTA ] ) );
-		$this->assertSame( 'trash', Orders\gate( 'paid', 77, $this->order( [ 'status' => 'trash' ] ), [ self::KINSTA ] ) );
-		$this->assertSame( 'gone', Orders\gate( 'paid', 77, null, [ self::KINSTA ] ) );
+		$this->assertSame( 'unpublished', Orders\gate( 'paid', 77, $this->order( [ 'status' => 'draft' ] ), [ self::NORTHWIND ] ) );
+		$this->assertSame( 'trash', Orders\gate( 'paid', 77, $this->order( [ 'status' => 'trash' ] ), [ self::NORTHWIND ] ) );
+		$this->assertSame( 'gone', Orders\gate( 'paid', 77, null, [ self::NORTHWIND ] ) );
 	}
 
 	public function test_payment_state_never_stops_delivery(): void {
-		$this->assertSame( '', Orders\gate( 'paid', 77, $this->order( [ 'payment' => 'overdue' ] ), [ self::KINSTA ] ) );
+		$this->assertSame( '', Orders\gate( 'paid', 77, $this->order( [ 'payment' => 'overdue' ] ), [ self::NORTHWIND ] ) );
 	}
 
 	public function test_the_orders_sponsor_must_be_the_flights(): void {
 		$this->assertSame( 'sponsor', Orders\gate( 'paid', 77, $this->order(), [ 9 ] ) );
 		$this->assertSame( 'sponsor', Orders\gate( 'paid', 77, $this->order(), [] ) );
-		$this->assertSame( 'sponsors', Orders\gate( 'house', 77, $this->order( [ 'kind' => 'house', 'sponsors' => [] ] ), [ self::KINSTA ] ), 'An order under no sponsor.' );
+		$this->assertSame( 'sponsors', Orders\gate( 'house', 77, $this->order( [ 'kind' => 'house', 'sponsors' => [] ] ), [ self::NORTHWIND ] ), 'An order under no sponsor.' );
 	}
 
 	public function test_an_order_is_filed_under_exactly_one_sponsor(): void {
-		$this->assertSame( 'sponsors', Orders\gate( 'paid', 77, $this->order( [ 'sponsors' => [ self::KINSTA, 9 ] ] ), [ self::KINSTA ] ) );
+		$this->assertSame( 'sponsors', Orders\gate( 'paid', 77, $this->order( [ 'sponsors' => [ self::NORTHWIND, 9 ] ] ), [ self::NORTHWIND ] ) );
 	}
 
 	public function test_the_orders_term_bounds_delivery(): void {
-		$this->assertSame( 'term', Orders\gate( 'paid', 77, $this->order( [ 'ends' => '' ] ), [ self::KINSTA ] ) );
-		$this->assertSame( 'term', Orders\gate( 'paid', 77, $this->order( [ 'starts' => '2027-02-30' ] ), [ self::KINSTA ] ) );
-		$this->assertSame( 'term', Orders\gate( 'paid', 77, $this->order( [ 'ends' => '2027-01-01' ] ), [ self::KINSTA ] ) );
-		$this->assertSame( '', Orders\gate( 'paid', 77, $this->order(), [ self::KINSTA ], '2027-01-15', '2027-02-01' ), 'Sharing one day is enough.' );
-		$this->assertSame( '', Orders\gate( 'paid', 77, $this->order(), [ self::KINSTA ], '2027-02-10', '' ) );
-		$this->assertSame( 'outside', Orders\gate( 'paid', 77, $this->order(), [ self::KINSTA ], '2027-03-01', '' ) );
-		$this->assertSame( 'outside', Orders\gate( 'paid', 77, $this->order(), [ self::KINSTA ], '2027-01-01', '2027-01-31' ) );
+		$this->assertSame( 'term', Orders\gate( 'paid', 77, $this->order( [ 'ends' => '' ] ), [ self::NORTHWIND ] ) );
+		$this->assertSame( 'term', Orders\gate( 'paid', 77, $this->order( [ 'starts' => '2027-02-30' ] ), [ self::NORTHWIND ] ) );
+		$this->assertSame( 'term', Orders\gate( 'paid', 77, $this->order( [ 'ends' => '2027-01-01' ] ), [ self::NORTHWIND ] ) );
+		$this->assertSame( '', Orders\gate( 'paid', 77, $this->order(), [ self::NORTHWIND ], '2027-01-15', '2027-02-01' ), 'Sharing one day is enough.' );
+		$this->assertSame( '', Orders\gate( 'paid', 77, $this->order(), [ self::NORTHWIND ], '2027-02-10', '' ) );
+		$this->assertSame( 'outside', Orders\gate( 'paid', 77, $this->order(), [ self::NORTHWIND ], '2027-03-01', '' ) );
+		$this->assertSame( 'outside', Orders\gate( 'paid', 77, $this->order(), [ self::NORTHWIND ], '2027-01-01', '2027-01-31' ) );
 	}
 
 	public function test_a_healthy_order_has_no_problems(): void {
@@ -138,7 +138,7 @@ final class OrdersTest extends TestCase {
 	public function test_an_order_names_flights_of_another_sponsor(): void {
 		$flight = [
 			'id'            => 412,
-			'title'         => 'WP Engine header',
+			'title'         => 'Contoso header',
 			'status'        => 'publish',
 			'parent'        => 381,
 			'parent_status' => 'publish',
@@ -154,7 +154,7 @@ final class OrdersTest extends TestCase {
 			'order_ends'    => '2027-02-28',
 		];
 
-		$this->assertSame( [ 'Flight "WP Engine header" (#412) is for a different sponsor, so it never shows.' ], Orders\problems( $this->order(), [ $flight ], self::TODAY ) );
+		$this->assertSame( [ 'Flight "Contoso header" (#412) is for a different sponsor, so it never shows.' ], Orders\problems( $this->order(), [ $flight ], self::TODAY ) );
 	}
 
 	public function test_amounts_are_written_from_the_smallest_unit(): void {

@@ -171,10 +171,10 @@ test( 'a complete text ad under one sponsor has no problems', async ( { browser 
 	await newCreative( page );
 	await page.evaluate( () => window.wp.data.dispatch( 'core/editor' ).editPost( { title: 'Good text ad e2e' } ) );
 	const [ sponsored, desc, cta, url ] = await textAdInputs( page );
-	await sponsored.fill( 'Kinsta' );
+	await sponsored.fill( 'Northwind' );
 	await desc.fill( 'Managed WordPress hosting with free migrations.' );
-	await cta.fill( 'See Kinsta plans' );
-	await url.fill( 'https://kinsta.com/plans/' );
+	await cta.fill( 'See Northwind plans' );
+	await url.fill( 'https://northwind.example/plans/' );
 
 	const panel = await creativePanel( page );
 	await expect( panel.locator( '[data-flight-panel-problems]' ) ).toHaveText( 'No problems.' );

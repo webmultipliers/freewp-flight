@@ -43,7 +43,7 @@ final class ManifestTest extends TestCase {
 	private function flight( array $changes = [] ): array {
 		$flight = [
 			'id'            => 412,
-			'title'         => 'Kinsta, hosting header',
+			'title'         => 'Northwind, hosting header',
 			'status'        => 'publish',
 			'parent'        => 381,
 			'parent_status' => 'publish',
@@ -80,15 +80,15 @@ final class ManifestTest extends TestCase {
 			'kind'     => 'standard',
 			'format'   => 'text',
 			'fields'   => [
-				'sponsored' => 'Kinsta',
+				'sponsored' => 'Northwind',
 				'desc'      => 'Managed WordPress hosting with a free first month.',
-				'ctatext'   => 'Try Kinsta free',
-				'url'       => 'https://kinsta.com/?ref=freewp',
+				'ctatext'   => 'Try Northwind free',
+				'url'       => 'https://northwind.example/?ref=freewp',
 			],
 			'sponsors' => [
 				[
-					'slug' => 'kinsta',
-					'name' => 'Kinsta',
+					'slug' => 'northwind',
+					'name' => 'Northwind',
 				],
 			],
 		];
@@ -220,14 +220,14 @@ final class ManifestTest extends TestCase {
 					'tier'        => 'paid',
 					'weight'      => 3,
 					'creative' => 381,
-					'sponsor'     => 'kinsta',
-					'name'        => 'Kinsta',
+					'sponsor'     => 'northwind',
+					'name'        => 'Northwind',
 					'format'      => 'text',
 					'fields'      => [
-						'sponsored' => 'Kinsta',
+						'sponsored' => 'Northwind',
 						'desc'      => 'Managed WordPress hosting with a free first month.',
-						'ctatext'   => 'Try Kinsta free',
-						'url'       => 'https://kinsta.com/?ref=freewp',
+						'ctatext'   => 'Try Northwind free',
+						'url'       => 'https://northwind.example/?ref=freewp',
 					],
 				],
 			],
@@ -244,10 +244,10 @@ final class ManifestTest extends TestCase {
 
 	public function test_a_creative_missing_a_field_or_with_a_link_that_is_not_a_web_address_is_not_served(): void {
 		$fields = [
-			'sponsored' => 'Kinsta',
+			'sponsored' => 'Northwind',
 			'desc'      => 'Managed WordPress hosting',
-			'ctatext'   => 'Try Kinsta free',
-			'url'       => 'https://kinsta.com/',
+			'ctatext'   => 'Try Northwind free',
+			'url'       => 'https://northwind.example/',
 		];
 		$cases  = [
 			'bad link'    => [ 'url' => 'javascript:alert(1)' ],
@@ -264,27 +264,27 @@ final class ManifestTest extends TestCase {
 	public function test_a_custom_creative_with_nothing_to_see_is_not_served(): void {
 		$this->assertFalse( Creative\has_something( '<div><p> &nbsp; </p></div>' ) );
 		$this->assertTrue( Creative\has_something( '<p>Hi</p>' ) );
-		$this->assertTrue( Creative\has_something( '<IMG src="https://freewp.com/a.png" alt="">' ) );
+		$this->assertTrue( Creative\has_something( '<IMG src="https://site.example/a.png" alt="">' ) );
 	}
 
 	public function test_an_image_ad_carries_its_images_apart_from_its_fields(): void {
 		$zones                                   = self::ZONES;
 		$zones['category-header']['formats'][] = 'image';
 		$image                                   = [
-			'src'    => 'https://freewp.com/wp-content/uploads/kinsta-1024x536.png',
+			'src'    => 'https://site.example/wp-content/uploads/northwind-1024x536.png',
 			'width'  => 1024,
 			'height' => 536,
-			'alt'    => 'The Kinsta dashboard',
+			'alt'    => 'The Northwind dashboard',
 		];
 		$creative = $this->creative(
 			[
 				'format' => 'image',
 				'fields' => [
-					'sponsored' => 'Kinsta',
+					'sponsored' => 'Northwind',
 					'title'     => 'Spring hosting',
 					'desc'      => '',
-					'ctatext'   => 'Try Kinsta free',
-					'url'       => 'https://kinsta.com/',
+					'ctatext'   => 'Try Northwind free',
+					'url'       => 'https://northwind.example/',
 					'img'       => '41',
 					'icon'      => '',
 				],
@@ -296,10 +296,10 @@ final class ManifestTest extends TestCase {
 		$this->assertCount( 1, $entries );
 		$this->assertSame(
 			[
-				'sponsored' => 'Kinsta',
+				'sponsored' => 'Northwind',
 				'title'     => 'Spring hosting',
-				'ctatext'   => 'Try Kinsta free',
-				'url'       => 'https://kinsta.com/',
+				'ctatext'   => 'Try Northwind free',
+				'url'       => 'https://northwind.example/',
 			],
 			$entries[0]['fields']
 		);
@@ -317,7 +317,7 @@ final class ManifestTest extends TestCase {
 				'kind'   => 'custom',
 				'format' => 'custom',
 				'fields' => [],
-				'html'   => '<p>Spring <a href="https://kinsta.com/" rel="sponsored nofollow noopener">hosting</a></p>',
+				'html'   => '<p>Spring <a href="https://northwind.example/" rel="sponsored nofollow noopener">hosting</a></p>',
 			]
 		);
 		$entries = Manifest\entries( [ $this->flight() ], [ 381 => $creative ], $zones, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );

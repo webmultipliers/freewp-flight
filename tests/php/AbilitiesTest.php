@@ -113,22 +113,22 @@ final class AbilitiesTest extends TestCase {
 
 		$changes = Creatives\changes(
 			[
-				'title'   => ' Kinsta spring ',
+				'title'   => ' Northwind spring ',
 				'sponsor' => '12',
 				'text'    => [
 					'desc'  => "Managed <b>hosting</b>\n with a free month",
-					'url'   => 'https://kinsta.com/',
+					'url'   => 'https://northwind.example/',
 					'color' => 'red',
 				],
 			]
 		);
-		$this->assertSame( [ 'post_title' => 'Kinsta spring' ], $changes['post'] );
+		$this->assertSame( [ 'post_title' => 'Northwind spring' ], $changes['post'] );
 		$this->assertSame( 12, $changes['sponsor'] );
 		$this->assertSame( 'text', $changes['format'] );
 		$this->assertSame(
 			[
 				'desc' => 'Managed hosting with a free month',
-				'url'  => 'https://kinsta.com/',
+				'url'  => 'https://northwind.example/',
 			],
 			$changes['fields']
 		);
