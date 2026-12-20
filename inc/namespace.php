@@ -90,7 +90,6 @@ function bootstrap(): void {
 	Fields\bootstrap();
 	Changes\bootstrap();
 	Privacy\bootstrap();
-	Updates\bootstrap();
 	Lists\bootstrap();
 	Abilities\bootstrap();
 	Abilities\Switches\bootstrap();

@@ -42,5 +42,4 @@ require_once $freewp_flight_root . '/inc/abilities/creatives/namespace.php';
 require_once $freewp_flight_root . '/inc/abilities/flights/namespace.php';
 require_once $freewp_flight_root . '/inc/abilities/orders/namespace.php';
 require_once $freewp_flight_root . '/inc/abilities/switches/namespace.php';
-require_once $freewp_flight_root . '/inc/updates/namespace.php';
 require_once $freewp_flight_root . '/tests/php/class-testcase.php';

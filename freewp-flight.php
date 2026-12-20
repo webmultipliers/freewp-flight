@@ -41,7 +41,6 @@ require_once __DIR__ . '/inc/inspector/namespace.php';
 require_once __DIR__ . '/inc/fields/namespace.php';
 require_once __DIR__ . '/inc/changes/namespace.php';
 require_once __DIR__ . '/inc/privacy/namespace.php';
-require_once __DIR__ . '/inc/updates/namespace.php';
 require_once __DIR__ . '/inc/lists/class-context.php';
 require_once __DIR__ . '/inc/lists/namespace.php';
 require_once __DIR__ . '/inc/status/namespace.php';
