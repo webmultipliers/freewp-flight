@@ -188,7 +188,7 @@ function items( array $facts ): array {
 			/* translators: %s: environment type, such as production. */
 			? sprintf( __( '%s: impressions and clicks may be counted here.', 'freewp-flight' ), $facts['environment'] )
 			/* translators: %s: environment type, such as staging. */
-			: sprintf( __( '%s: impressions and clicks are never counted here, and nothing goes to Fathom.', 'freewp-flight' ), $facts['environment'] ),
+			: sprintf( __( '%s: impressions and clicks are never counted here, and no events are announced to the page.', 'freewp-flight' ), $facts['environment'] ),
 	];
 
 	$items[] = [

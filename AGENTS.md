@@ -31,8 +31,8 @@ them; Flight owns everything else.
   `freewp-flight/<format>`, field names from IAB OpenRTB Native 1.2's assets);
   `inc/creative/` registers them and decides whether a creative's
   content is a standard or a custom creative.
-- Requires WordPress 7.1+, PHP 8.2+ and Blockstudio 7.7.15+ (the theme's
-  bundled copy). Without Blockstudio Flight runs nothing and tells
+- Requires WordPress 7.1+, PHP 8.2+ and Blockstudio 7.7.15+ (the free
+  plugin, or a copy a theme bundles, as freewp-theme does). Without Blockstudio Flight runs nothing and tells
   administrators why. No field plugin: the panels on flights and orders
   are Flight's own (`inc/fields/`), drawn with WordPress's meta box API.
 
@@ -65,6 +65,7 @@ them; Flight owns everything else.
 | Change Settings, or what deleting Flight removes | `inc/settings/namespace.php` (`clean()` is pure), `uninstall.php` | `tests/php/ScreensTest.php`, `tests/e2e/screens.spec.js` |
 | Change the status line (wp-admin and `wp flight status`) | `inc/status/namespace.php` | `tests/php/StatusTest.php` |
 | Change what Flight needs | `inc/dependencies/namespace.php` | the versions in `.github/workflows/ci.yml` |
+| Change the text Flight suggests for the privacy policy | `inc/privacy/namespace.php` | It must match what `inc/counting/` really does |
 | Change the post-deploy command | `inc/cli/class-command.php` | README, After a deploy |
 | Change what a browser test site has | `tests/theme/flight-test/` | `tests/e2e/` |
 
@@ -165,7 +166,10 @@ retries. A step must be safe to run twice.
 3. Every pull request lists the commands to run after deploy, even when it
    is only `wp flight deploy`.
 4. Each merge to `main` with a new version becomes a tagged GitHub release
-   with an installable zip (`.github/workflows/release.yml`).
+   with an installable zip (`.github/workflows/release.yml`). Flight has
+   no updater of its own: a site installs each new zip by hand. The
+   plugin header's `Update URI` only keeps WordPress from offering a
+   WordPress.org plugin of the same name in its place.
 
 ## Checks
 

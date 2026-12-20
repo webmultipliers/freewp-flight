@@ -65,7 +65,7 @@ function problems( array $versions ): array {
 	if ( '' === $versions['blockstudio'] ) {
 		$problems[] = sprintf(
 			/* translators: %s: minimum Blockstudio version. */
-			__( 'Blockstudio %s or later is missing. It usually comes with the theme; the Blockstudio plugin works too.', 'freewp-flight' ),
+			__( 'Blockstudio %s or later is missing. Install the free Blockstudio plugin from github.com/inline0/blockstudio/releases, or use a theme that bundles it.', 'freewp-flight' ),
 			BLOCKSTUDIO_MIN
 		);
 	} elseif ( version_compare( $versions['blockstudio'], BLOCKSTUDIO_MIN, '<' ) ) {

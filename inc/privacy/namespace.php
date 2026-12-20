@@ -1,0 +1,46 @@
+<?php
+/**
+ * Privacy: the text Flight suggests for the site's privacy policy.
+ *
+ * WordPress's privacy policy guide (Settings > Privacy) collects a section
+ * from each plugin. Flight's says what it counts and what it keeps, so a
+ * site owner can copy it into their policy. It is a suggestion only: the
+ * policy is the owner's to write. Flight keeps no personal data, so it adds
+ * no exporter or eraser.
+ *
+ * @package freewp-flight
+ */
+
+namespace Freewp\Flight\Privacy;
+
+/**
+ * Hook in.
+ */
+function bootstrap(): void {
+	add_action( 'admin_init', __NAMESPACE__ . '\\suggest' );
+}
+
+/**
+ * Add Flight's section to the privacy policy guide.
+ */
+function suggest(): void {
+	if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
+		return;
+	}
+
+	wp_add_privacy_policy_content( __( 'FreeWP Flight', 'freewp-flight' ), wp_kses_post( wpautop( text(), false ) ) );
+}
+
+/**
+ * The suggested text, as plain paragraphs.
+ */
+function text(): string {
+	return implode(
+		"\n\n",
+		[
+			__( 'Some pages show sponsored messages, chosen in your browser from a list that is the same for every visitor. We count how many times each message is shown, seen and clicked. We keep only totals per message and day: nothing that identifies you, your device or the pages you visit.', 'freewp-flight' ),
+			__( 'No cookies are set and nothing is stored on your device for this. To limit how often one sender is counted, the server uses a scrambled, shortened form of your network address that can\'t be turned back into it. It is held in memory for a few minutes and never written down.', 'freewp-flight' ),
+			__( 'Sponsored messages are served from this site. No advertising network or outside script is involved, and a sponsor\'s link is only followed if you click it.', 'freewp-flight' ),
+		]
+	);
+}
