@@ -127,6 +127,35 @@ final class StatusTest extends TestCase {
 		$this->assertStringContainsString( 'never counted', $this->by_key( $facts )['environment']['text'] );
 	}
 
+	public function test_many_refused_messages_add_a_warning(): void {
+		$facts = $this->facts();
+		$this->assertNull( Status\refused_item( $facts ) );
+
+		$facts['today']['refused'] = 61;
+		$this->assertNull( Status\refused_item( $facts ), 'Below the floor no share is worth a warning.' );
+
+		$facts['today'] = [
+			'served'  => 300,
+			'seen'    => 200,
+			'clicks'  => 4,
+			'refused' => 150,
+		];
+		$this->assertNull( Status\refused_item( $facts ), 'Exactly half is not more than half.' );
+
+		$facts['today']['refused'] = 151;
+		$item                      = Status\refused_item( $facts );
+		$this->assertNotNull( $item );
+		$this->assertSame( 'warning', $item['state'] );
+		$this->assertStringContainsString( '151 refused against 300 served', $item['text'] );
+		$this->assertSame( 'refused', array_column( Status\items( $facts ), 'key' )[9] ?? '', 'It follows the counting line.' );
+
+		$facts['counting_switch'] = false;
+		$this->assertNull( Status\refused_item( $facts ) );
+		$facts['counting_switch'] = true;
+		$facts['environment']     = 'staging';
+		$this->assertNull( Status\refused_item( $facts ) );
+	}
+
 	public function test_object_cache_line_says_what_changes(): void {
 		$this->assertStringStartsWith( 'Not in use', $this->by_key( $this->facts() )['object_cache']['text'] );
 

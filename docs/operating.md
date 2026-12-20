@@ -1,0 +1,110 @@
+# Running Flight day to day
+
+How to do the common jobs in wp-admin, and what each field really does. The
+why behind every rule is in [`spec.md`](spec.md). Everything here can also be
+done over the abilities (MCP or REST); the screens and the abilities run the
+same code.
+
+Problems never stop a save. Flight saves what you enter and lists what is
+wrong as a warning: on the record's own edit screen after saving, in the
+Problems column of its list, and on the Overview's Problems tab. Check the
+Problems tab after any booking.
+
+## Book a sponsor
+
+1. **Sponsor.** Flight, Sponsors: add the sponsor once, with its website.
+2. **Order.** Flight, Orders: one order per agreement, filed under that
+   sponsor. Choose the kind (Paid, or Comp for barter), the amount in the
+   currency's smallest unit (75000 is 750.00), the term (first and last day,
+   both included) and the status Authorized. Give a reason for the status
+   change; it goes into the order's status log. Publish it.
+3. **Creative.** Flight, Creatives: the message, in the format the zone
+   takes (text, image or custom). Send the sponsor its preview link from the
+   editor's panel before it goes live.
+4. **Flight.** Flight, Flights: choose the creative, the order, the zone, the
+   target (Any, or one category), the dates, the tier and the weight.
+   Publish it.
+
+A Paid or Exclusive flight shows only while its order is published,
+Authorized, of kind Paid or Comp, for the same sponsor, and today is inside
+both the flight's dates and the order's term. When one of those fails, the
+flight's edit screen says which.
+
+## Book Exclusive
+
+Exclusive means the flight wins its zone and target over every Paid and
+House flight. It covers one zone and one target, never the whole site: an
+Exclusive on the category page header for Hosting says nothing about any
+other category or zone.
+
+- Before booking, open Flight, Flights and filter by the zone: any published
+  Exclusive flight for the same target whose dates overlap yours is a
+  conflict.
+- Two Exclusive flights for the same zone, target and days are a warning,
+  not a block. While both are live they take turns by weight, so neither
+  sponsor gets what Exclusive promised. Move one's dates or target.
+
+## Paid flights sharing a zone
+
+Paid flights for the same zone and target share it by weight: two flights at
+weight 1 take turns evenly, and a flight at weight 3 next to one at weight 1
+shows three times as often. The Zones screen counts how many Paid and
+Exclusive flights are booked per zone each month.
+
+## House cover
+
+A House flight is FreeWP's own message. Give every zone one House flight on
+target Any with no end date: it shows whenever nothing Paid or Exclusive is
+live, so the zone never closes empty. The Overview lists every zone without
+one. A House flight needs no order; link it to a House order only to put a
+value on that inventory for the sell-through report.
+
+## Make-goods
+
+When a flight under-delivered or ran late, give the sponsor more time rather
+than a new order, so every number stays on the same order:
+
+1. Set the order back to Authorized if it was Completed, with the reason
+   ("Make-good: two days down").
+2. Extend the order's term.
+3. Extend the flight's end date to match.
+
+The flight shows only on days inside both, so changing just one of them does
+nothing.
+
+## Ending, pausing and renewing
+
+- **Pause** an order to stop all of its flights at the next manifest, within
+  minutes. Authorize it again to restart them.
+- **The term ends** by itself: the order's flights stop after its last day.
+  The Overview's Coming up tab lists Authorized orders whose term ends in the
+  next 14 days, so you can renew, extend or close them in time. After the
+  end, mark the order Completed.
+- **Payment never stops delivery.** Unpaid and Overdue are records for you.
+  An Authorized order marked Overdue is listed as a problem so it isn't
+  forgotten; pause the order if its flights should stop.
+
+## What the fields do
+
+| Field | What it does today |
+| --- | --- |
+| Tier | Exclusive wins over Paid, Paid over House |
+| Weight | The flight's share among live flights of the same tier, zone and target |
+| Dates | First and last day the flight may show, in the site's time zone. Inside its order's term only |
+| Frequency cap | Stored, not enforced. A reader sees the same creative at most once per page when another can fill the zone; limits across pages would need storage on the reader's device, which Flight never uses |
+| Goal | Impressions to deliver. Shown as progress on the Report's Orders tab; it does not stop the flight |
+| Payment state | A record for you. Never changes what shows |
+
+## Counting
+
+Counting runs only on a production site with the counting switch on (Flight,
+Settings). The status line says how many impressions, viewable impressions,
+clicks and refused messages were counted today. When refused messages pass
+half of the impressions served on a day with at least 100 of them, the
+status line and the Overview warn: something may be flooding the counting
+address, or a page may be broken. The Report's Filtered table gives the
+reason for each.
+
+Without a persistent object cache, the server's own once-per-page-view
+checks are off and only the browser's run. The status line and the Report
+say so.

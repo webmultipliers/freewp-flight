@@ -15,7 +15,7 @@ use Freewp\Flight\Settings;
 use Freewp\Flight\Zones\Screen;
 
 /**
- * Overview\live(), uncovered(), coming(), Zones\Screen\months() and
+ * Overview\live(), uncovered(), coming(), ending(), Zones\Screen\months() and
  * Settings\clean().
  */
 final class ScreensTest extends TestCase {
@@ -121,6 +121,75 @@ final class ScreensTest extends TestCase {
 			[ '2027-02-10 starts 2', '2027-02-20 starts 1', '2027-02-23 ends 1' ],
 			array_map( static fn ( array $item ): string => $item['day'] . ' ' . $item['change'] . ' ' . $item['flight']['id'], $coming )
 		);
+	}
+
+	public function test_ending_lists_authorized_published_orders_whose_term_ends_soon(): void {
+		$order = static fn ( array $changes ): array => array_merge(
+			[
+				'id'        => 1,
+				'title'     => 'Northwind',
+				'status'    => 'publish',
+				'state'     => 'authorized',
+				'kind'      => 'paid',
+				'amount'    => '75000',
+				'currency'  => 'USD',
+				'payment'   => 'paid',
+				'due'       => '',
+				'starts'    => '2027-01-01',
+				'ends'      => '2027-02-23',
+				'reference' => '',
+				'sponsors'  => [ 5 ],
+			],
+			$changes
+		);
+
+		$ending = Overview\ending(
+			[
+				$order( [] ), // The 14th day, still in.
+				$order(
+					[
+						'id'   => 2,
+						'ends' => '2027-02-10',
+					]
+				),
+				$order(
+					[
+						'id'   => 3,
+						'ends' => '2027-02-24',
+					]
+				),
+				$order(
+					[
+						'id'    => 4,
+						'ends'  => '2027-02-12',
+						'state' => 'completed',
+					]
+				),
+				$order(
+					[
+						'id'     => 5,
+						'ends'   => '2027-02-12',
+						'status' => 'draft',
+					]
+				),
+				$order(
+					[
+						'id'   => 6,
+						'ends' => '2027-02-09',
+					]
+				),
+				$order(
+					[
+						'id'   => 7,
+						'ends' => '',
+					]
+				),
+			],
+			self::TODAY,
+			14
+		);
+
+		$this->assertSame( [ 2, 1 ], array_column( $ending, 'id' ) );
 	}
 
 	public function test_months_count_booked_paid_and_exclusive_flights(): void {

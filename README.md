@@ -64,7 +64,7 @@ Enforcing a cap beyond one page view would need storage on the visitor's
 device, and pacing toward a goal is planned. The flight panel says so beside
 both fields.
 
-What it does and why, in detail: [`docs/spec.md`](docs/spec.md).
+What it does and why, in detail: [`docs/spec.md`](docs/spec.md). How to run it day to day: [`docs/operating.md`](docs/operating.md).
 
 ## Requirements
 
