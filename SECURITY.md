@@ -1,0 +1,36 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Please report security problems privately, through GitHub's form:
+[Report a vulnerability](https://github.com/webmultipliers/freewp-flight/security/advisories/new).
+Don't open a public issue, pull request or discussion for one.
+
+Say what an attacker can do, on which version, and how to reproduce it.
+You'll hear back within a week. A fix ships as a new release, and the
+advisory is published once sites have had time to update.
+
+## Supported versions
+
+Only the latest release gets security fixes. Flight is released often and
+every release keeps stored data compatible with the one before it, so
+updating is the fix.
+
+## What is in scope
+
+Flight's own code in this repository, in particular what answers
+visitors who aren't signed in:
+
+- the zone block's open functions in `blocks/zone/rpc.php`: `count`
+  (impressions and clicks) and `read` (sponsor preview links);
+- the manifest address (`inc/manifest/`), which is public by design and
+  must list only what may show now or within three hours;
+- the record types' REST routes, which must stay administrators-only
+  (`inc/records/`);
+- custom creatives, whose HTML must be reduced to the allowed blocks and
+  tags (`inc/creative/custom/`, `cleanCopy()` in `blocks/zone/zone.view.js`);
+- the abilities (`inc/abilities/`), which must check permissions and input.
+
+Out of scope: Blockstudio and WordPress themselves (report those to their
+projects), a site's own theme, and anything that needs an administrator's
+account to begin with.

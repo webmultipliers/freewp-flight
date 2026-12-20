@@ -16,6 +16,9 @@ them; Flight owns everything else.
 - The spec is `docs/spec.md`, a copy of the Claude Doc it names at the top.
   It says what Flight does and why; when it and the code differ, ask
   before changing either.
+- Flight is open source (GPL-2.0-or-later). Outside contributors start at
+  `CONTRIBUTING.md`; security reports follow `SECURITY.md`, never a public
+  issue.
 - PHP namespace `Freewp\Flight\`, text domain `freewp-flight`, hook and
   option names `freewp_flight_`, block and ability names `freewp-flight/`
   (never a bare `flight/`: the prefix keeps them from clashing), WP-CLI

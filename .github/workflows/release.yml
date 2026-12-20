@@ -62,7 +62,7 @@ jobs:
           for f in freewp-flight.php uninstall.php inc/namespace.php; do
             grep -qxF "$SLUG/$f" <<< "$files" || { echo "::error::$f is missing from the zip"; exit 1; }
           done
-          if grep -E "^$SLUG/(\.github/|tests/|scripts/|docs/|node_modules/|vendor/|AGENTS\.md|CLAUDE\.md|phpstan|phpcs|phpunit|package|composer|playwright)" <<< "$files"; then
+          if grep -E "^$SLUG/(\.github/|tests/|scripts/|docs/|node_modules/|vendor/|AGENTS\.md|CLAUDE\.md|CONTRIBUTING\.md|CODE_OF_CONDUCT\.md|SECURITY\.md|phpstan|phpcs|phpunit|package|composer|playwright)" <<< "$files"; then
             echo "::error::Dev files (above) are in the zip; check .gitattributes"; exit 1
           fi
           sha256sum "$SLUG.zip" > "$SLUG.zip.sha256"
