@@ -2,14 +2,16 @@
 /**
  * Plugin Name:       FreeWP Flight
  * Plugin URI:        https://github.com/webmultipliers/freewp-flight
- * Description:       FreeWP's own first-party sponsorship engine: sponsors, orders, creatives, zones and flights, decided in the browser, counted first-party.
- * Version:           0.19.0
+ * Description:       First-party sponsorships for WordPress: sponsors, orders, creatives, zones and flights, decided in the browser so pages stay cached, counted without cookies.
+ * Version:           0.20.0
  * Requires at least: 7.1
  * Requires PHP:      8.2
  * Author:            Web Multipliers
+ * Author URI:        https://github.com/webmultipliers
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       freewp-flight
+ * Update URI:        https://github.com/webmultipliers/freewp-flight
  *
  * The only file that runs code. It loads each feature's namespace and calls
  * Freewp\Flight\bootstrap(), which calls every feature's bootstrap(), where
@@ -38,6 +40,8 @@ require_once __DIR__ . '/inc/preview/namespace.php';
 require_once __DIR__ . '/inc/inspector/namespace.php';
 require_once __DIR__ . '/inc/fields/namespace.php';
 require_once __DIR__ . '/inc/changes/namespace.php';
+require_once __DIR__ . '/inc/privacy/namespace.php';
+require_once __DIR__ . '/inc/updates/namespace.php';
 require_once __DIR__ . '/inc/lists/class-context.php';
 require_once __DIR__ . '/inc/lists/namespace.php';
 require_once __DIR__ . '/inc/status/namespace.php';

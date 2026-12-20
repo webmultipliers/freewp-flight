@@ -3,6 +3,24 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.20.0
+
+Getting Flight ready for sites other than freewp.com. Vinny's calls, 2026-12-20: Flight is distributed as GitHub releases, sites get Blockstudio as a plugin, and the name stays FreeWP Flight.
+
+- **Sites that install the release zip are offered new versions.** The plugin header now has an `Update URI` pointing at the repository. WordPress asks Flight about updates instead of the WordPress.org directory, so a directory plugin that happened to share the name could never be offered as an update. Flight answers from the latest GitHub release's `freewp-flight.zip`, the zip the release workflow builds (`inc/updates/`). The release is read from GitHub only when WordPress checks for updates (twice a day, and on the Updates screen), never on a visitor's request, with a 3-second limit, and kept for 6 hours (1 hour after a failure). Only a zip from this repository's own release downloads is offered; drafts and pre-releases never are. "View version details" shows the release's changelog entry as plain text.
+- **A Git checkout is never updated from a zip.** When Flight's folder holds `.git`, as on a site that deploys from the repository, nothing is offered, since the next deploy would undo it. The `freewp_flight_updates` filter switches the check off (or on) for any site.
+- **Suggested privacy policy text.** Settings > Privacy now has a FreeWP Flight section that says what Flight counts and keeps: totals per message and day, no cookies, nothing on the device, and the shortened, scrambled network address held in memory for minutes for the repeat limit (`inc/privacy/`). It is a suggestion for the owner's policy, not added to it.
+- **Wording for any site.** The plugin description no longer says "FreeWP's own". When Blockstudio is missing, the notice says to install the free Blockstudio plugin from its GitHub releases, or use a theme that bundles it. The status line on a non-production site no longer names Fathom, which is FreeWP's analytics and not Flight's.
+- Deleting Flight also removes the cached release.
+
+Checked: `composer check` (repository check, PHPCS, PHPStan level max, PHPUnit with the new `UpdatesTest`: newer, same and older versions, drafts, pre-releases, odd tags, zips from anywhere else, and the notes shown as text). `npm run test:unit`. On a local WordPress 7.2 site running this code labelled 0.18.0, WordPress offered the real v0.19.0 release, the details box showed its notes, and `wp plugin update` installed it. With a `.git` folder in Flight's folder, nothing was offered. Settings > Privacy listed the FreeWP Flight section. The browser checks run in CI.
+
+After it deploys:
+
+```sh
+wp flight deploy
+```
+
 ## 0.19.0
 
 Flight no longer needs Meta Box. Vinny's call, 2026-12-20: Flight should run on WordPress and Blockstudio alone.

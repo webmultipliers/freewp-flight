@@ -20,6 +20,8 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 foreach ( [ 'freewp_flight_upgrade_lock', 'freewp_flight_upgrade_error', 'freewp_flight_upgrade_failed_at', 'freewp_flight_manifest_lock', 'freewp_flight_manifest_dirty' ] as $freewp_flight_option ) {
 	delete_option( $freewp_flight_option );
 }
+// The latest release, kept for update checks.
+delete_site_transient( 'freewp_flight_release' );
 // The hourly rebuild runs Flight's code, which is gone.
 wp_clear_scheduled_hook( 'blockstudio_cron_freewp_flight_zone_manifest' );
 
