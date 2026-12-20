@@ -3,6 +3,18 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.23.0
+
+Booking checks before a booking is saved. From the hardening plan Vinny approved on 2026-12-20: Flight explained an Exclusive conflict after the save; now it shows before. Problems stay warnings, so nothing is ever blocked.
+
+- **The Schedule panel warns at once.** Choosing Exclusive with a zone, target and dates that another published Exclusive flight already has shows a warning naming that flight, as the fields are picked, before saving. Saving still works, and the conflict is then listed as a problem as before.
+- **The Zones screen shows bookings by page.** Under the zone table, "Booked by page" lists each zone and page (category or Any) with a Paid or Exclusive booking in the next three months, month by month, with Exclusive named and two Exclusives marked as a conflict. Only flights their order lets run are counted, as in the zone table.
+- **One rule for both.** The panel's script and the saved check use the same rule, now `Schedule\exclusive_conflicts()`.
+
+Checked: `composer check` (new tests for `Schedule\exclusive_conflicts()`, `Zones\Screen\by_target()` and the month wording), and browser checks for the panel's warning and the Booked by page table.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.22.0
 
 A flight stops at its goal. From the hardening plan Vinny approved on 2026-12-20: the goal field was stored and only reported, so a flight sold as a number of impressions ran on past it.

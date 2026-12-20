@@ -192,6 +192,92 @@ final class ScreensTest extends TestCase {
 		$this->assertSame( [ 2, 1 ], array_column( $ending, 'id' ) );
 	}
 
+	public function test_bookings_by_page_name_exclusive_and_leave_out_unbooked_pages(): void {
+		$booked = Screen\by_target(
+			[
+				$this->flight(
+					[
+						'id'     => 1,
+						'tier'   => 'exclusive',
+						'target' => '12',
+						'starts' => '2027-02-25',
+						'ends'   => '2027-03-05',
+					]
+				),
+				$this->flight(
+					[
+						'id'     => 2,
+						'tier'   => 'exclusive',
+						'target' => '12',
+						'starts' => '2027-03-01',
+						'ends'   => '2027-03-02',
+					]
+				),
+				$this->flight(
+					[
+						'id'     => 3,
+						'tier'   => 'paid',
+						'target' => 'any',
+						'starts' => '2027-04-01',
+						'ends'   => '2027-04-02',
+					]
+				),
+				$this->flight(
+					[
+						'id'     => 4,
+						'tier'   => 'paid',
+						'target' => '13',
+						'gate'   => 'unauthorized',
+					]
+				),
+				$this->flight(
+					[
+						'id'     => 5,
+						'target' => '14',
+					]
+				),
+				$this->flight(
+					[
+						'id'     => 6,
+						'tier'   => 'paid',
+						'target' => '15',
+						'starts' => '2027-06-01',
+						'ends'   => '2027-06-30',
+					]
+				),
+			],
+			'header',
+			self::TODAY,
+			3
+		);
+
+		$this->assertSame( [ 12, 'any' ], array_keys( $booked ) );
+		$this->assertSame(
+			[
+				[
+					'month'     => '2027-02',
+					'paid'      => 0,
+					'exclusive' => 1,
+				],
+				[
+					'month'     => '2027-03',
+					'paid'      => 0,
+					'exclusive' => 2,
+				],
+				[
+					'month'     => '2027-04',
+					'paid'      => 0,
+					'exclusive' => 0,
+				],
+			],
+			$booked[12]
+		);
+		$this->assertSame( [ 0, 0, 1 ], array_column( $booked['any'], 'paid' ) );
+		$this->assertSame( 'Unsold', Screen\booked_text( 0, 0 ) );
+		$this->assertSame( 'Exclusive, 2 paid flights', Screen\booked_text( 2, 1 ) );
+		$this->assertSame( '2 Exclusive (a conflict)', Screen\booked_text( 0, 2 ) );
+	}
+
 	public function test_months_count_booked_paid_and_exclusive_flights(): void {
 		$months = Screen\months(
 			[

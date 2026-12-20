@@ -104,6 +104,41 @@ test( 'the Zones screen lists each zone with its cover and the months ahead', as
 	// The booked flight counts; the one with no order can't run, so it doesn't.
 	await expect( footer.locator( `[data-month="${ shift( 3 ).slice( 0, 7 ) }"]` ) ).toContainText( '1 paid flight' );
 	await expect( page.locator( '[data-flight-zone-row="test-header"] [data-cover]' ) ).toHaveText( 'None' );
+
+	// The same months for each page with a booking.
+	await expect( page.locator( `[data-flight-booked="test-footer:any"] [data-month="${ shift( 3 ).slice( 0, 7 ) }"]` ) ).toContainText( '1 paid flight' );
+} );
+
+test( 'the Schedule panel warns, before saving, when another Exclusive has the zone, target and days', async ( { browser } ) => {
+	const creative = made.posts[ 0 ];
+	const meta = JSON.stringify( { flight_zone: 'test-footer', flight_target: 'any', flight_tier: 'exclusive', flight_weight: '1', flight_starts: shift( 20 ), flight_ends: shift( 25 ) } );
+	const taken = Number( wp( `post create --post_type=flight_placement --post_status=publish --post_title="Screens test Exclusive" --post_parent=${ creative } --meta_input='${ meta }' --porcelain` ).trim() );
+	made.posts.push( taken );
+
+	const page = await logIn( browser );
+	await page.goto( '/wp-admin/post-new.php?post_type=flight_placement' );
+	const check = page.locator( '#flight-booking-check' );
+	await expect( check ).toBeHidden();
+
+	await page.selectOption( '#flight_zone', 'test-footer' );
+	await page.selectOption( '#flight_target', 'any' );
+	await page.fill( '#flight_starts', shift( 22 ) );
+	await page.selectOption( '#flight_tier', 'paid' );
+	await expect( check ).toBeHidden();
+
+	await page.selectOption( '#flight_tier', 'exclusive' );
+	await expect( check ).toBeVisible();
+	await expect( check ).toContainText( `"Screens test Exclusive" (#${ taken })` );
+
+	// Days that miss it, or another zone, clear it.
+	await page.fill( '#flight_ends', shift( 23 ) );
+	await page.fill( '#flight_starts', shift( 26 ) );
+	await page.fill( '#flight_ends', shift( 30 ) );
+	await expect( check ).toBeHidden();
+	await page.fill( '#flight_starts', shift( 21 ) );
+	await expect( check ).toBeVisible();
+	await page.selectOption( '#flight_zone', 'test-header' );
+	await expect( check ).toBeHidden();
 } );
 
 test( 'Settings saves the label, and an empty label goes back to Sponsored', async ( { browser } ) => {

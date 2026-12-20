@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 338, 2026-12-20). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 340, 2026-12-20). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -146,7 +146,7 @@ A flight can show only when all of these hold: the flight is published, its crea
 
 ### Rules for records
 
-- **Problems are warnings, never blocks:** two Exclusive flights for the same zone and target, an end before a start, a creative with no link, link words that say nothing (“click here”), a placed zone with no live House flight, a flight whose zone has no style for its format, an edit to a flight or creative that is live or already has counts, a flight whose dates run outside its order’s term (it shows only within the term), and a change to a flight’s order once it has counts. Conflicts are also shown on the Flights list and the status line, not only on the edit screen. A creative that is missing a field its format needs, whose link is not a web address, or a custom one with nothing left to see, saves with a warning but never fills a zone or counts.
+- **Problems are warnings, never blocks:** two Exclusive flights for the same zone and target, an end before a start, a creative with no link, link words that say nothing (“click here”), a placed zone with no live House flight, a flight whose zone has no style for its format, an edit to a flight or creative that is live or already has counts, a flight whose dates run outside its order’s term (it shows only within the term), and a change to a flight’s order once it has counts. Conflicts are also shown on the Flights list and the status line, not only on the edit screen, and the Schedule panel warns of an Exclusive conflict as dates are picked, before saving. A creative that is missing a field its format needs, whose link is not a web address, or a custom one with nothing left to see, saves with a warning but never fills a zone or counts.
 - **One message per creative.** Different words for another zone are a second creative, so nothing ever rewrites or shortens your work. A changed message is a new creative, so each message keeps its own numbers.
 - **Flight doesn’t dictate links.** A web link is served exactly as entered, tracking tags and affiliate links included. The one safety rule: a link that isn’t a web address, such as a script address, is left out of what is served, your saved content is not changed, and the edit screen shows a warning naming it.
 - **House messages are creatives too,** filed under FreeWP itself at the House tier. One House flight with target Any covers every category, so a new category needs no upkeep.
@@ -326,7 +326,7 @@ Everything sits under one top-level **Flight** menu, not scattered across the de
 | Creatives | What is shown |
 | Sponsors | The organizations |
 | Orders | The commercial agreements |
-| Zones | Every registered zone: its label, where the theme places it, the formats it has a style for, its live flights, its House cover, its inventory (viewable impressions over the last 30 days for each target, counted from House messages too), what is unsold in the coming months, and a link that opens the inspector on a page that has it |
+| Zones | Every registered zone: its label, where the theme places it, the formats it has a style for, its live flights, its House cover, its inventory (viewable impressions over the last 30 days for each target, counted from House messages too), what is unsold in the coming months, the same months for each page with a booking (Exclusive named), and a link that opens the inspector on a page that has it |
 | Report | Totals and the CSV |
 | Settings | The label’s wording, the counting switch, the daily counting ceiling, preview link lifetime, which abilities are switched on, and whether removing Flight removes its data |
 
