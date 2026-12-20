@@ -13,6 +13,18 @@ stored on the visitor's device.
 Flight was built for [FreeWP](https://freewp.com), where it runs today, and is
 open source under the GPL, version 2 or later.
 
+**Why not an ad plugin?** Most WordPress ad plugins insert ad code into
+places they choose, and make cache-safe rotation and tracking paid add-ons.
+Flight is for selling sponsorships directly: zones sit wherever your theme
+puts them, even inside lists, pages stay fully cached, viewable impressions
+are counted without cookies, and orders, tiers, sponsor previews and a
+change log are built in. It doesn't serve ad-network code at all.
+
+![Flight's Overview in wp-admin, listing problems in plain words: a zone with no House cover, a flight whose order isn't Authorized, a creative whose link isn't a web address.](docs/images/overview-problems.png)
+
+Flight says what is wrong in plain words and never blocks a save: the
+Overview lists every problem, and each record repeats its own.
+
 ## How it fits together
 
 ```
