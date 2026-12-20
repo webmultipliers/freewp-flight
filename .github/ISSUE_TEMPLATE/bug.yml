@@ -1,0 +1,33 @@
+name: Bug report
+description: Something in Flight doesn't work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      placeholder: |
+        1. Create a flight in zone ...
+        2. Open ...
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Flight's status line
+      description: The output of `wp flight status`, or the status box on Flight > Overview. It names the versions of Flight, Blockstudio, WordPress and PHP.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: The theme, PHP notices from the log, screenshots.

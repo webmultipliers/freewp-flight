@@ -1,0 +1,22 @@
+name: Idea or improvement
+description: Something Flight could do, or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you need
+      description: The problem on your site, in your own words, before any solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you'd suggest
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Flight's ground rules
+      description: Flight keeps pages the same for every visitor, sets no cookies and loads no outside script. Ideas that need one of those are unlikely to land.
+      options:
+        - label: I've read the "Rules that break things" in AGENTS.md
