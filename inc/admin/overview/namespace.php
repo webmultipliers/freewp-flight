@@ -335,7 +335,7 @@ function problems(): array {
 		}
 	}
 	foreach ( Status\items( Status\facts() ) as $item ) {
-		if ( 'warning' === $item['state'] && in_array( $item['key'], [ 'manifest', 'data', 'blockstudio', 'meta_box', 'running' ], true ) ) {
+		if ( 'warning' === $item['state'] && in_array( $item['key'], [ 'manifest', 'data', 'blockstudio', 'running' ], true ) ) {
 			$found[] = [
 				'kind'    => 'site',
 				'id'      => 0,

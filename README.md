@@ -11,11 +11,10 @@ What it does and why: [`docs/spec.md`](docs/spec.md). How to change it:
 
 - WordPress 7.1 or later, PHP 8.2 or later
 - Blockstudio 7.7.15 or later (freewp-theme bundles it; the plugin works too)
-- Meta Box (the free plugin from WordPress.org)
 - A theme that places Flight's zones (freewp-theme)
 
-Without Blockstudio or Meta Box, Flight runs nothing and says so to
-administrators.
+Without Blockstudio, Flight runs nothing and says so to administrators.
+Flight needs no field plugin: the panels on flights and orders are its own.
 
 ## Install
 
@@ -52,7 +51,7 @@ npm run test:unit     # the deciding function (Node's test runner)
 SITE_URL=http://127.0.0.1:8080 WP_CLI="wp --path=/path/to/wordpress" npm test
 ```
 
-The browser checks need a WordPress site with Blockstudio, Meta Box, Flight
+The browser checks need a WordPress site with Blockstudio, Flight
 and the test theme (`tests/theme/flight-test`) active, and an `admin` user
 whose password is `admin` (or set `WP_USER` and `WP_PASS`). Serve it with
 PHP's built-in server:

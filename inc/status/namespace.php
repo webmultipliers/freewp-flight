@@ -55,7 +55,6 @@ function facts(): array {
 		'data_version'  => Upgrade\data_version(),
 		'upgrade_error' => Upgrade\last_error(),
 		'blockstudio'   => $found['blockstudio'],
-		'meta_box'      => $found['meta_box'],
 		'environment'   => wp_get_environment_type(),
 		'object_cache'    => (bool) wp_using_ext_object_cache(),
 		'zones'           => count( $zones ),
@@ -119,7 +118,6 @@ function items( array $facts ): array {
 	$problems = Dependencies\problems(
 		[
 			'blockstudio' => $facts['blockstudio'],
-			'meta_box'    => $facts['meta_box'],
 		]
 	);
 
@@ -137,13 +135,6 @@ function items( array $facts ): array {
 		'label' => __( 'Blockstudio', 'freewp-flight' ),
 		'state' => '' !== $facts['blockstudio'] && version_compare( $facts['blockstudio'], Dependencies\BLOCKSTUDIO_MIN, '>=' ) ? 'ok' : 'warning',
 		'text'  => '' !== $facts['blockstudio'] ? $facts['blockstudio'] : __( 'Missing', 'freewp-flight' ),
-	];
-
-	$items[] = [
-		'key'   => 'meta_box',
-		'label' => __( 'Meta Box', 'freewp-flight' ),
-		'state' => '' !== $facts['meta_box'] ? 'ok' : 'warning',
-		'text'  => '' !== $facts['meta_box'] ? $facts['meta_box'] : __( 'Missing', 'freewp-flight' ),
 	];
 
 	$items[] = [

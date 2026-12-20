@@ -215,7 +215,7 @@ function register(): void {
 			'show_in_nav_menus'  => false,
 			'show_tagcloud'      => false,
 			'show_in_quick_edit' => true,
-			// An order's sponsor is chosen in its Meta Box panel; a creative's in the block editor's own panel.
+			// An order's sponsor is chosen in its Order panel; a creative's in the block editor's own panel.
 			'meta_box_cb'        => false,
 			'show_admin_column'  => true,
 			'show_in_rest'       => true,

@@ -111,7 +111,7 @@ function register_abilities(): void {
 /**
  * What an ability's input changes on a flight: the post's own fields and the
  * meta values, only for the fields given. Integers are stored as text, as
- * the Meta Box panel stores them. Pure.
+ * the Schedule panel stores them. Pure.
  *
  * @param array<mixed> $input The ability's input.
  * @return array{post: array{post_title?: string, post_parent?: int}, meta: array<string, string>}

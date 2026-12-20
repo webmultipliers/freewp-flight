@@ -8,8 +8,8 @@
  * order that is every field but its status (amount, kind, currency,
  * payment, term, reference, sponsor, title, publishing status); its status
  * goes to the status log, with its reason. All are written from WordPress's
- * own meta, term and post hooks, so every path that saves (the Meta Box
- * panel, the abilities, WP-CLI) is logged the same way. A meta change is
+ * own meta, term and post hooks, so every path that saves (Flight's own
+ * panels, the abilities, WP-CLI) is logged the same way. A meta change is
  * logged only once it has been written: the value before is noted before
  * the write, and the row added after it, so a write that was stopped or
  * changed nothing leaves no row. Each entry is one post meta row; rows are
@@ -22,6 +22,7 @@
 
 namespace Freewp\Flight\Changes;
 
+use Freewp\Flight\Fields;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
@@ -389,8 +390,8 @@ function logged( int $post_id, string $key, string $to ): void {
  * @param int $post_id The order.
  */
 function posted_reason( int $post_id ): string {
-	$nonce = isset( $_POST['nonce_flight-order'] ) && is_string( $_POST['nonce_flight-order'] ) ? sanitize_text_field( wp_unslash( $_POST['nonce_flight-order'] ) ) : '';
-	if ( '' === $nonce || false === wp_verify_nonce( $nonce, 'rwmb-save-flight-order' ) || ! current_user_can( 'edit_post', $post_id ) ) {
+	$nonce = isset( $_POST[ Fields\ORDER_NONCE ] ) && is_string( $_POST[ Fields\ORDER_NONCE ] ) ? sanitize_text_field( wp_unslash( $_POST[ Fields\ORDER_NONCE ] ) ) : '';
+	if ( '' === $nonce || false === wp_verify_nonce( $nonce, Fields\ORDER_ACTION ) || ! current_user_can( 'edit_post', $post_id ) ) {
 		return '';
 	}
 	$posted = isset( $_POST[ REASON_FIELD ] ) && is_string( $_POST[ REASON_FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ REASON_FIELD ] ) ) : '';

@@ -62,21 +62,6 @@ test.afterAll( () => {
 	}
 } );
 
-/**
- * Picks a record in a field that loads its choices as they are searched.
- *
- * @param {import('@playwright/test').Page} page  The editor.
- * @param {string}                          field The field's ID.
- * @param {string}                          title The record's title, typed as a search.
- * @param {string}                          value The record's ID.
- */
-async function choose( page, field, title, value ) {
-	await page.locator( `#${ field } + .select2 .select2-selection` ).click();
-	await page.locator( '.select2-container--open .select2-search__field' ).fill( title );
-	await page.locator( '.select2-container--open .select2-results__option', { hasText: title } ).first().click();
-	await expect( page.locator( `#${ field }` ) ).toHaveValue( value );
-}
-
 test( 'the Flight menu lists Overview, Sponsors, Orders, Creatives, Flights, Zones, Report and Settings', async ( { browser } ) => {
 	const page = await logIn( browser );
 	await page.goto( '/wp-admin/admin.php?page=flight' );
@@ -96,15 +81,14 @@ test( 'a flight entered in its fields is saved exactly as chosen', async ( { bro
 	await expect( page.locator( '#flight_weight' ) ).toHaveValue( '' );
 
 	await page.fill( '#title', 'Kinsta in the header e2e' );
-	// The Creative and Order fields load their choices as they are searched,
-	// so none is ever left out of a long list.
-	await choose( page, 'flight_creative', 'Kinsta band e2e', message );
-	await choose( page, 'flight_order', 'Kinsta order e2e', order );
+	// The Creative and Order fields list every creative and order by title.
+	await expect( page.locator( `#flight_creative option[value="${ message }"]` ) ).toHaveText( `Kinsta band e2e, #${ message }` );
+	await page.selectOption( '#flight_creative', message );
+	await page.selectOption( '#flight_order', order );
 	await page.selectOption( '#flight_zone', 'test-header' );
 	await page.selectOption( '#flight_target', category );
 	await page.fill( '#flight_starts', '2026-01-01' );
 	await page.fill( '#flight_ends', '2099-12-31' );
-	await page.keyboard.press( 'Escape' );
 	await page.selectOption( '#flight_tier', 'paid' );
 	await page.fill( '#flight_weight', '3' );
 	await page.click( '#publish' );
@@ -146,6 +130,47 @@ test( 'a flight entered in its fields is saved exactly as chosen', async ( { bro
 	// The creative's row counts it.
 	await page.goto( '/wp-admin/edit.php?post_type=flight_creative' );
 	await expect( page.locator( `#post-${ message } .column-flight_flights` ) ).toHaveText( 'Live 1' );
+} );
+
+test( 'saving the panel keeps a value it no longer offers, and empties only what is emptied', async ( { browser } ) => {
+	// A zone the theme stopped registering, a target no zone aims at, a cap
+	// the browser's number field can't show: written from outside the panel.
+	const odd = flight( { flight_zone: 'retired-zone', flight_target: '999999', flight_starts: '2026-01-01', flight_ends: '2099-12-31', flight_tier: 'house', flight_weight: '2', flight_cap: 'lots', flight_goal: '5000' }, 'Odd values e2e', 'draft' );
+
+	const page = await logIn( browser );
+	await page.goto( `/wp-admin/post.php?post=${ odd }&action=edit` );
+	await expect( page.locator( '#flight_zone' ) ).toHaveValue( 'retired-zone' );
+	await expect( page.locator( '#flight_zone option:checked' ) ).toContainText( 'not registered by the theme' );
+	await expect( page.locator( '#flight_target' ) ).toHaveValue( '999999' );
+	await expect( page.locator( '#flight_cap' ) ).toHaveAttribute( 'type', 'text' );
+	await expect( page.locator( '#flight_cap' ) ).toHaveValue( 'lots' );
+	await expect( page.locator( '#flight_starts' ) ).toHaveAttribute( 'type', 'date' );
+	await expect( page.locator( '#flight_creative' ) ).toHaveValue( message );
+
+	// Change one field and empty another; everything else is saved as it was.
+	await page.fill( '#flight_weight', '4' );
+	await page.fill( '#flight_goal', '' );
+	await page.click( '#save-post' );
+	await expect( page.locator( '#message' ) ).toContainText( 'draft updated' );
+
+	const meta = JSON.parse( wp( `post meta list ${ odd } --keys=flight_order,flight_zone,flight_target,flight_starts,flight_ends,flight_tier,flight_weight,flight_cap,flight_goal --format=json` ) );
+	expect( Object.fromEntries( meta.map( ( row ) => [ row.meta_key, row.meta_value ] ) ) ).toEqual( {
+		flight_order: order,
+		flight_zone: 'retired-zone',
+		flight_target: '999999',
+		flight_starts: '2026-01-01',
+		flight_ends: '2099-12-31',
+		flight_tier: 'house',
+		flight_weight: '4',
+		flight_cap: 'lots',
+	} );
+	expect( id( wp( `post get ${ odd } --field=post_parent` ) ) ).toBe( message );
+
+	// Choosing no creative takes the parent away; nothing picks one for it.
+	await page.selectOption( '#flight_creative', '' );
+	await page.click( '#save-post' );
+	await expect( page.locator( '#message' ) ).toContainText( 'draft updated' );
+	expect( id( wp( `post get ${ odd } --field=post_parent` ) ) ).toBe( '0' );
 } );
 
 test( 'two Exclusive flights on the same zone, target and dates are flagged, not stopped', async ( { browser } ) => {

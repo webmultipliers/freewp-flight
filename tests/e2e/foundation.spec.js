@@ -7,11 +7,6 @@ test.describe.configure( { mode: 'serial' } );
 
 test.afterEach( closeAdmins );
 
-test.afterAll( () => {
-	// Leave the site as the next file expects it: everything on.
-	wp( 'plugin activate meta-box' );
-} );
-
 test( 'the post-deploy command upgrades stored data and reports success', () => {
 	const out = wp( 'flight deploy' );
 	expect( out ).toContain( 'Flight is deployed.' );
@@ -46,7 +41,7 @@ test( 'the Flight screen shows the status line', async ( { browser } ) => {
 
 	await expect( page.getByRole( 'heading', { level: 1, name: 'Flight' } ) ).toBeVisible();
 	const status = page.locator( '#flight-status' );
-	for ( const key of [ 'version', 'data', 'blockstudio', 'meta_box', 'running', 'environment', 'object_cache' ] ) {
+	for ( const key of [ 'version', 'data', 'blockstudio', 'running', 'environment', 'object_cache' ] ) {
 		await expect( status.locator( `[data-flight-status="${ key }"]` ) ).toHaveCount( 1 );
 	}
 	await expect( status.locator( '[data-flight-status="running"]' ) ).toHaveAttribute( 'data-state', 'ok' );
@@ -57,29 +52,21 @@ test( 'the Flight screen shows the status line', async ( { browser } ) => {
 	await expect( page.locator( '#adminmenu a.menu-top', { hasText: 'Flight' } ) ).toHaveCount( 1 );
 } );
 
-test( 'without Meta Box, administrators are told and the deploy command fails', async ( { browser } ) => {
-	wp( 'plugin deactivate meta-box' );
-
-	let failed = false;
-	try {
-		wp( 'flight deploy' );
-	} catch ( error ) {
-		failed = true;
-		expect( String( error.stderr ) ).toContain( 'Flight is not running' );
-	}
-	expect( failed ).toBe( true );
+test( 'Flight needs no field plugin: its own panels are on flights and orders', async ( { browser } ) => {
+	// This site has no Meta Box, as Flight no longer uses it.
+	expect( () => wp( 'plugin is-installed meta-box' ) ).toThrow();
+	expect( wp( `eval 'echo defined( "RWMB_VER" ) ? "yes" : "no";'` ).trim() ).toBe( 'no' );
 
 	const page = await logIn( browser );
-	await page.goto( '/wp-admin/' );
-	const notice = page.locator( '.notice-error', { hasText: 'FreeWP Flight is not running' } );
-	await expect( notice ).toBeVisible();
-	await expect( notice ).toContainText( 'Meta Box is missing' );
-
 	await page.goto( '/wp-admin/admin.php?page=flight' );
-	await expect( page.locator( '[data-flight-status="meta_box"]' ) ).toHaveAttribute( 'data-state', 'warning' );
-	await expect( page.locator( '[data-flight-status="running"]' ) ).toHaveAttribute( 'data-state', 'warning' );
+	await expect( page.locator( '[data-flight-status="meta_box"]' ) ).toHaveCount( 0 );
+	await expect( page.locator( '[data-flight-status="running"]' ) ).toHaveAttribute( 'data-state', 'ok' );
 
-	wp( 'plugin activate meta-box' );
+	await page.goto( '/wp-admin/post-new.php?post_type=flight_placement' );
+	await expect( page.locator( '#flight-schedule' ) ).toContainText( 'Schedule' );
+	await expect( page.locator( '#flight-schedule select#flight_zone' ) ).toHaveCount( 1 );
+	await page.goto( '/wp-admin/post-new.php?post_type=flight_order' );
+	await expect( page.locator( '#flight-order select#flight_order_status' ) ).toHaveCount( 1 );
 } );
 
 test( 'signed-out visitors can not open the Flight screen', async ( { page } ) => {

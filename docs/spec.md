@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 313, 2026-12-19). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 314, 2026-12-20). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -38,10 +38,9 @@ Auctions, ad networks, targeting by person, cookies or anything else stored on a
 | WordPress | 7.1 or later | What freewp.com runs. The block editor is the creative’s canvas, and the Abilities API is in core |
 | PHP | 8.2 or later | Same floor as the theme |
 | Blockstudio | 7.7.15 or later | The zone block, the format blocks, the counting addresses and the scheduled jobs are built with it. Flight uses the copy the theme bundles, or the Blockstudio plugin, and never bundles a second copy |
-| Meta Box | The version on the site | The field panels on flights and sponsors. Every value is stored as ordinary post or term meta, so reading and serving never depend on it |
 | A theme that places zones | `freewp-theme`, the release that adds them | Without placed zones Flight has nowhere to show anything |
 
-Without Blockstudio or Meta Box, Flight does nothing and says why in wp-admin. With Flight switched off or absent, the theme’s pages are unchanged: the zone tag renders nothing and raises no notice. With no zones registered, Flight builds an empty manifest, loads no script and says so on its status line.
+Flight needs no field plugin: the panels on flights and orders are its own, drawn with WordPress’s meta box API, and every value is stored as ordinary post or term meta. Without Blockstudio, Flight does nothing and says why in wp-admin. With Flight switched off or absent, the theme’s pages are unchanged: the zone tag renders nothing and raises no notice. With no zones registered, Flight builds an empty manifest, loads no script and says so on its status line.
 
 ### Used when present
 
@@ -109,7 +108,7 @@ One sponsor can return for a second term or run two messages without being enter
 
 An order is the commercial agreement behind delivery: it authorizes one or more flights and holds their budget or assigned value. A sponsor owns its creatives (what to show) and its orders (what authorizes and funds showing it). A flight keeps its creative as its parent and links to one order. Orders link to flights, not creatives, so a creative swapped mid-term or a make-good extension rolls up into the same order, and a returning sponsor can reuse a creative under a new order.
 
-An order is a private record under the Flight menu, with its fields in a Meta Box panel, saved as ordinary post meta.
+An order is a private record under the Flight menu, with its fields in Flight’s own Order panel, saved as ordinary post meta.
 
 | Field | Meaning |
 | --- | --- |
@@ -414,7 +413,7 @@ Checked against Blockstudio 7.7.15’s docs and source.
 | Record types | Registered by Flight’s own bootstrap on `init`: the sponsor term and the creative, flight and order post types, all private | Not in Blockstudio’s `init.php` files, which run too late |
 | Blocks | `Blockstudio\Build::init()` pointing at Flight’s own folder, called on a hook once Blockstudio exists | Block and ability names start `freewp-flight/` |
 | Creative edit screen | The block editor canvas, started from a block template, limited to the format blocks and the custom canvas blocks | The content is what is served |
-| Flight and sponsor fields | Meta Box field panels: zone, target, dates, tier, weight, cap and goal on a flight; website on a sponsor; kind, amount, currency, status, payment state, due date, term and reference on an order | Stored as ordinary post and term meta. Zone and target choices are filled from the registered zones and the site’s categories. A flight is linked to its creative as its parent |
+| Flight and sponsor fields | Flight’s own field panels (WordPress’s meta box API, no field plugin): zone, target, dates, tier, weight, cap and goal on a flight; website on a sponsor; kind, amount, currency, status, payment state, due date, term and reference on an order | Stored as ordinary post and term meta. Zone and target choices are filled from the registered zones and the site’s categories. A flight is linked to its creative as its parent. A saved value a panel no longer offers (a zone the theme dropped, a deleted category) stays chosen, so saving never drops it |
 | Lists in wp-admin | WordPress’s own list screens under one Flight menu, with a sortable column for every key field | DataViews where a screen clearly gains from it |
 | Zone block | `freewp-flight/zone`, with its script beside it | Blockstudio adds a block’s assets only to pages that render it |
 | Counting and preview addresses | Blockstudio `rpc.php`, two open functions: `count`, which takes the kind, and `read`, which answers a preview link | Open functions need no token, so a beacon works from a cached page. The script posts straight to the address and never uses Blockstudio’s own helper, which a browser can drop when a click leaves the page. Blockstudio adds a very small inline script to every page once any block has such a function |
@@ -498,7 +497,7 @@ Flight is built as a series of small pull requests. Each one is a changelog entr
 | # | Pull request | Repository | You can stop here with |
 | --- | --- | --- | --- |
 | 1 | Foundation: plugin skeleton, standards and checks, `AGENTS.md`, the test theme, dependency notices, the upgrade routine, the status line | Flight | A plugin that activates cleanly and does nothing |
-| 2 | Records: sponsor term, creative and flight post types, Meta Box fields, the Flight menu, list columns, the privacy checks, warnings | Flight | A schedule you can enter and audit |
+| 2 | Records: sponsor term, creative and flight post types, field panels, the Flight menu, list columns, the privacy checks, warnings | Flight | A schedule you can enter and audit |
 | 2b | Orders: the order record and its fields, the flight’s order link, the Orders list, their warnings | Flight | Orders you can enter and link to flights |
 | 3 | Standard creative: the text ad format block, the block template, the standard-or-custom rule, field limits | Flight | Creatives you can write and preview in the editor |
 | 4 | Delivery: the deciding function, the manifest, the zone block and its script, the order gates | Flight | A zone filled on the test theme |

@@ -3,6 +3,19 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.19.0
+
+Flight no longer needs Meta Box. Vinny's call, 2026-12-20: Flight should run on WordPress and Blockstudio alone.
+
+- **Flight draws its own field panels.** The Schedule panel on a flight and the Order panel on an order were drawn by the Meta Box plugin. Flight now draws them itself with WordPress's meta box API: the same fields, in the same order, with the same names. Dates use the browser's own date field, which saves `2026-01-01` as before. The Creative and Order choosers are plain dropdowns listing every creative and order by title, with its ID and, when it isn't published, its status.
+- **Nothing stored moves.** Meta Box only drew the panels; every value was already plain post meta, the flight's parent, or the order's sponsor term, read without Meta Box. No upgrade step.
+- **Saving never drops a value nobody touched.** A saved zone the theme no longer registers, a target no zone aims at, or a creative that was trashed stays chosen and is kept, where Meta Box's dropdown would have emptied it on the next save. A date or number the browser's own field can't show is shown as text, so it is kept too. An order filed under several sponsors (only possible from outside the panel) stays as filed unless one is chosen.
+- **Meta Box is no longer a dependency.** Flight no longer stops without it, the status line has no Meta Box row, and CI no longer installs it. Keep Meta Box active on freewp.com: the theme's offer and vendor screens use it.
+
+Checked: `composer check` (new `FieldsTest` for what a panel keeps and writes), and the browser checks on a site with no Meta Box: a flight and an order entered in the panels are saved exactly as chosen, the status change reason still reaches the status log, and Flight runs with no Meta Box installed.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.18.13
 
 Abilities that check what they are given and say exactly what they saved. From the outside code review of 0.17.1 (item 23).

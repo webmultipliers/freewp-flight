@@ -2,12 +2,13 @@
 /**
  * What Flight needs to run, and saying so when it is missing.
  *
- * Flight builds its blocks with Blockstudio and its field panels with Meta
- * Box. Blockstudio usually arrives with the theme, which loads after
- * plugins, so nothing here is checked while plugins load: the checks run
- * on hooks that fire once the theme is in.
+ * Flight builds its blocks with Blockstudio. Its field panels are its own,
+ * drawn with WordPress's meta box API, so no other plugin is needed.
+ * Blockstudio usually arrives with the theme, which loads after plugins, so
+ * nothing here is checked while plugins load: the checks run on hooks that
+ * fire once the theme is in.
  *
- * Without either, Flight shows nothing anywhere and says why in wp-admin.
+ * Without it, Flight shows nothing anywhere and says why in wp-admin.
  * WordPress and PHP versions are enforced by the plugin header.
  *
  * @package freewp-flight
@@ -31,12 +32,11 @@ function bootstrap(): void {
  * The versions of what Flight depends on, as installed now. An empty string
  * means it is missing.
  *
- * @return array{blockstudio: string, meta_box: string}
+ * @return array{blockstudio: string}
  */
 function found(): array {
 	return [
 		'blockstudio' => version_of( 'BLOCKSTUDIO_VERSION' ),
-		'meta_box'    => version_of( 'RWMB_VER' ),
 	];
 }
 
@@ -56,7 +56,7 @@ function version_of( string $constant ): string {
  * Why Flight can't run with these versions: one sentence per problem, none
  * when it can.
  *
- * @param array{blockstudio: string, meta_box: string} $versions Installed versions, empty when missing.
+ * @param array{blockstudio: string} $versions Installed versions, empty when missing.
  * @return list<string>
  */
 function problems( array $versions ): array {
@@ -75,10 +75,6 @@ function problems( array $versions ): array {
 			$versions['blockstudio'],
 			BLOCKSTUDIO_MIN
 		);
-	}
-
-	if ( '' === $versions['meta_box'] ) {
-		$problems[] = __( 'Meta Box is missing. Flight uses it for the fields on flights and sponsors.', 'freewp-flight' );
 	}
 
 	return $problems;
