@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 319, 2026-12-20). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 332, 2026-12-20). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -12,7 +12,8 @@ A page only knows that a zone is there. Flight’s script does the rest in the b
 
 - **Flight (the plugin) owns:** the records, the rules, the manifest, the zone block and its script, the counting, sponsor previews, the inspector, the admin area, the abilities and the report.
 - **The theme owns:** where zones sit, how a sponsored message looks, and what the site says about sponsorship.
-- **Status:** final. Every decision is made except the founding categories and price, which don’t affect the build. The build starts on your go, as a series of small pull requests.
+- **Status:** built and running on freewp.com, released in small versions. Every decision is made except the founding categories and price, which don’t affect the build.
+- **Open source.** Flight is GPL-2.0-or-later and published as GitHub release zips, which a site installs and updates by hand: Flight has no updater of its own. Any theme can register and place zones; freewp-theme is the first.
 
 ### Principles
 
@@ -37,8 +38,8 @@ Auctions, ad networks, targeting by person, cookies or anything else stored on a
 | --- | --- | --- |
 | WordPress | 7.1 or later | What freewp.com runs. The block editor is the creative’s canvas, and the Abilities API is in core |
 | PHP | 8.2 or later | Same floor as the theme |
-| Blockstudio | 7.7.15 or later | The zone block, the format blocks, the counting addresses and the scheduled jobs are built with it. Flight uses the copy the theme bundles, or the Blockstudio plugin, and never bundles a second copy |
-| A theme that places zones | `freewp-theme`, the release that adds them | Without placed zones Flight has nowhere to show anything |
+| Blockstudio | 7.7.15 or later | The zone block, the format blocks, the counting addresses and the scheduled jobs are built with it. Other sites install the free Blockstudio plugin; freewp.com uses the copy its theme bundles. Flight never bundles a copy of its own |
+| A theme that places zones | Any theme that registers zones on `freewp_flight_zones` and places the zone block; on freewp.com, `freewp-theme` | Without placed zones Flight has nowhere to show anything |
 
 Flight needs no field plugin: the panels on flights and orders are its own, drawn with WordPress’s meta box API, and every value is stored as ordinary post or term meta. Without Blockstudio, Flight does nothing and says why in wp-admin. With Flight switched off or absent, the theme’s pages are unchanged: the zone tag renders nothing and raises no notice. With no zones registered, Flight builds an empty manifest, loads no script and says so on its status line.
 
@@ -426,6 +427,7 @@ Checked against Blockstudio 7.7.15’s docs and source.
 ### Deploys and upgrades
 
 - **Merges to `main` deploy to the site automatically,** and each release is also cut as a tagged version. A merge reaches sponsors at once, so every merge must be safe to ship.
+- **Other sites update by hand.** They upload each new release zip; WordPress replaces the old version and the upgrade steps run on the next wp-admin visit or `wp flight deploy`. The plugin header’s Update URI keeps WordPress from offering a WordPress.org plugin of the same name in Flight’s place. Flight has no updater of its own.
 - **Every pull request lists the plain `wp` commands to run after it deploys.** Flight provides one command that runs any upgrade steps and rebuilds the manifest.
 - **Upgrades never rely on activation,** which a deploy doesn’t trigger. Flight stores its data version and runs upgrade steps once, from that command, wp-admin or cron, never on a visitor’s request.
 - **Table changes only add.** No column is renamed or removed, so the previous version still runs after a rollback.
