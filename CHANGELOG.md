@@ -3,6 +3,18 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.22.0
+
+A flight stops at its goal. From the hardening plan Vinny approved on 2026-12-20: the goal field was stored and only reported, so a flight sold as a number of impressions ran on past it.
+
+- **Reaching the goal takes a flight out.** A flight with a goal leaves the manifest once its served impressions, over its whole life, reach the goal. It happens at the next rebuild: the hourly one, or any save, so a flight may run up to an hour past its goal. A flight with no goal runs to its end date as before. The Paid or House flights under it fill the zone in its place.
+- **It says so everywhere.** The flight's edit screen, the Flights list's Problems column and the Overview list "Its goal of N served impressions is reached"; raise the goal to run it on, or end it. The inspector and the `explain-decision` ability give the reason `goal`.
+- **Nothing stored changes.** The goal is the same `flight_goal` field; only its help text now says what it does. Goals count served impressions, as the order report already did. Counting runs only on production, so elsewhere a goal is never reached.
+
+Checked: `composer check` (new tests for `Manifest\reached()` and the `goal` verdict), and a browser check that a flight whose served count meets its goal leaves the manifest and comes back when the goal is raised.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.21.0
 
 Clearer warnings, and a guide to running Flight. From the hardening plan Vinny approved on 2026-12-20: problems stay warnings and nothing here changes what shows.

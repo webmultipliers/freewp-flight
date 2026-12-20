@@ -19,7 +19,7 @@ function register_abilities(): void {
 	Abilities\register(
 		'explain-decision',
 		__( 'Explain a zone\'s decision', 'freewp-flight' ),
-		__( 'For a zone, a target (a term ID, or "any") and a time (Y-m-d or Y-m-d H:i in the site\'s time zone; empty for now): every flight considered and why it is in or out (zone, target, invalid, not-started, ended, lower-tier, any-target, in), the winning tier, the pool the draw is made from with each one\'s share in percent, and the flights the manifest leaves out at that time with why (draft, creative, order, target, tier, weight, dates, ended, later, kind, format, sponsor). The same rules visitors\' pages and the inspector use.', 'freewp-flight' ),
+		__( 'For a zone, a target (a term ID, or "any") and a time (Y-m-d or Y-m-d H:i in the site\'s time zone; empty for now): every flight considered and why it is in or out (zone, target, invalid, not-started, ended, lower-tier, any-target, in), the winning tier, the pool the draw is made from with each one\'s share in percent, and the flights the manifest leaves out at that time with why (draft, creative, order, target, tier, weight, dates, ended, later, goal, kind, format, sponsor). The same rules visitors\' pages and the inspector use.', 'freewp-flight' ),
 		[
 			'type'       => 'object',
 			'properties' => [

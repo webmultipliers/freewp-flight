@@ -1,6 +1,6 @@
 <?php
 /**
- * The flights and targets one request's list checks run against, read once
+ * The flights, targets and goals one request's list checks run against, read once
  * however many rows ask.
  *
  * @package freewp-flight
@@ -8,6 +8,7 @@
 
 namespace Freewp\Flight\Lists;
 
+use Freewp\Flight\Manifest;
 use Freewp\Flight\Schedule;
 
 /**
@@ -18,20 +19,23 @@ final class Context {
 	/**
 	 * What was read, or null before the first read.
 	 *
-	 * @var array{flights: list<flight_array>, targets: array<int, string>}|null
+	 * @var array{flights: list<flight_array>, targets: array<int, string>, reached: array<int, true>, goals: array<int, int>}|null
 	 */
 	private static ?array $context = null;
 
 	/**
-	 * The flights and targets, read on first use.
+	 * The flights, targets, goals and the goals reached, read on first use.
 	 *
-	 * @return array{flights: list<flight_array>, targets: array<int, string>}
+	 * @return array{flights: list<flight_array>, targets: array<int, string>, reached: array<int, true>, goals: array<int, int>}
 	 */
 	public static function get(): array {
 		if ( null === self::$context ) {
+			$flights       = Schedule\load();
 			self::$context = [
-				'flights' => Schedule\load(),
+				'flights' => $flights,
 				'targets' => Schedule\targets(),
+				'reached' => Manifest\goals_reached( $flights ),
+				'goals'   => Manifest\goals( $flights ),
 			];
 		}
 

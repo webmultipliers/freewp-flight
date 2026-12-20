@@ -189,6 +189,23 @@ final class ManifestTest extends TestCase {
 		$this->assertSame( '', $this->verdict( [ 'target' => 'any' ] ) );
 	}
 
+	public function test_a_flight_whose_goal_is_reached_leaves_the_manifest(): void {
+		$this->assertSame( [], Manifest\reached( [], [ 412 => 9000 ] ), 'No goal, never reached.' );
+		$this->assertSame( [], Manifest\reached( [ 412 => 0 ], [ 412 => 9000 ] ) );
+		$this->assertSame( [], Manifest\reached( [ 412 => 5000 ], [ 412 => 4999 ] ) );
+		$this->assertSame( [], Manifest\reached( [ 412 => 5000 ], [] ), 'Nothing served yet.' );
+		$this->assertSame( [ 412 => true ], Manifest\reached( [ 412 => 5000 ], [ 412 => 5000 ] ) );
+		$this->assertSame( [ 412 => true ], Manifest\reached( [ 412 => 5000, 413 => 100 ], [ 412 => 7000, 413 => 99 ] ) );
+
+		$flight  = $this->flight();
+		$reached = [ $flight['id'] => true ];
+		$at      = $this->at( '2027-02-10 12:00:00' );
+		$this->assertSame( 'goal', Manifest\verdict( $flight, $this->creative(), self::ZONES, self::TARGETS, $this->new_york(), $at, $reached ) );
+		$this->assertSame( 'ended', Manifest\verdict( $flight, $this->creative(), self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-03-01 00:00:00' ), $reached ), 'An ended flight says ended.' );
+		$this->assertSame( [], Manifest\entries( [ $flight ], [ 381 => $this->creative() ], self::ZONES, self::TARGETS, $this->new_york(), $at, $reached ) );
+		$this->assertCount( 1, Manifest\entries( [ $flight ], [ 381 => $this->creative() ], self::ZONES, self::TARGETS, $this->new_york(), $at, [ 999 => true ] ) );
+	}
+
 	public function test_it_lists_what_is_live_or_starts_within_three_hours(): void {
 		$this->assertSame( 'later', $this->verdict( [], '2027-01-31 20:59:59' ) );
 		$this->assertSame( '', $this->verdict( [], '2027-01-31 21:00:00' ), 'Three hours before its first second.' );

@@ -15,6 +15,7 @@ namespace Freewp\Flight\Lists;
 use Freewp\Flight\Changes;
 use Freewp\Flight\Creative;
 use Freewp\Flight\Fields;
+use Freewp\Flight\Manifest;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Preview;
 use Freewp\Flight\Records;
@@ -45,9 +46,10 @@ function bootstrap(): void {
 }
 
 /**
- * The flights and targets this request's checks run against, read once.
+ * The flights, targets and goals this request's checks run against, read
+ * once.
  *
- * @return array{flights: list<flight_array>, targets: array<int, string>}
+ * @return array{flights: list<flight_array>, targets: array<int, string>, reached: array<int, true>, goals: array<int, int>}
  */
 function context(): array {
 	return Context::get();
@@ -64,9 +66,13 @@ function flight_problems( int $post_id ): array {
 	if ( ! $post instanceof \WP_Post ) {
 		return [];
 	}
-	$context = context();
+	$context  = context();
+	$problems = Schedule\problems( Schedule\from_post( $post ), $context['flights'], Zones\all(), $context['targets'] );
+	if ( isset( $context['reached'][ $post->ID ] ) ) {
+		$problems[] = Manifest\goal_problem( $context['goals'][ $post->ID ] ?? 0 );
+	}
 
-	return Schedule\problems( Schedule\from_post( $post ), $context['flights'], Zones\all(), $context['targets'] );
+	return $problems;
 }
 
 /**

@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 335, 2026-12-20). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 338, 2026-12-20). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -103,7 +103,7 @@ One sponsor can return for a second term or run two messages without being enter
 | Tier | Exclusive, Paid or House |
 | Weight | Its share among flights of the same tier, zone and target. It is relative: two flights at 1 take turns evenly, one flight at 1 always shows |
 | Frequency cap | Stored on the flight and not enforced. It is on hold, because enforcing it beyond one page view needs storage on the reader’s device, which needs consent |
-| Goal | A number of impressions to deliver. Stored now, used when pacing is built |
+| Goal | A number of served impressions to deliver. Once the flight has served that many it leaves the manifest at the next rebuild (within the hour) and is listed as a problem; empty runs to the end date. Even pacing toward it comes later |
 
 ### Orders
 
@@ -542,7 +542,7 @@ Each of these is a test in the pull request named, not an assumption. Where ther
 
 Built after the plan above, when a sponsor needs one of them.
 
-- **Impression goals with even pacing:** what is still owed, less what the days left should deliver, checked hourly, the Ethical Ad Server’s method.
+- **Even pacing toward a goal:** what is still owed, less what the days left should deliver, checked hourly, the Ethical Ad Server’s method. Stopping at the goal is built; pacing waits until a sponsor buys a fixed number of impressions.
 - **Sponsor accounts:** a user account for a sponsor with read access to the numbers of one or more sponsors.
 - **Competitor separation:** two sponsors marked as competitors never share a page, as Google’s exclusion labels do.
 - **Time in view, and days and hours** on a flight.
