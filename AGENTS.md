@@ -66,7 +66,7 @@ them; Flight owns everything else.
 | Change the status line (wp-admin and `wp flight status`) | `inc/status/namespace.php` | `tests/php/StatusTest.php` |
 | Change what Flight needs | `inc/dependencies/namespace.php` | the versions in `.github/workflows/ci.yml` |
 | Change the text Flight suggests for the privacy policy | `inc/privacy/namespace.php` | It must match what `inc/counting/` really does |
-| Change the post-deploy command | `inc/cli/class-command.php` | README, After a deploy |
+| Change the post-deploy command | `inc/cli/class-command.php` | README, Commands |
 | Change what a browser test site has | `tests/theme/flight-test/` | `tests/e2e/` |
 
 ## Rules that break things
