@@ -81,13 +81,13 @@ final class PreviewTest extends TestCase {
 				'kind'   => 'standard',
 				'format' => 'text',
 				'fields' => [
-					'sponsored' => 'Kinsta',
+					'sponsored' => 'Northwind',
 					'desc'      => '',
 					'ctatext'   => 'Try it',
 					'url'       => 'javascript:alert(1)',
 				],
 			],
-			'Kinsta',
+			'Northwind',
 			[
 				[
 					'zone'   => 'category-header',
@@ -100,7 +100,7 @@ final class PreviewTest extends TestCase {
 		$this->assertTrue( $answer['ok'] );
 		$this->assertSame(
 			[
-				'sponsored' => 'Kinsta',
+				'sponsored' => 'Northwind',
 				'ctatext'   => 'Try it',
 			],
 			$answer['fields']

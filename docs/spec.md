@@ -276,7 +276,7 @@ The browser’s name isn’t used, because it isn’t reliably there behind the 
 - **Reporting is for administrators only.** The Report screen shows totals by sponsor, creative, zone, target and dates, with served and viewable impressions, viewable rate, clicks, click rate and the filtered counts, and exports a CSV you can send a sponsor. Anything meant for a sponsor uses the zone’s plain name (“Category page header”), never flight, tier or weight.
 - **Sponsors have no access of their own yet.** Later, a sponsor gets a user account with access to one or more sponsors’ numbers.
 - **The status line** in wp-admin shows whether the manifest is healthy and when it was last built, whether counting is on, whether a persistent object cache is in use and which limits are off without it.
-- **Fathom is a second count.** Flight announces each click as a page event; the theme’s Fathom listener turns it into one event named `Sponsor: <sponsor> <zone>`, for example `Sponsor: kinsta category-header`. An event can never be renamed once it fires.
+- **Fathom is a second count.** Flight announces each click as a page event; the theme’s Fathom listener turns it into one event named `Sponsor: <sponsor> <zone>`, for example `Sponsor: northwind category-header`. An event can never be renamed once it fires.
 
 ### Order reporting
 
@@ -624,14 +624,14 @@ A theme’s override reads what to print from freewp\_flight\_zone( slug, target
       "tier": "exclusive",
       "weight": 1,
       "creative": 381,
-      "sponsor": "kinsta",
-      "name": "Kinsta",
+      "sponsor": "northwind",
+      "name": "Northwind",
       "format": "text",
       "fields": {
-        "sponsored": "Kinsta",
+        "sponsored": "Northwind",
         "desc": "Managed WordPress hosting with a free first month.",
-        "ctatext": "Try Kinsta free",
-        "url": "https://kinsta.com/"
+        "ctatext": "Try Northwind free",
+        "url": "https://northwind.example/"
       }
     }
   ]

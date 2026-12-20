@@ -32,15 +32,15 @@ function flight( meta, title, status = 'publish' ) {
 test.beforeAll( () => {
 	wp( 'flight deploy' );
 	category = id( wp( 'term create category "Hosting e2e" --porcelain' ) );
-	sponsor = id( wp( 'term create flight_brand "Kinsta e2e" --porcelain' ) );
+	sponsor = id( wp( 'term create flight_brand "Northwind e2e" --porcelain' ) );
 	spare = id( wp( 'term create flight_brand "Unused e2e" --porcelain' ) );
 	made.terms.push( [ 'category', category ], [ 'flight_brand', sponsor ], [ 'flight_brand', spare ] );
-	message = id( wp( 'post create --post_type=flight_creative --post_status=publish --post_title="Kinsta band e2e" --porcelain' ) );
+	message = id( wp( 'post create --post_type=flight_creative --post_status=publish --post_title="Northwind band e2e" --porcelain' ) );
 	made.messages.push( message );
 	wp( `post term set ${ message } flight_brand ${ sponsor } --by=id` );
 	// Paid and Exclusive flights show only under an Authorized order of their sponsor.
 	const terms = JSON.stringify( { flight_order_kind: 'paid', flight_order_amount: '75000', flight_order_currency: 'USD', flight_order_status: 'authorized', flight_order_payment: 'unpaid', flight_order_starts: '2026-01-01', flight_order_ends: '2099-12-31' } );
-	order = id( wp( `post create --post_type=flight_order --post_status=publish --post_title="Kinsta order e2e" --meta_input='${ terms }' --porcelain` ) );
+	order = id( wp( `post create --post_type=flight_order --post_status=publish --post_title="Northwind order e2e" --meta_input='${ terms }' --porcelain` ) );
 	made.orders.push( order );
 	wp( `post term set ${ order } flight_brand ${ sponsor } --by=id` );
 } );
@@ -80,9 +80,9 @@ test( 'a flight entered in its fields is saved exactly as chosen', async ( { bro
 	await expect( page.locator( '#flight_tier' ) ).toHaveValue( '' );
 	await expect( page.locator( '#flight_weight' ) ).toHaveValue( '' );
 
-	await page.fill( '#title', 'Kinsta in the header e2e' );
+	await page.fill( '#title', 'Northwind in the header e2e' );
 	// The Creative and Order fields list every creative and order by title.
-	await expect( page.locator( `#flight_creative option[value="${ message }"]` ) ).toHaveText( `Kinsta band e2e, #${ message }` );
+	await expect( page.locator( `#flight_creative option[value="${ message }"]` ) ).toHaveText( `Northwind band e2e, #${ message }` );
 	await page.selectOption( '#flight_creative', message );
 	await page.selectOption( '#flight_order', order );
 	await page.selectOption( '#flight_zone', 'test-header' );
@@ -114,9 +114,9 @@ test( 'a flight entered in its fields is saved exactly as chosen', async ( { bro
 	// The list shows every key field.
 	await page.goto( '/wp-admin/edit.php?post_type=flight_placement' );
 	const row = page.locator( `#post-${ flightId }` );
-	await expect( row.locator( '.column-flight_sponsor' ) ).toHaveText( 'Kinsta e2e' );
-	await expect( row.locator( '.column-flight_creative' ) ).toHaveText( 'Kinsta band e2e' );
-	await expect( row.locator( '.column-flight_order' ) ).toHaveText( 'Kinsta order e2e' );
+	await expect( row.locator( '.column-flight_sponsor' ) ).toHaveText( 'Northwind e2e' );
+	await expect( row.locator( '.column-flight_creative' ) ).toHaveText( 'Northwind band e2e' );
+	await expect( row.locator( '.column-flight_order' ) ).toHaveText( 'Northwind order e2e' );
 	await expect( row.locator( '.column-flight_zone' ) ).toHaveText( 'Test header' );
 	await expect( row.locator( '.column-flight_target' ) ).toHaveText( 'Hosting e2e (Category)' );
 	await expect( row.locator( '.column-flight_tier' ) ).toHaveText( 'Paid' );
@@ -214,10 +214,10 @@ test( 'signed-out visitors can not read the records, from any door', async ( { r
 	expect( ( await request.get( '/?rest_route=/wp/v2/posts' ) ).status() ).toBe( 200 );
 	const search = await request.get( '/?rest_route=/wp/v2/search&search=e2e' );
 	expect( search.status() ).toBe( 200 );
-	expect( await search.text() ).not.toContain( 'Kinsta band e2e' );
+	expect( await search.text() ).not.toContain( 'Northwind band e2e' );
 
 	const page = await request.get( `/?p=${ message }` );
-	expect( await page.text() ).not.toContain( 'Kinsta band e2e' );
+	expect( await page.text() ).not.toContain( 'Northwind band e2e' );
 } );
 
 test( 'administrators still read them in the block editor', async ( { browser } ) => {
@@ -225,7 +225,7 @@ test( 'administrators still read them in the block editor', async ( { browser } 
 	await page.goto( `/wp-admin/post.php?post=${ message }&action=edit` );
 	await page.waitForFunction( () => window.wp && window.wp.apiFetch );
 	const title = await page.evaluate( ( messageId ) => window.wp.apiFetch( { path: `/wp/v2/flight-creatives/${ messageId }?context=edit` } ).then( ( post ) => post.title.raw ), message );
-	expect( title ).toBe( 'Kinsta band e2e' );
+	expect( title ).toBe( 'Northwind band e2e' );
 } );
 
 test( 'a creative with flights can be trashed but not deleted, and its flights say so', async ( { browser } ) => {
@@ -260,13 +260,13 @@ test( 'a sponsor with creatives can not be deleted; an unused one can', async ( 
 test( 'a sponsor keeps only a web address as its website', async ( { browser } ) => {
 	const page = await logIn( browser );
 	await page.goto( `/wp-admin/term.php?taxonomy=flight_brand&tag_ID=${ sponsor }&post_type=flight_creative` );
-	await page.fill( '#flight-website', 'https://kinsta.com/?ref=freewp' );
+	await page.fill( '#flight-website', 'https://northwind.example/?ref=freewp' );
 	await page.click( 'input[type="submit"].button-primary' );
 	await expect( page.locator( '#message' ) ).toBeVisible();
-	expect( id( wp( `term meta get ${ sponsor } flight_website` ) ) ).toBe( 'https://kinsta.com/?ref=freewp' );
+	expect( id( wp( `term meta get ${ sponsor } flight_website` ) ) ).toBe( 'https://northwind.example/?ref=freewp' );
 
 	await page.goto( '/wp-admin/edit-tags.php?taxonomy=flight_brand&post_type=flight_creative' );
-	await expect( page.locator( `#tag-${ sponsor } .column-flight_website` ) ).toHaveText( 'https://kinsta.com/?ref=freewp' );
+	await expect( page.locator( `#tag-${ sponsor } .column-flight_website` ) ).toHaveText( 'https://northwind.example/?ref=freewp' );
 
 	await page.goto( `/wp-admin/term.php?taxonomy=flight_brand&tag_ID=${ sponsor }&post_type=flight_creative` );
 	await page.locator( '#flight-website' ).evaluate( ( input ) => {

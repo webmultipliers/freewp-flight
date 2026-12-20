@@ -84,6 +84,6 @@ final class FieldsTest extends TestCase {
 
 	public function test_a_sponsor_that_does_not_exist_changes_nothing(): void {
 		$this->assertNull( Fields\sponsor_terms( '99', [ 4 ], [ 4, 5 ] ) );
-		$this->assertNull( Fields\sponsor_terms( 'kinsta', [ 4 ], [ 4, 5 ] ) );
+		$this->assertNull( Fields\sponsor_terms( 'northwind', [ 4 ], [ 4, 5 ] ) );
 	}
 }

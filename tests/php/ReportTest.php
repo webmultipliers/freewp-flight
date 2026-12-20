@@ -28,7 +28,7 @@ final class ReportTest extends TestCase {
 	private function order( array $changes = [] ): array {
 		$order = [
 			'id'        => 77,
-			'title'     => 'Kinsta, February',
+			'title'     => 'Northwind, February',
 			'status'    => 'publish',
 			'state'     => 'authorized',
 			'kind'      => 'paid',
@@ -256,7 +256,7 @@ final class ReportTest extends TestCase {
 
 	public function test_the_csv_holds_plain_names_and_no_money(): void {
 		$lines = Screen\csv_rows(
-			'=Kinsta',
+			'=Northwind',
 			'2027-02-01',
 			'2027-02-10',
 			'A note.',
@@ -273,14 +273,14 @@ final class ReportTest extends TestCase {
 			]
 		);
 
-		$this->assertSame( "'=Kinsta", $lines[0][1] );
+		$this->assertSame( "'=Northwind", $lines[0][1] );
 		$this->assertSame( [ '2027-02-03', 'Category page header', 'Hosting', "'+Fast hosting", '200', '100', '50.0%', '2', '1.0%' ], $lines[5] );
 		$this->assertNotContains( 'Tier', $lines[4] );
 		$this->assertNotContains( 'Flight', $lines[4] );
 		$this->assertNotContains( 'Amount', $lines[4] );
 		$this->assertCount( 6, $lines, 'Nothing cut, nothing said.' );
 
-		$cut = Screen\csv_rows( 'Kinsta', '2027-02-01', '2027-02-10', 'A note.', [], true );
+		$cut = Screen\csv_rows( 'Northwind', '2027-02-01', '2027-02-10', 'A note.', [], true );
 		$this->assertStringContainsString( (string) Screen\CSV_ROWS, end( $cut )[1] ?? '' );
 	}
 }

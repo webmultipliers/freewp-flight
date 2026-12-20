@@ -17,8 +17,8 @@ const flight = ( changes = {} ) => ( {
 	tier: 'paid',
 	weight: 1,
 	creative: 100 + next,
-	sponsor: 'kinsta',
-	name: 'Kinsta',
+	sponsor: 'northwind',
+	name: 'Northwind',
 	format: 'text',
 	fields: {},
 	...changes,
@@ -137,8 +137,8 @@ test( 'nothing eligible closes the zone', () => {
 
 test( 'the minute goes in the path, never the query', () => {
 	const now = 29_000_000 * 60000 + 30000;
-	assert.equal( minuteAddress( 'https://freewp.com/wp-json/freewp-flight/v1/manifest', now ), 'https://freewp.com/wp-json/freewp-flight/v1/manifest/29000000' );
-	assert.equal( minuteAddress( 'https://freewp.com/wp-json/freewp-flight/v1/manifest/', now ), 'https://freewp.com/wp-json/freewp-flight/v1/manifest/29000000' );
+	assert.equal( minuteAddress( 'https://site.example/wp-json/freewp-flight/v1/manifest', now ), 'https://site.example/wp-json/freewp-flight/v1/manifest/29000000' );
+	assert.equal( minuteAddress( 'https://site.example/wp-json/freewp-flight/v1/manifest/', now ), 'https://site.example/wp-json/freewp-flight/v1/manifest/29000000' );
 	assert.equal(
 		new URL( minuteAddress( 'http://127.0.0.1:8080/index.php?rest_route=/freewp-flight/v1/manifest', now ) ).searchParams.get( 'rest_route' ),
 		'/freewp-flight/v1/manifest/29000000'
@@ -154,7 +154,7 @@ test( 'the time comes from the server, plus how long a cache held the answer', (
 } );
 
 test( 'only web addresses become links', () => {
-	assert.equal( isWebAddress( 'https://kinsta.com/?ref=freewp' ), true );
+	assert.equal( isWebAddress( 'https://northwind.example/?ref=freewp' ), true );
 	assert.equal( isWebAddress( 'http://example.com' ), true );
 	for ( const bad of [ 'javascript:alert(1)', 'mailto:a@example.com', '/disclosures/', '', undefined, 'https://exa mple.com' ] ) {
 		assert.equal( isWebAddress( bad ), false );

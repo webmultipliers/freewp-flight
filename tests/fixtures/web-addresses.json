@@ -1,14 +1,14 @@
 {
 	"_": "Web addresses: every link and image is checked against these, in PHP (Creative\\is_web_address) and in the browser (isWebAddress).",
 	"yes": [
-		"https://kinsta.com/",
+		"https://northwind.example/",
 		"http://example.org/a?b=c&utm_source=freewp",
-		"https://kinsta.example/?ref=freewp",
+		"https://northwind.example/?ref=freewp",
 		"https://a.co:8443/x#y",
 		"https://xn--bcher-kva.example/",
 		"http://127.0.0.1:8080/wp-content/uploads/a.png",
 		"https://sub.domain.example.co.uk/path/to?x=1%20y",
-		"https://kinsta.com"
+		"https://northwind.example"
 	],
 	"no": [
 		"javascript:alert(1)",
@@ -23,8 +23,8 @@
 		"https://a.com/ x",
 		" https://a.com/",
 		"https://a.com/\nx",
-		"ftp://kinsta.com/",
-		"//kinsta.com/",
+		"ftp://northwind.example/",
+		"//northwind.example/",
 		"https://-a.com/",
 		"https://a-.com/",
 		"https://a.com\\@b.com/",

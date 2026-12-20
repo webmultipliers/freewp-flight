@@ -13,7 +13,7 @@ const MANIFEST = '/?rest_route=/freewp-flight/v1/manifest';
 const ADDRESS = /freewp-flight(\/|%2F)v1(\/|%2F)manifest/;
 const made = { flights: [], messages: [], orders: [], terms: [] };
 let category;
-let kinsta;
+let northwind;
 let house;
 let paidAd;
 let houseAd;
@@ -98,20 +98,20 @@ const entry = ( changes ) => ( {
 test.beforeAll( () => {
 	wp( 'flight deploy' );
 	category = id( wp( 'term create category "Hosting delivery e2e" --porcelain' ) );
-	kinsta = id( wp( 'term create flight_brand "Kinsta delivery e2e" --slug=kinsta-e2e --porcelain' ) );
+	northwind = id( wp( 'term create flight_brand "Northwind delivery e2e" --slug=northwind-e2e --porcelain' ) );
 	house = id( wp( 'term create flight_brand "FreeWP delivery e2e" --slug=freewp-e2e --porcelain' ) );
-	made.terms.push( [ 'category', category ], [ 'flight_brand', kinsta ], [ 'flight_brand', house ] );
+	made.terms.push( [ 'category', category ], [ 'flight_brand', northwind ], [ 'flight_brand', house ] );
 	wp( `post create --post_type=post --post_status=publish --post_title="A hosting post e2e" --post_category=${ category } --porcelain` );
 
-	paidAd = creative( 'Kinsta text ad delivery e2e', { sponsored: 'Kinsta', desc: 'Managed hosting with a free first month.', ctatext: 'Try Kinsta free', url: 'https://kinsta.example/?ref=freewp' }, kinsta );
+	paidAd = creative( 'Northwind text ad delivery e2e', { sponsored: 'Northwind', desc: 'Managed hosting with a free first month.', ctatext: 'Try Northwind free', url: 'https://northwind.example/?ref=freewp' }, northwind );
 	houseAd = creative( 'House text ad delivery e2e', { sponsored: 'FreeWP', desc: 'Free <b>offers</b> & <img src=x onerror=alert(1)> more.', ctatext: 'See every offer', url: 'https://freewp.example/offers/' }, house );
 
 	const terms = JSON.stringify( { flight_order_kind: 'paid', flight_order_amount: '75000', flight_order_currency: 'USD', flight_order_status: 'authorized', flight_order_payment: 'unpaid', flight_order_starts: '2026-01-01', flight_order_ends: '2099-12-31', flight_order_reference: 'IO-SECRET-014' } );
-	order = id( wp( `post create --post_type=flight_order --post_status=publish --post_title="Kinsta order delivery e2e" --meta_input='${ terms }' --porcelain` ) );
+	order = id( wp( `post create --post_type=flight_order --post_status=publish --post_title="Northwind order delivery e2e" --meta_input='${ terms }' --porcelain` ) );
 	made.orders.push( order );
-	wp( `post term set ${ order } flight_brand ${ kinsta } --by=id` );
+	wp( `post term set ${ order } flight_brand ${ northwind } --by=id` );
 
-	paid = flight( paidAd, { flight_target: category, flight_tier: 'paid', flight_weight: '2', flight_ends: '2099-12-31', flight_order: order }, 'Kinsta on hosting delivery e2e' );
+	paid = flight( paidAd, { flight_target: category, flight_tier: 'paid', flight_weight: '2', flight_ends: '2099-12-31', flight_order: order }, 'Northwind on hosting delivery e2e' );
 	cover = flight( houseAd, {}, 'House cover delivery e2e' );
 } );
 
@@ -146,22 +146,22 @@ test( 'the manifest lists what can show, as the script needs it, and may be kept
 	expect( Math.abs( list.built - Date.now() / 1000 ) ).toBeLessThan( 5400 );
 	expect( listed( list ) ).toEqual( [ paid, cover ].sort() );
 
-	const kinstaFlight = list.flights.find( ( one ) => String( one.id ) === paid );
-	expect( kinstaFlight ).toEqual( {
+	const northwindFlight = list.flights.find( ( one ) => String( one.id ) === paid );
+	expect( northwindFlight ).toEqual( {
 		id: Number( paid ),
 		zone: 'test-header',
 		target: Number( category ),
-		from: kinstaFlight.from,
-		to: kinstaFlight.to,
+		from: northwindFlight.from,
+		to: northwindFlight.to,
 		tier: 'paid',
 		weight: 2,
 		creative: Number( paidAd ),
-		sponsor: 'kinsta-e2e',
-		name: 'Kinsta delivery e2e',
+		sponsor: 'northwind-e2e',
+		name: 'Northwind delivery e2e',
 		format: 'text',
-		fields: { sponsored: 'Kinsta', desc: 'Managed hosting with a free first month.', ctatext: 'Try Kinsta free', url: 'https://kinsta.example/?ref=freewp' },
+		fields: { sponsored: 'Northwind', desc: 'Managed hosting with a free first month.', ctatext: 'Try Northwind free', url: 'https://northwind.example/?ref=freewp' },
 	} );
-	expect( kinstaFlight.to - kinstaFlight.from ).toBeGreaterThan( 70 * 365 * 86400 );
+	expect( northwindFlight.to - northwindFlight.from ).toBeGreaterThan( 70 * 365 * 86400 );
 	expect( list.flights.find( ( one ) => String( one.id ) === cover ).to ).toBe( 0 );
 
 	// The minute in the path answers the same, for a CDN that keeps the plain address too long.
@@ -185,7 +185,7 @@ test( 'nothing about an order, a draft or a far-off flight is ever in the manife
 	const body = await ( await request.get( MANIFEST ) ).text();
 	const list = JSON.parse( body );
 	expect( listed( list ) ).toEqual( [ paid, cover ].sort() );
-	for ( const never of [ 'order', '75000', 'USD', 'IO-SECRET-014', 'authorized', 'unpaid', 'Kinsta order', 'on hosting', 'text ad', 'Draft', 'Far off' ] ) {
+	for ( const never of [ 'order', '75000', 'USD', 'IO-SECRET-014', 'authorized', 'unpaid', 'Northwind order', 'on hosting', 'text ad', 'Draft', 'Far off' ] ) {
 		expect( body, never ).not.toContain( never );
 	}
 
@@ -202,7 +202,7 @@ test( 'the page holds empty zones and nothing about any sponsor', async ( { requ
 	expect( html ).toContain( 'data-flight-target="any"' );
 	expect( html.match( /data-flight-zone=/g ) ).toHaveLength( 2 );
 	expect( html ).not.toContain( 'not-registered' );
-	for ( const never of [ 'Kinsta', 'kinsta', 'FreeWP', 'See every offer' ] ) {
+	for ( const never of [ 'Northwind', 'northwind', 'FreeWP', 'See every offer' ] ) {
 		expect( html, never ).not.toContain( never );
 	}
 
@@ -213,7 +213,7 @@ test( 'the page holds empty zones and nothing about any sponsor', async ( { requ
 
 	const term = await ( await request.get( `/?cat=${ category }` ) ).text();
 	expect( term ).toContain( `data-flight-zone="test-header" data-flight-target="${ category }"` );
-	expect( term ).not.toContain( 'Kinsta' );
+	expect( term ).not.toContain( 'Northwind' );
 } );
 
 test( 'a zone is filled as text, behind the label, and an empty zone closes', async ( { page } ) => {
@@ -263,8 +263,8 @@ test( 'on a category page the Paid flight aimed at it shows, not the House cover
 	await page.goto( `/?cat=${ category }` );
 	const header = page.locator( '[data-flight-zone="test-header"]' );
 	await expect( header ).toHaveAttribute( 'data-flight-id', paid );
-	await expect( header.locator( '[data-flight="sponsored"]' ) ).toHaveText( 'Kinsta' );
-	await expect( header.locator( 'a[data-flight="ctatext"]' ) ).toHaveAttribute( 'href', 'https://kinsta.example/?ref=freewp' );
+	await expect( header.locator( '[data-flight="sponsored"]' ) ).toHaveText( 'Northwind' );
+	await expect( header.locator( 'a[data-flight="ctatext"]' ) ).toHaveAttribute( 'href', 'https://northwind.example/?ref=freewp' );
 } );
 
 test( 'pausing an order takes its flights out at the next manifest, and payment never does', async ( { page, request } ) => {
@@ -295,9 +295,9 @@ test( 'saving, trashing and restoring records rebuild the manifest', async ( { r
 	expect( listed( await manifest( request ) ), 'flight unpublished' ).toEqual( [ cover ] );
 	wp( `post update ${ paid } --post_status=publish` );
 
-	wp( `term update flight_brand ${ kinsta } --name="Kinsta renamed e2e"` );
-	expect( ( await manifest( request ) ).flights.find( ( one ) => String( one.id ) === paid ).name, 'sponsor renamed' ).toBe( 'Kinsta renamed e2e' );
-	wp( `term update flight_brand ${ kinsta } --name="Kinsta delivery e2e"` );
+	wp( `term update flight_brand ${ northwind } --name="Northwind renamed e2e"` );
+	expect( ( await manifest( request ) ).flights.find( ( one ) => String( one.id ) === paid ).name, 'sponsor renamed' ).toBe( 'Northwind renamed e2e' );
+	wp( `term update flight_brand ${ northwind } --name="Northwind delivery e2e"` );
 
 	const gone = id( wp( 'term create category "Short lived e2e" --porcelain' ) );
 	const aimed = flight( houseAd, { flight_target: gone }, 'Aimed at a deleted category e2e' );
