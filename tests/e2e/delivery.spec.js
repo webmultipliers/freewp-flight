@@ -282,21 +282,22 @@ test( 'pausing an order takes its flights out at the next manifest, and payment 
 } );
 
 test( 'a flight whose goal is reached leaves the manifest at the next rebuild', async ( { request } ) => {
-	// Five served impressions on a past day, written as counting writes them.
+	// A past day's served impressions, written as counting writes them. Far
+	// more than the pages in these checks serve, so those never tip it.
 	const file = path.join( os.tmpdir(), `flight-e2e-goal-${ process.pid }.php` );
 	fs.writeFileSync( file, `<?php
 global $wpdb;
 $wpdb->delete( Freewp\\Flight\\Counting\\table( Freewp\\Flight\\Counting\\TABLE ), [ 'day' => '2026-12-01', 'flight_id' => ${ paid } ] );
 if ( '1' === ( $args[0] ?? '' ) ) {
-	$wpdb->insert( Freewp\\Flight\\Counting\\table( Freewp\\Flight\\Counting\\TABLE ), [ 'day' => '2026-12-01', 'flight_id' => ${ paid }, 'zone' => 'test-header', 'target' => 0, 'served' => 5, 'order_id' => ${ order } ] );
+	$wpdb->insert( Freewp\\Flight\\Counting\\table( Freewp\\Flight\\Counting\\TABLE ), [ 'day' => '2026-12-01', 'flight_id' => ${ paid }, 'zone' => 'test-header', 'target' => 0, 'served' => 100000, 'order_id' => ${ order } ] );
 }
 ` );
 	wp( `eval-file ${ file } 1` );
 
-	wp( `post meta update ${ paid } flight_goal 5` );
+	wp( `post meta update ${ paid } flight_goal 100000` );
 	expect( listed( await manifest( request ) ) ).toEqual( [ cover ] );
 
-	wp( `post meta update ${ paid } flight_goal 6` );
+	wp( `post meta update ${ paid } flight_goal 1000000` );
 	expect( listed( await manifest( request ) ) ).toEqual( [ paid, cover ].sort() );
 
 	wp( `eval-file ${ file } 0` );
