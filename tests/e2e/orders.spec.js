@@ -123,7 +123,6 @@ test( 'an order entered in its fields is saved exactly as chosen', async ( { bro
 	await page.fill( '#flight_order_due', '2099-02-01' );
 	await page.fill( '#flight_order_starts', '2026-01-01' );
 	await page.fill( '#flight_order_ends', '2099-12-31' );
-	await page.keyboard.press( 'Escape' );
 	await page.fill( '#flight_order_reference', 'IO-2026-014' );
 	await page.click( '#publish' );
 	await expect( page.locator( '#message' ) ).toContainText( 'published' );

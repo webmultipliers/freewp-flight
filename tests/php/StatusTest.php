@@ -25,7 +25,6 @@ final class StatusTest extends TestCase {
 			'data_version'  => '0.6.0',
 			'upgrade_error' => '',
 			'blockstudio'   => '7.7.15',
-			'meta_box'      => '5.10.0',
 			'environment'   => 'production',
 			'object_cache'    => false,
 			'zones'           => 2,
@@ -62,7 +61,7 @@ final class StatusTest extends TestCase {
 
 	public function test_lines_come_in_a_fixed_order(): void {
 		$this->assertSame(
-			[ 'version', 'data', 'blockstudio', 'meta_box', 'running', 'zones', 'flights', 'orders', 'manifest', 'counting', 'environment', 'object_cache' ],
+			[ 'version', 'data', 'blockstudio', 'running', 'zones', 'flights', 'orders', 'manifest', 'counting', 'environment', 'object_cache' ],
 			array_column( Status\items( $this->facts() ), 'key' )
 		);
 	}
@@ -71,13 +70,13 @@ final class StatusTest extends TestCase {
 		$this->assertNotContains( 'warning', array_column( Status\items( $this->facts() ), 'state' ) );
 	}
 
-	public function test_missing_meta_box_stops_flight(): void {
-		$facts             = $this->facts();
-		$facts['meta_box'] = '';
-		$items             = $this->by_key( $facts );
+	public function test_missing_blockstudio_stops_flight(): void {
+		$facts                = $this->facts();
+		$facts['blockstudio'] = '';
+		$items                = $this->by_key( $facts );
 
-		$this->assertSame( 'warning', $items['meta_box']['state'] );
-		$this->assertSame( 'Missing', $items['meta_box']['text'] );
+		$this->assertSame( 'warning', $items['blockstudio']['state'] );
+		$this->assertSame( 'Missing', $items['blockstudio']['text'] );
 		$this->assertSame( 'warning', $items['running']['state'] );
 	}
 

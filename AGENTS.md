@@ -28,9 +28,10 @@ them; Flight owns everything else.
   `freewp-flight/<format>`, field names from IAB OpenRTB Native 1.2's assets);
   `inc/creative/` registers them and decides whether a creative's
   content is a standard or a custom creative.
-- Requires WordPress 7.1+, PHP 8.2+, Blockstudio 7.7.15+ (the theme's
-  bundled copy) and Meta Box. Without one of them Flight runs nothing and
-  tells administrators why.
+- Requires WordPress 7.1+, PHP 8.2+ and Blockstudio 7.7.15+ (the theme's
+  bundled copy). Without Blockstudio Flight runs nothing and tells
+  administrators why. No field plugin: the panels on flights and orders
+  are Flight's own (`inc/fields/`), drawn with WordPress's meta box API.
 
 ## Start here
 
@@ -40,7 +41,7 @@ them; Flight owns everything else.
 | Add a feature | `freewp-flight.php`, `inc/namespace.php`, one existing feature | [PHP](#php) |
 | Change what an upgrade does to stored data | `inc/upgrade/namespace.php` | [Upgrades](#upgrades) |
 | Change the record types or who can reach them | `inc/records/namespace.php` | `tests/e2e/records.spec.js` |
-| Change a flight's or sponsor's fields | `inc/fields/namespace.php` (Meta Box panel, sponsor website) | `Schedule\KEYS` names the meta keys |
+| Change a flight's, order's or sponsor's fields | `inc/fields/namespace.php` (the Schedule and Order panels, their save handlers, the sponsor website; `choices()`, `input_type()`, `meta_from()` and `sponsor_terms()` are pure) | `Schedule\KEYS` and `Orders\KEYS` name the meta keys; `tests/php/FieldsTest.php`, `tests/e2e/records.spec.js`, `tests/e2e/orders.spec.js`. A saved value the panel no longer offers stays chosen, so saving never drops it |
 | Change a creative format (the text ad, the image ad) or its limits | `blocks/<format>/block.json`, `inc/creative/namespace.php` (`FORMATS`, `OPTIONAL`, `IMAGES`, `problems()`, `served()`) | `assets/creative-panel.js` mirrors `read()` and `problems()`: change both; `tests/php/CreativeTest.php`, `tests/e2e/creative.spec.js`, `tests/e2e/image.spec.js`; the zone block's `<template>` for the format and `placeImage()` in `blocks/zone/zone.view.js` |
 | Change custom creatives (what the canvas takes, what is kept when one is prepared) | `inc/creative/custom/namespace.php` (`BLOCKS`, `ALLOWED`, `prepare()`), `CUSTOM_TAGS` and `cleanCopy()` in `blocks/zone/zone.view.js` (the same list, checked again in the browser: change both) | `tests/e2e/custom.spec.js`; `Creative\custom_problems()` in `tests/php/CreativeTest.php` |
 | Change the flight change log or the order status log (what is logged, the required reason) | `inc/changes/namespace.php` (`entry()`, `status_entry()`, `rows()`, `unexplained()` are pure; the meta filters log every watched key, whoever writes it), `inc/abilities/changes/namespace.php` (get-change-log), the reason field in `inc/fields/namespace.php` | `tests/php/ChangesTest.php`, `tests/e2e/changes.spec.js`. A log row is never edited or removed; a status change without a reason is saved and listed as a problem |
@@ -179,7 +180,7 @@ retries. A step must be safe to run twice.
 with the test theme active: `SITE_URL` (default `http://127.0.0.1:8080`)
 and `WP_CLI`, the command that runs WP-CLI against it (default `wp`). CI
 (`.github/workflows/ci.yml`) builds that site from scratch: WordPress,
-Blockstudio, Meta Box, the test theme and Flight as a release ships it, runs
+Blockstudio, the test theme and Flight as a release ships it (no Meta Box), runs
 `wp flight deploy`, the browser checks, and fails on any PHP notice.
 
 The test theme (`tests/theme/flight-test/`) is the smallest block theme

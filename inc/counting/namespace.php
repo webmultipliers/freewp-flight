@@ -139,8 +139,8 @@ function bootstrap(): void {
 
 /**
  * Whether messages are counted here and now: production, the switch on,
- * the tables made, and everything Flight needs present (without Meta Box
- * Flight's records aren't registered, so nothing can be checked).
+ * the tables made, and everything Flight needs present (without
+ * Blockstudio Flight's records aren't registered, so nothing can be checked).
  */
 function on(): bool {
 	return 'production' === wp_get_environment_type() && switched_on() && ready() && Dependencies\ready();
