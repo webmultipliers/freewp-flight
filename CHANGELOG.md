@@ -3,6 +3,20 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.21.0
+
+Clearer warnings, and a guide to running Flight. From the hardening plan Vinny approved on 2026-12-20: problems stay warnings and nothing here changes what shows.
+
+- **An Authorized order marked Overdue is a problem.** Its flights still show, because payment never stops delivery, but it is now listed on the order, the Orders list and the Overview, so it isn't forgotten. Pause the order to stop its flights.
+- **Order terms ending soon are on Coming up.** The Overview's Coming up tab now also lists published, Authorized orders whose term ends in the next 14 days, so a renewal, a make-good or closing the order happens before its flights stop.
+- **A day with many refused messages warns.** When today's refused messages pass half of today's served impressions, with at least 100 refused, the status line (and `wp flight status`) adds a "Refused today" warning and the Overview lists it. It may mean a flood of fake counts or a broken page; the Report's Filtered table says which reason. Counting goes on as switched.
+- **The Report says when the server's own checks are off.** On a site with no persistent object cache, the Delivery tab says that one count and one click per page view, a click only after an impression, and the repeat limit run in the browser only.
+- **A guide for running Flight**, `docs/operating.md`: booking a sponsor, booking Exclusive, House cover, make-goods, pausing and renewing, and what each field does today (the frequency cap and the goal are stored, not enforced).
+
+Checked: `composer check` (new tests for the Overdue problem, the orders ending soon and the refused warning).
+
+After it deploys: `wp flight deploy`.
+
 ## 0.20.0
 
 Getting Flight ready for sites other than freewp.com. Vinny's calls, 2026-12-20: Flight is distributed as GitHub release zips with no updater, sites get Blockstudio as a plugin, and the name stays FreeWP Flight.

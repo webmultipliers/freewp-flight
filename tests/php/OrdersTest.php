@@ -126,7 +126,22 @@ final class OrdersTest extends TestCase {
 		$this->assertSame( [], Orders\problems( $this->order( [ 'kind' => 'comp', 'amount' => '0', 'payment' => '' ] ), [], self::TODAY ), 'Comp can be nothing.' );
 		$this->assertStringContainsString( 'due date must be a real day', $first( [ 'due' => '2027-02-30' ] ) );
 		$this->assertStringContainsString( 'past due', $first( [ 'due' => '2000-01-01' ] ) );
-		$this->assertSame( [], Orders\problems( $this->order( [ 'due' => '2000-01-01', 'payment' => 'overdue' ] ), [], self::TODAY ) );
+		$this->assertSame( [], Orders\problems( $this->order( [ 'due' => '2000-01-01', 'payment' => 'paid' ] ), [], self::TODAY ) );
+	}
+
+	public function test_an_authorized_order_marked_overdue_is_flagged_and_still_delivers(): void {
+		$overdue = $this->order(
+			[
+				'due'     => '2000-01-01',
+				'payment' => 'overdue',
+			]
+		);
+
+		$this->assertCount( 1, Orders\problems( $overdue, [], self::TODAY ) );
+		$this->assertStringContainsString( 'Overdue', Orders\problems( $overdue, [], self::TODAY )[0] );
+		$this->assertStringContainsString( 'still show', Orders\problems( $overdue, [], self::TODAY )[0] );
+		$this->assertSame( '', Orders\gate( 'paid', 77, $overdue, [ self::NORTHWIND ] ), 'Payment never stops delivery.' );
+		$this->assertSame( [], Orders\problems( $this->order( [ 'payment' => 'overdue', 'state' => 'paused' ] ), [], self::TODAY ), 'A paused order is already stopped.' );
 	}
 
 	public function test_an_authorized_order_past_its_term_is_flagged(): void {

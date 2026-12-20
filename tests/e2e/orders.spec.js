@@ -197,6 +197,26 @@ test( 'an order with missing terms is saved and says what is missing', async ( {
 	made.orders.splice( made.orders.indexOf( bare ), 1 );
 } );
 
+test( 'an Overdue order is listed as a problem, and an order ending soon is on Coming up', async ( { browser } ) => {
+	const soon = new Date( Date.now() + 5 * 24 * 60 * 60 * 1000 ).toISOString().slice( 0, 10 );
+	const ending = makeOrder( { flight_order_payment: 'overdue', flight_order_ends: soon }, 'Ending soon e2e', sponsor );
+	const page = await logIn( browser );
+
+	await page.goto( `/wp-admin/post.php?post=${ ending }&action=edit` );
+	await expect( page.locator( '[data-flight-problems]' ) ).toContainText( 'payment is Overdue' );
+
+	await page.goto( '/wp-admin/admin.php?page=flight&tab=problems' );
+	await expect( page.locator( `[data-flight-problem="order-${ ending }"]` ).first() ).toContainText( 'Overdue' );
+
+	await page.goto( '/wp-admin/admin.php?page=flight&tab=coming' );
+	await expect( page.locator( `[data-flight-ending="${ ending }"]` ) ).toContainText( soon );
+
+	// Payment never changes delivery, and a Completed order is not ending.
+	wp( `post meta update ${ ending } flight_order_status completed` );
+	await page.reload();
+	await expect( page.locator( `[data-flight-ending="${ ending }"]` ) ).toHaveCount( 0 );
+} );
+
 test( 'a Paid flight shows only under an Authorized order of its own sponsor', async ( { browser } ) => {
 	const page = await logIn( browser );
 	const paid = flight( {}, 'Paid without an order e2e' );

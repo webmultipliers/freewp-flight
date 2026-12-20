@@ -3,11 +3,13 @@
  * Admin: the Overview screen, in four tabs, each its own page.
  *
  * Status (the status line), Live now (what each zone can show today, and
- * whether it has House cover), Coming up (flights that start or end in the
- * next 14 days) and Problems (every open problem of every flight and order,
- * and every zone without House cover).
+ * whether it has House cover), Coming up (flights that start or end, and
+ * Authorized orders whose term ends, in the next 14 days) and Problems
+ * (every open problem of every flight and order, and every zone without
+ * House cover).
  *
- * live(), uncovered() and coming() are pure and tested on their own.
+ * live(), uncovered(), coming() and ending() are pure and tested on their
+ * own.
  *
  * @package freewp-flight
  */
@@ -104,6 +106,28 @@ function coming( array $flights, string $today, int $days ): array {
 }
 
 /**
+ * Published, Authorized orders whose term ends within some days, soonest
+ * first: what to renew, complete or extend for a make-good. Pure.
+ *
+ * @param list<order_array> $orders Every order.
+ * @param string            $today  Today, Y-m-d.
+ * @param int               $days   How many days ahead, today included.
+ * @return list<order_array>
+ */
+function ending( array $orders, string $today, int $days ): array {
+	$last   = Report\shift( $today, $days - 1 );
+	$ending = array_values(
+		array_filter(
+			$orders,
+			static fn ( array $order ): bool => 'publish' === $order['status'] && 'authorized' === $order['state'] && Orders\is_day( $order['ends'] ) && $order['ends'] >= $today && $order['ends'] <= $last
+		)
+	);
+	usort( $ending, static fn ( array $a, array $b ): int => [ $a['ends'], $a['id'] ] <=> [ $b['ends'], $b['id'] ] );
+
+	return $ending;
+}
+
+/**
  * The Overview's tabs.
  *
  * @return array<string, string> Tab names by slug.
@@ -166,10 +190,20 @@ function current_tab( array $tabs ): string {
  * @param flight_array $flight The flight.
  */
 function flight_link( array $flight ): string {
+	return record_link( $flight['id'], $flight['title'] );
+}
+
+/**
+ * A record's title, linked to its edit screen.
+ *
+ * @param int    $id    The record's ID.
+ * @param string $title Its title.
+ */
+function record_link( int $id, string $title ): string {
 	return sprintf(
 		'<a href="%1$s">%2$s</a>',
-		esc_url( (string) get_edit_post_link( $flight['id'] ) ),
-		esc_html( '' !== $flight['title'] ? $flight['title'] : __( '(no title)', 'freewp-flight' ) )
+		esc_url( (string) get_edit_post_link( $id ) ),
+		esc_html( '' !== $title ? $title : __( '(no title)', 'freewp-flight' ) )
 	);
 }
 
@@ -263,8 +297,49 @@ function render_coming(): void {
 	echo '<h2 id="flight-coming-heading">' . esc_html__( 'Coming up in the next 14 days', 'freewp-flight' ) . '</h2>';
 	if ( [] === $coming ) {
 		echo '<p>' . esc_html__( 'No published flight starts or ends in the next 14 days.', 'freewp-flight' ) . '</p>';
+	} else {
+		print_coming( $coming );
+	}
+
+	render_ending();
+}
+
+/**
+ * Print the Authorized orders whose term ends in the next 14 days.
+ */
+function render_ending(): void {
+	$ending = ending( Orders\load(), Schedule\today(), AHEAD );
+
+	echo '<h2 id="flight-ending-heading">' . esc_html__( 'Order terms ending in the next 14 days', 'freewp-flight' ) . '</h2>';
+	if ( [] === $ending ) {
+		echo '<p>' . esc_html__( 'No Authorized order\'s term ends in the next 14 days.', 'freewp-flight' ) . '</p>';
 		return;
 	}
+	echo '<p class="description">' . esc_html__( 'Their flights stop showing after the last day. Renew, mark the order Completed, or extend its term for a make-good.', 'freewp-flight' ) . '</p>';
+	echo '<table class="widefat striped" id="flight-ending" aria-labelledby="flight-ending-heading"><thead><tr>';
+	foreach ( [ __( 'Last day', 'freewp-flight' ), __( 'Order', 'freewp-flight' ), __( 'Kind', 'freewp-flight' ) ] as $heading ) {
+		printf( '<th scope="col">%s</th>', esc_html( $heading ) );
+	}
+	echo '</tr></thead><tbody>';
+	$kinds = Orders\kind_labels();
+	foreach ( $ending as $order ) {
+		printf(
+			'<tr data-flight-ending="%1$d"><td>%2$s</td><td>%3$s</td><td>%4$s</td></tr>',
+			(int) $order['id'],
+			esc_html( $order['ends'] ),
+			wp_kses_post( record_link( $order['id'], $order['title'] ) ),
+			esc_html( $kinds[ $order['kind'] ] ?? $order['kind'] )
+		);
+	}
+	echo '</tbody></table>';
+}
+
+/**
+ * Print the flights that start or end soon.
+ *
+ * @param list<array{day: string, change: string, flight: flight_array}> $coming From coming().
+ */
+function print_coming( array $coming ): void {
 	echo '<table class="widefat striped" id="flight-coming" aria-labelledby="flight-coming-heading"><thead><tr>';
 	foreach ( [ __( 'Day', 'freewp-flight' ), __( 'Change', 'freewp-flight' ), __( 'Flight', 'freewp-flight' ), __( 'Zone', 'freewp-flight' ) ] as $heading ) {
 		printf( '<th scope="col">%s</th>', esc_html( $heading ) );
@@ -335,7 +410,7 @@ function problems(): array {
 		}
 	}
 	foreach ( Status\items( Status\facts() ) as $item ) {
-		if ( 'warning' === $item['state'] && in_array( $item['key'], [ 'manifest', 'data', 'blockstudio', 'running' ], true ) ) {
+		if ( 'warning' === $item['state'] && in_array( $item['key'], [ 'manifest', 'data', 'blockstudio', 'running', 'refused' ], true ) ) {
 			$found[] = [
 				'kind'    => 'site',
 				'id'      => 0,

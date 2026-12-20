@@ -313,6 +313,9 @@ function problems( array $order, array $flights, string $today ): array {
 	} elseif ( 'unpaid' === $order['payment'] && '' !== $order['due'] && $today > $order['due'] ) {
 		$problems[] = __( 'Its payment is past due and still marked Unpaid. Mark it Overdue or Paid. This never stops its flights.', 'freewp-flight' );
 	}
+	if ( 'authorized' === $order['state'] && 'overdue' === $order['payment'] ) {
+		$problems[] = __( 'It is Authorized and its payment is Overdue. Its flights still show, because payment never stops them. Pause the order to stop them, or mark it Paid once it is paid.', 'freewp-flight' );
+	}
 
 	if ( '' === $order['starts'] || '' === $order['ends'] ) {
 		$problems[] = __( 'Its term needs a start and an end date. Without one it authorizes nothing.', 'freewp-flight' );

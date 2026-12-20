@@ -1,4 +1,4 @@
-<!-- A copy of the spec (rev 332, 2026-12-20). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!-- A copy of the spec (rev 335, 2026-12-20). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
 
 # FreeWP Flight: spec
 
@@ -118,7 +118,7 @@ An order is a private record under the Flight menu, with its fields in Flight’
 | Kind | Paid (cash), House (an assigned value for our own inventory) or Comp (barter: nothing charged, or value given up). A make-good is not a kind: its flights link to the original Paid order |
 | Amount and currency | One whole number in the currency’s smallest unit (75000 is $750.00) and an ISO currency code. The kind says whether it is cash or assigned value |
 | Status | Draft, Authorized, Paused, Completed or Cancelled. Only Authorized delivers |
-| Payment state | Unpaid, paid or overdue, with an optional due date. It never affects delivery, so a slow payment never pulls a live sponsor by itself |
+| Payment state | Unpaid, paid or overdue, with an optional due date. It never affects delivery, so a slow payment never pulls a live sponsor by itself. An Authorized order marked Overdue is listed as a problem |
 | Term | Start and end dates in the site’s time zone, both days included |
 | External reference | A plain ID, such as a payment or invoice number. Never a web address |
 
@@ -276,7 +276,7 @@ The browser’s name isn’t used, because it isn’t reliably there behind the 
 
 - **Reporting is for administrators only.** The Report screen shows totals by sponsor, creative, zone, target and dates, with served and viewable impressions, viewable rate, clicks, click rate and the filtered counts, and exports a CSV you can send a sponsor. Anything meant for a sponsor uses the zone’s plain name (“Category page header”), never flight, tier or weight.
 - **Sponsors have no access of their own yet.** Later, a sponsor gets a user account with access to one or more sponsors’ numbers.
-- **The status line** in wp-admin shows whether the manifest is healthy and when it was last built, whether counting is on, whether a persistent object cache is in use and which limits are off without it.
+- **The status line** in wp-admin shows whether the manifest is healthy and when it was last built, whether counting is on, whether a persistent object cache is in use and which limits are off without it (the Report says so too), and warns when a day's refused messages pass half of its served impressions.
 - **Fathom is a second count.** Flight announces each click as a page event; the theme’s Fathom listener turns it into one event named `Sponsor: <sponsor> <zone>`, for example `Sponsor: northwind category-header`. An event can never be renamed once it fires.
 
 ### Order reporting
@@ -321,7 +321,7 @@ Everything sits under one top-level **Flight** menu, not scattered across the de
 
 | Screen | What it holds |
 | --- | --- |
-| Overview | The status line, what is live now in each zone, what starts or ends in the next 14 days, and every open problem: Exclusive conflicts, a zone with no House cover, a stale manifest, a flight that can never be eligible, a Paid or Exclusive flight with no order, an order whose sponsor differs from its flight’s |
+| Overview | The status line, what is live now in each zone, what starts or ends in the next 14 days (flights, and Authorized orders whose term ends), and every open problem: Exclusive conflicts, a zone with no House cover, a stale manifest, a flight that can never be eligible, a Paid or Exclusive flight with no order, an order whose sponsor differs from its flight’s |
 | Flights | The schedule |
 | Creatives | What is shown |
 | Sponsors | The organizations |

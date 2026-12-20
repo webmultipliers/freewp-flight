@@ -288,6 +288,9 @@ function render_delivery_tab( array $dates ): void {
 	$sponsors = is_array( $sponsors ) ? array_filter( $sponsors, static fn ( $term ): bool => $term instanceof \WP_Term ) : [];
 
 	echo '<p>' . esc_html( $report['note'] ) . '</p>';
+	if ( ! wp_using_ext_object_cache() ) {
+		echo '<p data-flight-no-object-cache>' . esc_html__( 'This site has no persistent object cache, so the server\'s own checks are off: one impression and one click per page view, a click only after an impression, and the limit on repeats from one sender. The browser\'s checks still run, so a page view counts once unless someone sends counts by hand.', 'freewp-flight' ) . '</p>';
+	}
 	open_filters( 'delivery', $dates );
 	printf( '<label>%s <select name="by">', esc_html__( 'By', 'freewp-flight' ) );
 	foreach ( Report\group_labels() as $value => $name ) {

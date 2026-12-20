@@ -13,6 +13,9 @@ first-party, and reports on them. No ad network, no outside script, no
 cookies. The theme (`webmultipliers/freewp-theme`) places zones and styles
 them; Flight owns everything else.
 
+- How to run Flight day to day (booking, Exclusive, House cover,
+  make-goods, what each field does) is `docs/operating.md`. A change to
+  what an operator sees or does updates it.
 - The spec is `docs/spec.md`, a copy of the Claude Doc it names at the top.
   It says what Flight does and why; when it and the code differ, ask
   before changing either.
@@ -59,11 +62,11 @@ them; Flight owns everything else.
 | Change what is counted, what is refused, or the counting switch | `inc/counting/namespace.php` (`read()` and `verdict()` are pure), `blocks/zone/rpc.php` (the open `count` function), `kindsFor()` in `blocks/zone/zone.view.js` | `tests/php/CountingTest.php`, `tests/js/count.test.mjs`, `tests/e2e/counting.spec.js` (runs only on a production site); the spec's Counting and reporting |
 | Add or change an ability (what a program, the MCP connector or REST can do) | `inc/abilities/namespace.php` (registration and the helpers every record shares: find, list, save as a draft, change, publish), then the area's own folder: `creatives/`, `flights/`, `orders/`, `report/`, `previews/`, `decisions/`, `changes/` or `trash/` (each `changes()` is pure); `switches/` holds the ones Settings switches on or off (`SWITCHABLE`, `is_on()`) | `tests/php/AbilitiesTest.php`, `tests/e2e/abilities.spec.js`, `tests/e2e/trash.spec.js`; the spec's Abilities, for MCP. Ability names are permanent |
 | Change the Report screen, the CSV for a sponsor or the order report | `inc/report/namespace.php` (delivery: `dates()`, `with_rates()`, `off_hours()` are pure), `inc/report/orders/namespace.php` (money: `figures()`, `kind_totals()`, `sell_through()` are pure), `inc/report/screen/namespace.php` (the tab bar, the Delivery tab and the CSV: `csv_rows()` is pure), `inc/report/screen/orders/namespace.php` (the Orders and Sell-through tabs) | `tests/php/ReportTest.php`, `tests/e2e/report.spec.js`; the spec's Reporting and Order reporting. A sponsor's CSV never holds a flight, tier, weight or money |
-| Change the Overview (status, live now, coming up, problems) | `inc/admin/overview/namespace.php` (`live()`, `uncovered()`, `coming()` are pure; `tab_bar()` and `current_tab()` draw WordPress's tabs for every Flight screen) | `tests/php/ScreensTest.php`, `tests/e2e/screens.spec.js` |
+| Change the Overview (status, live now, coming up, problems) | `inc/admin/overview/namespace.php` (`live()`, `uncovered()`, `coming()`, `ending()` are pure; `tab_bar()` and `current_tab()` draw WordPress's tabs for every Flight screen) | `tests/php/ScreensTest.php`, `tests/e2e/screens.spec.js` |
 | Change the Zones screen | `inc/zones/screen/namespace.php` (`months()` is pure) | `tests/php/ScreensTest.php`, `tests/e2e/screens.spec.js` |
 | Change sponsor previews (the link, what it shows, how long it works) | `inc/preview/namespace.php` (`parse()`, `matches()`, `days()`, `answer()` are pure; `receive()` answers the zone block's open `read` function in `blocks/zone/rpc.php`), `previewToken()` and `previewCase()` in `blocks/zone/zone.view.js`, `assets/preview-panel.js` (the editor panel, which runs the preview abilities) | `tests/php/PreviewTest.php`, `tests/js/preview.test.mjs`, `tests/e2e/preview.spec.js`; the spec's Sponsor previews. Nothing in a preview is counted or announced |
 | Change Settings, or what deleting Flight removes | `inc/settings/namespace.php` (`clean()` is pure), `uninstall.php` | `tests/php/ScreensTest.php`, `tests/e2e/screens.spec.js` |
-| Change the status line (wp-admin and `wp flight status`) | `inc/status/namespace.php` | `tests/php/StatusTest.php` |
+| Change the status line (wp-admin and `wp flight status`) | `inc/status/namespace.php` (`items()`, `refused_item()` are pure) | `tests/php/StatusTest.php`; a warning the Overview should list goes in its `problems()` key list |
 | Change what Flight needs | `inc/dependencies/namespace.php` | the versions in `.github/workflows/ci.yml` |
 | Change the text Flight suggests for the privacy policy | `inc/privacy/namespace.php` | It must match what `inc/counting/` really does |
 | Change the post-deploy command | `inc/cli/class-command.php` | README, Commands |

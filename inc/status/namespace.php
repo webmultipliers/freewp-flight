@@ -4,8 +4,8 @@
  *
  * The same lines are shown on the Flight screen in wp-admin and printed by
  * `wp flight status`, so what an administrator reads and what a deploy
- * prints can't differ. Later versions add the manifest's health and the
- * counting switch here.
+ * prints can't differ. A day with many refused messages adds a warning
+ * line (refused_item()).
  *
  * @package freewp-flight
  */
@@ -180,6 +180,11 @@ function items( array $facts ): array {
 
 	$items[] = counting_item( $facts );
 
+	$refused = refused_item( $facts );
+	if ( null !== $refused ) {
+		$items[] = $refused;
+	}
+
 	$items[] = [
 		'key'   => 'environment',
 		'label' => __( 'Environment', 'freewp-flight' ),
@@ -247,6 +252,40 @@ function counting_item( array $facts ): array {
 	);
 
 	return $item;
+}
+
+/**
+ * Below this many refused messages in a day, no share of them is worth a
+ * warning: a handful of prefetches or repeats on a quiet day is normal.
+ */
+const REFUSED_FLOOR = 100;
+
+/**
+ * A warning when today's refused messages pass half of today's served
+ * impressions, or null when they don't. A sign of a flood, a broken page or
+ * a bot; the Report's filtered counts say which reason. It only warns:
+ * counting goes on as switched. Pure.
+ *
+ * @param array{environment: string, counting_switch: bool, today: array{served: int, seen: int, clicks: int, refused: int}} $facts Facts from facts().
+ * @return array{key: string, label: string, state: string, text: string}|null
+ */
+function refused_item( array $facts ): ?array {
+	$refused = $facts['today']['refused'];
+	if ( 'production' !== $facts['environment'] || ! $facts['counting_switch'] || $refused < REFUSED_FLOOR || $refused * 2 <= $facts['today']['served'] ) {
+		return null;
+	}
+
+	return [
+		'key'   => 'refused',
+		'label' => __( 'Refused today', 'freewp-flight' ),
+		'state' => 'warning',
+		'text'  => sprintf(
+			/* translators: 1: refused messages today, 2: served impressions today. */
+			__( '%1$d refused against %2$d served: more than half. Something may be flooding the counting address or a page may be broken. The Report\'s filtered counts give each reason. Counting goes on.', 'freewp-flight' ),
+			$refused,
+			$facts['today']['served']
+		),
+	];
 }
 
 /**
