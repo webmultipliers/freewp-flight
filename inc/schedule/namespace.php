@@ -139,6 +139,24 @@ function overlap( array $a, array $b ): bool {
 }
 
 /**
+ * The published Exclusive flights, other than this one, that share its
+ * zone, target and some of its days. The Schedule panel's script makes the
+ * same check as dates are picked (assets/schedule-panel.js). Pure.
+ *
+ * @param array{id: int, zone: string, target: string, starts: string, ends: string} $flight The flight.
+ * @param list<flight_array> $others Every flight.
+ * @return list<flight_array>
+ */
+function exclusive_conflicts( array $flight, array $others ): array {
+	return array_values(
+		array_filter(
+			$others,
+			static fn ( array $other ): bool => $other['id'] !== $flight['id'] && 'publish' === $other['status'] && 'exclusive' === $other['tier'] && $other['zone'] === $flight['zone'] && $other['target'] === $flight['target'] && overlap( $flight, $other )
+		)
+	);
+}
+
+/**
  * What is wrong with a flight: one sentence per problem. Pure.
  *
  * @param flight_array $flight  The flight.
@@ -204,11 +222,9 @@ function problems( array $flight, array $others, array $zones, array $targets ):
 	}
 
 	if ( 'exclusive' === $flight['tier'] && 'publish' === $flight['status'] ) {
-		foreach ( $others as $other ) {
-			if ( $other['id'] !== $flight['id'] && 'publish' === $other['status'] && 'exclusive' === $other['tier'] && $other['zone'] === $flight['zone'] && $other['target'] === $flight['target'] && overlap( $flight, $other ) ) {
-				/* translators: 1: other flight's title, 2: its ID. */
-				$problems[] = sprintf( __( 'Two Exclusive flights share this zone, target and dates: this one and "%1$s" (#%2$d). Only one can show at a time.', 'freewp-flight' ), $other['title'], $other['id'] );
-			}
+		foreach ( exclusive_conflicts( $flight, $others ) as $other ) {
+			/* translators: 1: other flight's title, 2: its ID. */
+			$problems[] = sprintf( __( 'Two Exclusive flights share this zone, target and dates: this one and "%1$s" (#%2$d). Only one can show at a time.', 'freewp-flight' ), $other['title'], $other['id'] );
 		}
 	}
 

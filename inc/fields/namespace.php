@@ -20,6 +20,7 @@
 
 namespace Freewp\Flight\Fields;
 
+use Freewp\Flight;
 use Freewp\Flight\Abilities;
 use Freewp\Flight\Changes;
 use Freewp\Flight\Orders;
@@ -70,6 +71,7 @@ function bootstrap(): void {
 	add_action( 'init', __NAMESPACE__ . '\\register_meta', 11 );
 	add_action( 'add_meta_boxes_' . Records\PLACEMENT, __NAMESPACE__ . '\\add_flight_panel' );
 	add_action( 'add_meta_boxes_' . Records\ORDER, __NAMESPACE__ . '\\add_order_panel' );
+	add_action( 'admin_enqueue_scripts', __NAMESPACE__ . '\\panel_assets' );
 	add_filter( 'wp_insert_post_data', __NAMESPACE__ . '\\set_creative', 10, 2 );
 	add_action( 'save_post_' . Records\PLACEMENT, __NAMESPACE__ . '\\save_flight', 10, 2 );
 	add_action( 'save_post_' . Records\ORDER, __NAMESPACE__ . '\\save_order', 10, 2 );
@@ -566,6 +568,54 @@ function print_flight_panel( WP_Post $post ): void {
 	}
 
 	print_fields( flight_fields(), $values );
+	print_booking_check( $post->ID );
+}
+
+/**
+ * The live Exclusive check under the Schedule panel: the published
+ * Exclusive flights it is checked against, for the panel's script, and the
+ * place its warning appears. A warning only: saving is never stopped.
+ *
+ * @param int $post_id The flight being edited.
+ */
+function print_booking_check( int $post_id ): void {
+	$exclusive = [];
+	foreach ( Schedule\load( [ 'publish' ] ) as $flight ) {
+		if ( $flight['id'] !== $post_id && 'exclusive' === $flight['tier'] ) {
+			$exclusive[] = [
+				'id'     => $flight['id'],
+				'title'  => '' !== $flight['title'] ? $flight['title'] : __( '(no title)', 'freewp-flight' ),
+				'zone'   => $flight['zone'],
+				'target' => $flight['target'],
+				'starts' => $flight['starts'],
+				'ends'   => $flight['ends'],
+			];
+		}
+	}
+
+	printf(
+		'<div class="notice notice-warning inline" id="flight-booking-check" role="status" data-flight-exclusive="%s" hidden><p></p></div>',
+		esc_attr( (string) wp_json_encode( $exclusive ) )
+	);
+}
+
+/**
+ * The Schedule panel's script, on a flight's edit screen only.
+ */
+function panel_assets(): void {
+	$screen = get_current_screen();
+	if ( null === $screen || 'post' !== $screen->base || Records\PLACEMENT !== $screen->post_type ) {
+		return;
+	}
+
+	wp_enqueue_script(
+		'flight-schedule-panel',
+		plugins_url( 'assets/schedule-panel.js', dirname( __DIR__, 2 ) . '/freewp-flight.php' ),
+		[ 'wp-i18n' ],
+		Flight\VERSION,
+		true
+	);
+	wp_set_script_translations( 'flight-schedule-panel', 'freewp-flight' );
 }
 
 /**

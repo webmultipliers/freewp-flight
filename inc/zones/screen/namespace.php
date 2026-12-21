@@ -6,9 +6,11 @@
  * size, what is live in it, whether it has House cover, its inventory
  * (viewable impressions over the last 30 days for each page it showed on,
  * House included) and, for the next three months, how many Paid or
- * Exclusive flights are booked in it: none means unsold.
+ * Exclusive flights are booked in it: none means unsold. Below it, the
+ * same months for each page (target) of a zone that has a booking, with
+ * Exclusive named, so a page that is already taken shows before booking.
  *
- * months() is pure and tested on its own.
+ * months() and by_target() are pure and tested on their own.
  *
  * @package freewp-flight
  */
@@ -86,6 +88,60 @@ function months( array $flights, string $zone, string $today, int $count ): arra
 	}
 
 	return $months;
+}
+
+/**
+ * For each page (target) of a zone with any booking in the coming months,
+ * how many published Paid and Exclusive flights that their order lets run
+ * share a day with each month, on the days they can show. Targets with
+ * nothing booked are left out. Pure.
+ *
+ * @param list<flight_array> $flights Every flight.
+ * @param string             $zone    The zone's slug.
+ * @param string             $today   Today, Y-m-d.
+ * @param int                $count   How many months, this one first.
+ * @return array<int|string, list<array{month: string, paid: int, exclusive: int}>> By target: a term ID, or any.
+ */
+function by_target( array $flights, string $zone, string $today, int $count ): array {
+	$first = new \DateTimeImmutable( substr( $today, 0, 7 ) . '-01', new \DateTimeZone( 'UTC' ) );
+	$spans = [];
+	for ( $i = 0; $i < $count; $i++ ) {
+		$start   = $first->modify( "+{$i} months" );
+		$spans[] = [
+			'month'  => $start->format( 'Y-m' ),
+			'starts' => $start->format( 'Y-m-d' ),
+			'ends'   => $start->modify( 'last day of this month' )->format( 'Y-m-d' ),
+		];
+	}
+
+	$counts = [];
+	foreach ( $flights as $flight ) {
+		if ( $zone !== $flight['zone'] || 'publish' !== $flight['status'] || ! in_array( $flight['tier'], [ 'paid', 'exclusive' ], true ) || '' !== $flight['gate'] ) {
+			continue;
+		}
+		$running = Schedule\running( $flight );
+		foreach ( $spans as $i => $span ) {
+			if ( Schedule\overlap( $running, $span ) ) {
+				$counts[ $flight['target'] ][ $i ][ $flight['tier'] ] = ( $counts[ $flight['target'] ][ $i ][ $flight['tier'] ] ?? 0 ) + 1;
+			}
+		}
+	}
+
+	$booked = [];
+	foreach ( $counts as $target => $by_month ) {
+		$months = [];
+		foreach ( $spans as $i => $span ) {
+			$months[] = [
+				'month'     => $span['month'],
+				'paid'      => $by_month[ $i ]['paid'] ?? 0,
+				'exclusive' => $by_month[ $i ]['exclusive'] ?? 0,
+			];
+		}
+		$booked[ $target ] = $months;
+	}
+	ksort( $booked );
+
+	return $booked;
 }
 
 /**
@@ -173,5 +229,72 @@ function render(): void {
 		}
 		echo '</tr>';
 	}
-	echo '</tbody></table></div>';
+	echo '</tbody></table>';
+
+	render_by_target( $zones, $flights, $today );
+	echo '</div>';
+}
+
+/**
+ * Print the bookings by page: each zone and target with a booking, month
+ * by month, with Exclusive named.
+ *
+ * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones   Registered zones by slug.
+ * @param list<flight_array>                                                                                      $flights Every flight.
+ * @param string                                                                                                  $today   Today, Y-m-d.
+ */
+function render_by_target( array $zones, array $flights, string $today ): void {
+	echo '<h2 id="flight-booked-heading">' . esc_html__( 'Booked by page', 'freewp-flight' ) . '</h2>';
+	$rows = [];
+	foreach ( array_keys( $zones ) as $slug ) {
+		foreach ( by_target( $flights, (string) $slug, $today, MONTHS ) as $target => $months ) {
+			$rows[] = [ (string) $slug, (string) $target, $months ];
+		}
+	}
+	if ( [] === $rows ) {
+		echo '<p>' . esc_html__( 'No Paid or Exclusive flight is booked in the coming months.', 'freewp-flight' ) . '</p>';
+		return;
+	}
+
+	echo '<p class="description">' . esc_html__( 'Before booking Exclusive, check its zone and page here: an Exclusive already booked is named.', 'freewp-flight' ) . '</p>';
+	echo '<table class="widefat striped" id="flight-booked" aria-labelledby="flight-booked-heading"><thead><tr>';
+	$headings = [ __( 'Zone', 'freewp-flight' ), __( 'Page', 'freewp-flight' ) ];
+	foreach ( months( [], '', $today, MONTHS ) as $month ) {
+		$headings[] = wp_date( 'F Y', (int) strtotime( $month['month'] . '-15' ) ) ?: $month['month'];
+	}
+	foreach ( $headings as $heading ) {
+		printf( '<th scope="col">%s</th>', esc_html( $heading ) );
+	}
+	echo '</tr></thead><tbody>';
+	foreach ( $rows as [ $slug, $target, $months ] ) {
+		printf( '<tr data-flight-booked="%s">', esc_attr( $slug . ':' . $target ) );
+		printf( '<th scope="row">%s</th><td>%s</td>', esc_html( $zones[ $slug ]['label'] ), esc_html( Report\target_name( $target ) ) );
+		foreach ( $months as $month ) {
+			printf( '<td data-month="%1$s">%2$s</td>', esc_attr( $month['month'] ), esc_html( booked_text( $month['paid'], $month['exclusive'] ) ) );
+		}
+		echo '</tr>';
+	}
+	echo '</tbody></table>';
+}
+
+/**
+ * A month's bookings in words: Exclusive first, then Paid.
+ *
+ * @param int $paid      Paid flights.
+ * @param int $exclusive Exclusive flights.
+ */
+function booked_text( int $paid, int $exclusive ): string {
+	$parts = [];
+	if ( $exclusive > 1 ) {
+		/* translators: %d: number of Exclusive flights, 2 or more. */
+		$parts[] = sprintf( __( '%d Exclusive (a conflict)', 'freewp-flight' ), $exclusive );
+	} elseif ( 1 === $exclusive ) {
+		$parts[] = __( 'Exclusive', 'freewp-flight' );
+	}
+	if ( $paid > 0 ) {
+		/* translators: %d: number of flights. */
+		$parts[] = sprintf( _n( '%d paid flight', '%d paid flights', $paid, 'freewp-flight' ), $paid );
+	}
+
+	return [] === $parts ? __( 'Unsold', 'freewp-flight' ) : implode( ', ', $parts );
 }

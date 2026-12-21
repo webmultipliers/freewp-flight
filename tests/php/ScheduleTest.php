@@ -179,4 +179,14 @@ final class ScheduleTest extends TestCase {
 		// Paid flights share by weight: no conflict.
 		$this->assertSame( [], Schedule\problems( $this->flight(), [ $this->flight(), $this->flight( [ 'id' => 413 ] ) ], self::ZONES, self::TARGETS ) );
 	}
+
+	public function test_exclusive_conflicts_are_the_other_published_exclusive_flights_on_shared_days(): void {
+		$one   = $this->flight( [ 'tier' => 'paid' ] );
+		$two   = $this->flight( [ 'id' => 413, 'tier' => 'exclusive', 'starts' => '2027-02-20', 'ends' => '2027-03-20' ] );
+		$draft = $this->flight( [ 'id' => 414, 'tier' => 'exclusive', 'status' => 'draft' ] );
+
+		// Checked before booking, whatever this flight's own tier or status.
+		$this->assertSame( [ 413 ], array_column( Schedule\exclusive_conflicts( $one, [ $one, $two, $draft ] ), 'id' ) );
+		$this->assertSame( [], Schedule\exclusive_conflicts( $two, [ $two ] ), 'Never itself.' );
+	}
 }

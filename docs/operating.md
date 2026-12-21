@@ -37,9 +37,11 @@ House flight. It covers one zone and one target, never the whole site: an
 Exclusive on the category page header for Hosting says nothing about any
 other category or zone.
 
-- Before booking, open Flight, Flights and filter by the zone: any published
-  Exclusive flight for the same target whose dates overlap yours is a
-  conflict.
+- Before booking, open Flight, Zones: "Booked by page" names any Exclusive
+  already booked for each zone and page in the coming months.
+- In the flight's Schedule panel, choosing Exclusive with a zone, target and
+  dates that another published Exclusive flight already has shows a warning
+  at once, before saving.
 - Two Exclusive flights for the same zone, target and days are a warning,
   not a block. While both are live they take turns by weight, so neither
   sponsor gets what Exclusive promised. Move one's dates or target.
@@ -49,7 +51,8 @@ other category or zone.
 Paid flights for the same zone and target share it by weight: two flights at
 weight 1 take turns evenly, and a flight at weight 3 next to one at weight 1
 shows three times as often. The Zones screen counts how many Paid and
-Exclusive flights are booked per zone each month.
+Exclusive flights are booked per zone each month, and per page under
+"Booked by page".
 
 ## House cover
 
