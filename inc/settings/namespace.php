@@ -20,7 +20,6 @@ use Freewp\Flight\Admin;
 use Freewp\Flight\Admin\Overview;
 use Freewp\Flight\Counting;
 use Freewp\Flight\Delivery;
-use Freewp\Flight\Manifest;
 use Freewp\Flight\Preview;
 
 /**
@@ -137,7 +136,6 @@ function save(): void {
 		} else {
 			update_option( Delivery\LABEL, $values['label'], false );
 		}
-		Manifest\mark();
 	}
 	if ( isset( $values['counting'] ) ) {
 		Counting\turn( $values['counting'], get_current_user_id() );

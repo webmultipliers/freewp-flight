@@ -4,18 +4,24 @@
  *
  * The zone's script posts a short message to one open address when a
  * creative is drawn (served), when it has been in view for a second (seen)
- * and when its link is followed (click). This file reads the message,
- * checks it, and adds one to a row of Flight's own totals table: one row per
- * day, flight, zone and target shown. A message the checks refuse is counted
- * too, by reason, so a report can show what was left out and why.
+ * and when its link is followed (click). The message holds the token the
+ * decision came with (inc/tokens/) and what happened, and nothing else:
+ * what is counted is read from the token, so only something Flight decided
+ * can be counted, and each token counts once for each kind. The result is
+ * added to a row of Flight's own totals table: one row per day, flight, zone
+ * and target shown. A message the checks refuse is counted too, by reason,
+ * so a report can show what was left out and why.
+ *
+ * One showing in one zone is one served impression. The same flight shown in
+ * two places on a page is two.
  *
  * Nothing here identifies a visitor: a message carries no login, no cookie
  * is set, and the totals hold numbers only. Counting runs only on
- * production, and only while the counting switch is on. The switch travels
- * in the manifest, so with it off the script sends nothing.
+ * production, and only while the counting switch is on. Every decision says
+ * whether it is, so with it off the script sends nothing.
  *
  * verdict() and read() are pure and tested on their own; the rest reads
- * WordPress and writes the two tables.
+ * WordPress and writes the tables.
  *
  * @package freewp-flight
  */
@@ -23,11 +29,10 @@
 namespace Freewp\Flight\Counting;
 
 use Freewp\Flight\Dependencies;
-use Freewp\Flight\Manifest;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
+use Freewp\Flight\Tokens;
 use Freewp\Flight\Upgrade;
-use Freewp\Flight\Zones;
 use RuntimeException;
 use wpdb;
 use WP_REST_Request;
@@ -35,9 +40,16 @@ use WP_REST_Response;
 use WP_REST_Server;
 
 /**
- * The version whose upgrade step makes the tables.
+ * The version whose upgrade step makes the last of the tables counting
+ * needs (the used tokens').
  */
-const INSTALLED_IN = '0.6.0';
+const INSTALLED_IN = '0.24.0';
+
+/**
+ * The day counting changed from once for each flight on a page view to once
+ * for each showing, Y-m-d. Set only on a site that had counted before.
+ */
+const SHOWINGS_SINCE = 'freewp_flight_showings_since';
 
 /**
  * The totals table, without the site's prefix. Its name and columns are
@@ -89,23 +101,12 @@ const KINDS = [
 ];
 
 /**
- * How long a manifest key is good for.
- */
-const KEY_LIFE = 86400;
-
-/**
- * How far ahead of the server's clock a key may claim to be: a manifest
- * built on another server a moment later.
- */
-const KEY_AHEAD = 60;
-
-/**
  * The reasons a message is refused. Permanent: they are stored.
  */
-const REASONS = [ 'unreadable', 'another-site', 'prefetch', 'stale-key', 'not-live', 'unknown-target', 'ceiling', 'no-served', 'repeat' ];
+const REASONS = [ 'unreadable', 'another-site', 'prefetch', 'bad-token', 'expired', 'ceiling', 'no-served', 'repeat' ];
 
 /**
- * The object cache group for the once-per-page-view rules.
+ * The object cache group for the limit on one sender and the refused tally.
  */
 const GROUP = 'freewp_flight_counting';
 
@@ -114,15 +115,6 @@ const GROUP = 'freewp_flight_counting';
  * shortened network address, so many visitors share one.
  */
 const SENDER_LIMIT = 600;
-
-/**
- * A second click on one flight in one page view inside this many seconds
- * is not counted: the script's CLICK_GAP, in seconds.
- */
-const CLICK_GAP = 10;
-
-// The stretch of time SENDER_LIMIT covers is five minutes, and a page view
-// is remembered for a day: both are written in once() where they are used.
 
 /**
  * The counting address: Blockstudio's route for the zone block's open
@@ -163,8 +155,7 @@ function switched_on(): bool {
 }
 
 /**
- * Turn the counting switch on or off, and record when and by whom. The
- * manifest carries the switch, so it is rebuilt.
+ * Turn the counting switch on or off, and record when and by whom.
  *
  * @param bool $on   On or off.
  * @param int  $user The user who did it; 0 from the command line.
@@ -184,8 +175,6 @@ function turn( bool $on, int $user ): bool {
 		'by' => $user,
 	];
 	update_option( HISTORY, $history, false );
-
-	Manifest\rebuild();
 
 	return true;
 }
@@ -222,35 +211,16 @@ function ceiling(): int {
 }
 
 /**
- * A message as the script sent it, or null when it can't be read.
+ * A message as the script sent it, or null when it can't be read. Pure.
  *
- * @param array<mixed> $params What arrived: f, z, t, k, key and n.
- * @return array{flight: int, zone: string, target: string, kinds: list<string>, key: string, view: string}|null
+ * @param array<mixed> $params What arrived: token and k.
+ * @return array{token: string, kinds: list<string>}|null
  */
 function read( array $params ): ?array {
-	$flight = $params['f'] ?? null;
-	$zone   = $params['z'] ?? null;
-	$target = $params['t'] ?? null;
-	$kinds  = $params['k'] ?? null;
-	$key    = $params['key'] ?? null;
-	$view   = $params['n'] ?? null;
-
-	if ( ! is_scalar( $flight ) || ! is_string( $zone ) || ! is_scalar( $target ) || ! is_string( $key ) || ! is_string( $view ) ) {
-		return null;
-	}
-
-	$flight = (string) $flight;
-	$target = (string) $target;
-	$kinds  = is_string( $kinds ) ? [ $kinds ] : $kinds;
-
-	if (
-		! ctype_digit( $flight ) || (int) $flight < 1
-		|| 1 !== preg_match( '/^[a-z][a-z0-9-]{0,39}$/', $zone )
-		|| ( 'any' !== $target && ( ! ctype_digit( $target ) || (int) $target < 1 ) )
-		|| 1 !== preg_match( '/^[a-z0-9.]{8,40}$/', $key )
-		|| 1 !== preg_match( '/^[a-f0-9]{16,32}$/', $view )
-		|| ! is_array( $kinds ) || [] === $kinds || count( $kinds ) > count( KINDS )
-	) {
+	$token = $params['token'] ?? null;
+	$kinds = $params['k'] ?? null;
+	$kinds = is_string( $kinds ) ? [ $kinds ] : $kinds;
+	if ( ! is_string( $token ) || '' === $token || strlen( $token ) > 256 || ! is_array( $kinds ) || [] === $kinds || count( $kinds ) > count( KINDS ) ) {
 		return null;
 	}
 
@@ -263,59 +233,35 @@ function read( array $params ): ?array {
 	}
 
 	return [
-		'flight' => (int) $flight,
-		'zone'   => $zone,
-		'target' => 'any' === $target ? 'any' : (string) (int) $target,
-		'kinds'  => $named,
-		'key'    => $key,
-		'view'   => $view,
+		'token' => $token,
+		// Served first: seen and click need it.
+		'kinds' => array_values( array_intersect( array_keys( KINDS ), $named ) ),
 	];
 }
 
 /**
- * Why a message is refused, or '' when it counts. These are the checks that
- * need no object cache; once() adds the ones that do.
+ * Why a whole message is refused, or '' when its kinds may be counted. Pure.
  *
- * @param array{flight: int, zone: string, target: string, kinds: list<string>, key: string, view: string} $message The message.
- * @param array{now: int, site: string, purpose: string, key_built: int|null, flights: list<array<mixed>>, zone_target: string|null, term_exists: bool, counted: array<string, int>, ceiling: int} $facts What the server knows: the time, the request's Sec-Fetch-Site and purpose headers, when the key's manifest was built (null for a key Flight never made), the manifest's flights, what the message's zone aims at (null when it isn't registered), whether the target is a real term of that taxonomy, what the flight has counted today by kind, and the ceiling.
+ * A token is good for what was decided when it was issued: a flight that
+ * ended a moment later was still shown, so its dates aren't checked again.
+ *
+ * @param string[]                                                                          $kinds   What happened.
+ * @param array{flight: int, creative: int, zone: string, target: string, issued: int}|null $showing What the token says, or null for a token Flight never made.
+ * @param array{now: int, site: string, purpose: string}                                    $facts   The time, and the request's Sec-Fetch-Site and purpose headers.
  */
-function verdict( array $message, array $facts ): string {
+function verdict( array $kinds, ?array $showing, array $facts ): string {
 	if ( 'cross-site' === $facts['site'] ) {
 		return 'another-site';
 	}
 	if ( str_contains( $facts['purpose'], 'prefetch' ) || str_contains( $facts['purpose'], 'prerender' ) ) {
 		return 'prefetch';
 	}
-	if ( null === $facts['key_built'] || $facts['key_built'] > $facts['now'] + KEY_AHEAD || $facts['now'] - $facts['key_built'] > KEY_LIFE ) {
-		return 'stale-key';
+	if ( null === $showing ) {
+		return 'bad-token';
 	}
-
-	$flight = null;
-	foreach ( $facts['flights'] as $entry ) {
-		if ( ( $entry['id'] ?? null ) === $message['flight'] ) {
-			$flight = $entry;
-			break;
-		}
-	}
-
-	$from = is_array( $flight ) && is_int( $flight['from'] ?? null ) ? $flight['from'] : null;
-	$to   = is_array( $flight ) && is_int( $flight['to'] ?? null ) ? $flight['to'] : null;
-	if ( null === $flight || null === $from || null === $to || $from > $facts['now'] || ( 0 !== $to && $facts['now'] > $to ) ) {
-		return 'not-live';
-	}
-
-	$aimed = (string) ( is_scalar( $flight['target'] ?? null ) ? $flight['target'] : '' );
-	if (
-		null === $facts['zone_target']
-		|| ( $flight['zone'] ?? null ) !== $message['zone']
-		|| ( 'any' !== $message['target'] && ( 'none' === $facts['zone_target'] || ! $facts['term_exists'] ) )
-		|| ( 'any' !== $aimed && $aimed !== $message['target'] )
-	) {
-		return 'unknown-target';
-	}
-
-	if ( [] === under_ceiling( $message['kinds'], $facts['counted'], $facts['ceiling'] ) ) {
-		return 'ceiling';
+	$age = $facts['now'] - $showing['issued'];
+	if ( $age > ( in_array( 'served', $kinds, true ) ? Tokens\SERVED_WITHIN : Tokens\LIFE ) ) {
+		return 'expired';
 	}
 
 	return '';
@@ -353,9 +299,14 @@ function receive( array $params ): array {
 /**
  * Check a message and count it, or count its refusal.
  *
+ * Kinds at today's ceiling, or already counted for this token, are dropped
+ * one by one; the rest of the message still counts. The token is used up
+ * before the total is added to, so a write that fails loses one count and
+ * can never add one twice.
+ *
  * @param array<mixed> $params The message as it arrived.
  * @param int          $now    Unix time.
- * @return string Why it was refused, or '' when it was counted.
+ * @return string Why nothing was counted, or '' when something was.
  */
 function count_message( array $params, int $now ): string {
 	$day     = wp_date( 'Y-m-d', $now );
@@ -367,48 +318,46 @@ function count_message( array $params, int $now ): string {
 		return 'unreadable';
 	}
 
-	$manifest = Manifest\current();
-	$zone     = Zones\get( $message['zone'] );
-	$taxonomy = null === $zone ? '' : Zones\taxonomy( $zone['target'] );
-	$real     = Records\PLACEMENT === get_post_type( $message['flight'] );
-
-	$reason = verdict(
-		$message,
+	$showing = Tokens\read( $message['token'] );
+	$reason  = verdict(
+		$message['kinds'],
+		$showing,
 		[
-			'now'         => $now,
-			'site'        => header_value( 'HTTP_SEC_FETCH_SITE' ),
-			'purpose'     => header_value( 'HTTP_SEC_PURPOSE' ) . ' ' . header_value( 'HTTP_PURPOSE' ),
-			'key_built'   => Manifest\built_of( $message['key'] ),
-			'flights'     => $manifest['flights'] ?? [],
-			'zone_target' => null === $zone ? null : $zone['target'],
-			'term_exists' => 'any' !== $message['target'] && '' !== $taxonomy && null !== term_exists( (int) $message['target'], $taxonomy ),
-			'counted'     => $real ? counted( $day, $message['flight'] ) : [],
-			'ceiling'     => ceiling(),
+			'now'     => $now,
+			'site'    => header_value( 'HTTP_SEC_FETCH_SITE' ),
+			'purpose' => header_value( 'HTTP_SEC_PURPOSE' ) . ' ' . header_value( 'HTTP_PURPOSE' ),
 		]
 	);
-
-	$flight = $real ? $message['flight'] : 0;
-	if ( '' !== $reason ) {
+	$flight  = $showing['flight'] ?? 0;
+	if ( '' === $reason && too_many() ) {
+		$reason = 'repeat';
+	}
+	if ( '' !== $reason || null === $showing ) {
 		refuse( $day, $reason, $flight );
 		return $reason;
 	}
 
-	// Kinds at today's ceiling, or already counted for this page view, are
-	// dropped one by one; the rest of the message still counts.
-	$counting = under_ceiling( $message['kinds'], counted( $day, $message['flight'] ), ceiling() );
-	if ( count( $counting ) < count( $message['kinds'] ) ) {
-		refuse( $day, 'ceiling', $flight );
-	}
-	$checked = once( [ 'kinds' => $counting ] + $message );
-	if ( [] === $checked['kinds'] ) {
-		refuse( $day, $checked['reason'], $flight );
-		return $checked['reason'];
-	}
-	if ( '' !== $checked['reason'] ) {
-		refuse( $day, $checked['reason'], $flight );
+	$under   = under_ceiling( $message['kinds'], counted( $day, $flight ), ceiling() );
+	$dropped = count( $under ) < count( $message['kinds'] ) ? [ 'ceiling' ] : [];
+	$kinds   = [];
+	foreach ( $under as $kind ) {
+		$why = Tokens\spend( $message['token'], $kind, $now );
+		if ( '' === $why ) {
+			$kinds[] = $kind;
+		} else {
+			$dropped[] = $why;
+		}
 	}
 
-	add( $day, [ 'kinds' => $checked['kinds'] ] + $message );
+	// "failed" is the database's, not the sender's: nothing more is written.
+	foreach ( array_diff( array_unique( $dropped ), [ 'failed' ] ) as $why ) {
+		refuse( $day, $why, $flight );
+	}
+	if ( [] === $kinds ) {
+		return $dropped[0] ?? 'failed';
+	}
+
+	add( $day, $showing, $kinds );
 
 	return '';
 }
@@ -425,65 +374,20 @@ function header_value( string $name ): string {
 }
 
 /**
- * The checks only a persistent object cache makes possible, since they need
- * the server to remember a page view for a while: a page view counts a
- * flight served and seen once, and a click once per CLICK_GAP seconds, as
- * the script does; a click needs that page view's served message (or brings
- * served with it); and one sender can't repeat without end. Without one
- * they are skipped, and the script alone keeps to them.
- *
- * A kind already counted is dropped and the rest still count.
- *
- * @param array{flight: int, zone: string, target: string, kinds: list<string>, key: string, view: string} $message The message.
- * @return array{kinds: list<string>, reason: string} The kinds to count, and why any were dropped ('' when none were).
+ * Whether this sender has posted too many messages in these five minutes. It
+ * needs a persistent object cache, which is where the tally is kept; without
+ * one it is never too many, and each token still counts only once.
  */
-function once( array $message ): array {
-	if ( ! wp_using_ext_object_cache() ) {
-		return [
-			'kinds'  => $message['kinds'],
-			'reason' => '',
-		];
+function too_many(): bool {
+	$sender = wp_using_ext_object_cache() ? sender() : '';
+	if ( '' === $sender ) {
+		return false;
 	}
 
-	$sender = sender();
-	if ( '' !== $sender ) {
-		wp_cache_add( 'sender:' . $sender, 0, GROUP, 5 * MINUTE_IN_SECONDS );
-		$sent = wp_cache_incr( 'sender:' . $sender, 1, GROUP );
-		if ( is_int( $sent ) && $sent > SENDER_LIMIT ) {
-			return [
-				'kinds'  => [],
-				'reason' => 'repeat',
-			];
-		}
-	}
+	wp_cache_add( 'sender:' . $sender, 0, GROUP, 5 * MINUTE_IN_SECONDS );
+	$sent = wp_cache_incr( 'sender:' . $sender, 1, GROUP );
 
-	$view = 'view:' . $message['view'] . ':' . $message['flight'] . ':';
-
-	if ( in_array( 'click', $message['kinds'], true ) && ! in_array( 'served', $message['kinds'], true ) && false === wp_cache_get( $view . 'served', GROUP ) ) {
-		return [
-			'kinds'  => [],
-			'reason' => 'no-served',
-		];
-	}
-
-	$kinds = [];
-	foreach ( $message['kinds'] as $kind ) {
-		if ( 'click' === $kind ) {
-			$last = wp_cache_get( $view . 'click', GROUP );
-			if ( is_int( $last ) && time() - $last < CLICK_GAP ) {
-				continue;
-			}
-			wp_cache_set( $view . 'click', time(), GROUP, DAY_IN_SECONDS );
-			$kinds[] = $kind;
-		} elseif ( wp_cache_add( $view . $kind, 1, GROUP, DAY_IN_SECONDS ) ) {
-			$kinds[] = $kind;
-		}
-	}
-
-	return [
-		'kinds'  => $kinds,
-		'reason' => count( $kinds ) < count( $message['kinds'] ) ? 'repeat' : '',
-	];
+	return is_int( $sent ) && $sent > SENDER_LIMIT;
 }
 
 /**
@@ -555,7 +459,7 @@ function number( mixed $value ): int {
 /**
  * A table's full name.
  *
- * @param string $table TABLE or FILTERED.
+ * @param string $table TABLE, FILTERED or Tokens\TABLE.
  */
 function table( string $table ): string {
 	$wpdb = db();
@@ -585,39 +489,66 @@ function counted( string $day, int $flight ): array {
 }
 
 /**
- * Add a message to its day's row, in one statement, so parallel requests
+ * Served impressions of some flights, each over its whole life, read
+ * straight from the table: goals are checked with this at every decision.
+ *
+ * @param array<int, int> $flights The flights.
+ * @return array<int, int> By flight ID; a flight never served is left out.
+ */
+function served( array $flights ): array {
+	if ( [] === $flights || ! ready() ) {
+		return [];
+	}
+
+	$wpdb = db();
+	$ids  = implode( ', ', array_fill( 0, count( $flights ), '%d' ) );
+	$sql  = $wpdb->prepare( "SELECT flight_id, SUM(served) AS served FROM %i WHERE flight_id IN ({$ids}) GROUP BY flight_id", array_merge( [ table( TABLE ) ], $flights ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $ids is only %d placeholders; every value is passed to prepare().
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Flight's own totals table, through its flight_id index; a cached number would run a flight past its goal. $sql is prepared above.
+	$rows   = is_string( $sql ) ? $wpdb->get_results( $sql, ARRAY_A ) : [];
+	$served = [];
+	foreach ( is_array( $rows ) ? $rows : [] as $row ) {
+		if ( is_array( $row ) ) {
+			$served[ number( $row['flight_id'] ?? 0 ) ] = number( $row['served'] ?? 0 );
+		}
+	}
+
+	return $served;
+}
+
+/**
+ * Add a showing to its day's row, in one statement, so parallel requests
  * can't lose a count. The row's sponsor, creative, flight target and order
  * are written with its first count of the day and never changed after.
  *
- * @param string                                                                                           $day     The day, Y-m-d.
- * @param array{flight: int, zone: string, target: string, kinds: list<string>, key: string, view: string} $message The message.
+ * @param string                                                                       $day     The day, Y-m-d.
+ * @param array{flight: int, creative: int, zone: string, target: string, issued: int} $showing What its token says.
+ * @param string[]                                                                     $kinds   What to add.
  */
-function add( string $day, array $message ): void {
+function add( string $day, array $showing, array $kinds ): void {
 	$wpdb = db();
 
-	$flight   = get_post( $message['flight'] );
-	$creative = null === $flight ? 0 : $flight->post_parent;
-	$sponsors = $creative > 0 ? get_the_terms( $creative, Records\BRAND ) : false;
-	$aimed    = get_post_meta( $message['flight'], 'flight_target', true );
-	$order    = get_post_meta( $message['flight'], Orders\LINK, true );
+	$sponsors = get_the_terms( $showing['creative'], Records\BRAND );
+	$aimed    = get_post_meta( $showing['flight'], 'flight_target', true );
+	$order    = get_post_meta( $showing['flight'], Orders\LINK, true );
 
 	$sql = $wpdb->prepare(
 		'INSERT INTO %i (day, flight_id, zone, target, served, seen, clicks, brand_id, creative_id, flight_target, order_id) VALUES (%s, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d) ON DUPLICATE KEY UPDATE served = served + %d, seen = seen + %d, clicks = clicks + %d',
 		table( TABLE ),
 		$day,
-		$message['flight'],
-		$message['zone'],
-		'any' === $message['target'] ? 0 : (int) $message['target'],
-		(int) in_array( 'served', $message['kinds'], true ),
-		(int) in_array( 'seen', $message['kinds'], true ),
-		(int) in_array( 'click', $message['kinds'], true ),
+		$showing['flight'],
+		$showing['zone'],
+		'any' === $showing['target'] ? 0 : (int) $showing['target'],
+		(int) in_array( 'served', $kinds, true ),
+		(int) in_array( 'seen', $kinds, true ),
+		(int) in_array( 'click', $kinds, true ),
 		is_array( $sponsors ) && isset( $sponsors[0] ) ? $sponsors[0]->term_id : 0,
-		$creative,
+		$showing['creative'],
 		is_numeric( $aimed ) ? (int) $aimed : 0,
 		is_numeric( $order ) ? (int) $order : 0,
-		(int) in_array( 'served', $message['kinds'], true ),
-		(int) in_array( 'seen', $message['kinds'], true ),
-		(int) in_array( 'click', $message['kinds'], true )
+		(int) in_array( 'served', $kinds, true ),
+		(int) in_array( 'seen', $kinds, true ),
+		(int) in_array( 'click', $kinds, true )
 	);
 	if ( is_string( $sql ) ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Flight's own totals table: one atomic add, written straight through; $sql is prepared above.
@@ -627,12 +558,12 @@ function add( string $day, array $message ): void {
 
 /**
  * Count a refused message, by day and reason. The flight is recorded only
- * when the message named a real one, so a sender can't make rows up. The
+ * when a token of ours names it, so a sender can't make rows up. The
  * tally stops at REFUSED_TALLY a day for each reason and flight.
  *
  * @param string $day    The day, Y-m-d.
  * @param string $reason One of REASONS.
- * @param int    $flight A real flight, or 0.
+ * @param int    $flight The token's flight, or 0.
  */
 function refuse( string $day, string $reason, int $flight ): void {
 	// Past the day's tally for this reason and flight, a flood of refused
@@ -689,18 +620,20 @@ function day_totals( string $day ): array {
 }
 
 /**
- * Whether the totals table exists.
+ * Whether one of the tables exists: the totals, unless another is named.
+ *
+ * @param string $table TABLE, FILTERED or Tokens\TABLE.
  */
-function installed(): bool {
+function installed( string $table = TABLE ): bool {
 	$wpdb = db();
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Asks whether Flight's own table exists; admin and command line only.
-	return table( TABLE ) === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( table( TABLE ) ) ) );
+	return table( $table ) === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( table( $table ) ) ) );
 }
 
 /**
- * The upgrade step that makes the two tables. Safe to run twice: dbDelta
- * only adds what is missing.
+ * The upgrade step that makes the tables, and brings ones made before up to
+ * date. Safe to run twice: dbDelta only adds what is missing.
  *
  * @throws RuntimeException When a table could not be made.
  */
@@ -712,6 +645,7 @@ function install(): void {
 	$collate = $wpdb->get_charset_collate();
 	$totals  = table( TABLE );
 	$refused = table( FILTERED );
+	$used    = table( Tokens\TABLE );
 
 	dbDelta(
 		"CREATE TABLE {$totals} (
@@ -729,7 +663,8 @@ function install(): void {
 			order_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			PRIMARY KEY  (id),
 			UNIQUE KEY slot (day,flight_id,zone,target),
-			KEY order_id (order_id)
+			KEY order_id (order_id),
+			KEY flight_day (flight_id,day)
 		) {$collate};"
 	);
 	dbDelta(
@@ -744,9 +679,59 @@ function install(): void {
 		) {$collate};"
 	);
 
-	if ( ! installed() ) {
-		throw new RuntimeException( 'The totals table could not be made.' );
+	// One row for a token that was served: its hash, and what else it has
+	// counted. A row goes a day later (Tokens\purge()).
+	dbDelta(
+		"CREATE TABLE {$used} (
+			token char(64) NOT NULL,
+			used_at bigint(20) unsigned NOT NULL,
+			seen tinyint(1) unsigned NOT NULL DEFAULT 0,
+			click tinyint(1) unsigned NOT NULL DEFAULT 0,
+			PRIMARY KEY  (token),
+			KEY used_at (used_at)
+		) {$collate};"
+	);
+
+	foreach ( [ TABLE, FILTERED, Tokens\TABLE ] as $table ) {
+		if ( ! installed( $table ) ) {
+			throw new RuntimeException( 'One of the counting tables could not be made.' );
+		}
 	}
+}
+
+/**
+ * The upgrade step for deciding on the server: the used tokens' table, the
+ * day counting changed, and the end of the public manifest, whose list,
+ * locks and hourly job go with it. Safe to run twice.
+ *
+ * @throws RuntimeException When a table could not be made.
+ */
+function install_tokens(): void {
+	install();
+
+	// Only a site that has counted before has a day to mark, and only once.
+	$today = wp_date( 'Y-m-d' );
+	$wpdb  = db();
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Flight's own totals table, once, in an upgrade.
+	$first = $wpdb->get_var( $wpdb->prepare( 'SELECT day FROM %i LIMIT 1', table( TABLE ) ) );
+	if ( null !== $first && is_string( $today ) ) {
+		add_option( SHOWINGS_SINCE, $today, '', false );
+	}
+
+	foreach ( [ 'freewp_flight_manifest', 'freewp_flight_manifest_lock', 'freewp_flight_manifest_dirty' ] as $option ) {
+		delete_option( $option );
+	}
+	wp_clear_scheduled_hook( 'blockstudio_cron_freewp_flight_zone_manifest' );
+}
+
+/**
+ * The day counting changed to once for each showing, or '' when it has
+ * always been that here.
+ */
+function showings_since(): string {
+	$day = get_option( SHOWINGS_SINCE, '' );
+
+	return is_string( $day ) ? $day : '';
 }
 
 /**

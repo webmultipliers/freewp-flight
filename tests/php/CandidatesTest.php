@@ -1,7 +1,7 @@
 <?php
 /**
- * The manifest: which flights it lists, their exact times, and what it
- * leaves out.
+ * The candidates: which flights the list holds, their exact times, what it
+ * leaves out, and what a creative puts on the page.
  *
  * @package freewp-flight
  */
@@ -12,12 +12,12 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Freewp\Flight\Creative;
 use Freewp\Flight\Delivery;
-use Freewp\Flight\Manifest;
+use Freewp\Flight\Candidates;
 
 /**
- * Manifest\window(), verdict() and entries(), and Delivery\target().
+ * Candidates\window(), verdict(), entries() and content(), and Delivery\target().
  */
-final class ManifestTest extends TestCase {
+final class CandidatesTest extends TestCase {
 
 	private const ZONES = [
 		'category-header' => [
@@ -119,24 +119,24 @@ final class ManifestTest extends TestCase {
 	 * @param array<string, mixed> $creative Changes to the creative.
 	 */
 	private function verdict( array $flight = [], string $time = '2027-02-10 12:00:00', array $creative = [] ): string {
-		return Manifest\verdict( $this->flight( $flight ), $this->creative( $creative ), self::ZONES, self::TARGETS, $this->new_york(), $this->at( $time ) );
+		return Candidates\verdict( $this->flight( $flight ), $this->creative( $creative ), self::ZONES, self::TARGETS, $this->new_york(), $this->at( $time ) );
 	}
 
 	public function test_dates_become_exact_times_in_the_sites_time_zone(): void {
-		$window = Manifest\window( '2027-02-01', '2027-02-28', $this->new_york() );
+		$window = Candidates\window( '2027-02-01', '2027-02-28', $this->new_york() );
 		$this->assertNotNull( $window );
 		$this->assertSame( $this->at( '2027-02-01 00:00:00' ), $window['from'] );
 		$this->assertSame( $this->at( '2027-02-28 23:59:59' ), $window['to'] );
 
-		$utc = Manifest\window( '2027-02-01', '2027-02-28', new DateTimeZone( 'UTC' ) );
+		$utc = Candidates\window( '2027-02-01', '2027-02-28', new DateTimeZone( 'UTC' ) );
 		$this->assertNotNull( $utc );
 		$this->assertSame( 5 * 3600, $window['from'] - $utc['from'] );
 	}
 
 	public function test_a_day_the_clocks_change_still_ends_on_its_last_second(): void {
 		// 2027-03-14 has 23 hours in New York; 2027-11-07 has 25.
-		$spring = Manifest\window( '2027-03-14', '2027-03-14', $this->new_york() );
-		$autumn = Manifest\window( '2027-11-07', '2027-11-07', $this->new_york() );
+		$spring = Candidates\window( '2027-03-14', '2027-03-14', $this->new_york() );
+		$autumn = Candidates\window( '2027-11-07', '2027-11-07', $this->new_york() );
 		$this->assertNotNull( $spring );
 		$this->assertNotNull( $autumn );
 		$this->assertSame( 23 * 3600 - 1, $spring['to'] - $spring['from'] );
@@ -145,24 +145,14 @@ final class ManifestTest extends TestCase {
 	}
 
 	public function test_no_end_runs_on_and_bad_dates_are_refused(): void {
-		$open = Manifest\window( '2027-02-01', '', $this->new_york() );
+		$open = Candidates\window( '2027-02-01', '', $this->new_york() );
 		$this->assertNotNull( $open );
 		$this->assertSame( 0, $open['to'] );
 
-		$this->assertNull( Manifest\window( '', '', $this->new_york() ) );
-		$this->assertNull( Manifest\window( '2027-02-30', '', $this->new_york() ) );
-		$this->assertNull( Manifest\window( '02/01/2027', '', $this->new_york() ) );
-		$this->assertNull( Manifest\window( '2027-02-10', '2027-02-01', $this->new_york() ) );
-	}
-
-	public function test_a_minute_address_names_a_minute_near_now(): void {
-		$now = 1800000000;
-		$this->assertTrue( Manifest\near( '30000000', $now ) );
-		$this->assertTrue( Manifest\near( '29999998', $now ) );
-		$this->assertTrue( Manifest\near( '30000002', $now ) );
-		$this->assertFalse( Manifest\near( '30000003', $now ) );
-		$this->assertFalse( Manifest\near( '999999', $now ) );
-		$this->assertFalse( Manifest\near( '-1', $now ) );
+		$this->assertNull( Candidates\window( '', '', $this->new_york() ) );
+		$this->assertNull( Candidates\window( '2027-02-30', '', $this->new_york() ) );
+		$this->assertNull( Candidates\window( '02/01/2027', '', $this->new_york() ) );
+		$this->assertNull( Candidates\window( '2027-02-10', '2027-02-01', $this->new_york() ) );
 	}
 
 	public function test_a_healthy_flight_is_listed(): void {
@@ -189,21 +179,21 @@ final class ManifestTest extends TestCase {
 		$this->assertSame( '', $this->verdict( [ 'target' => 'any' ] ) );
 	}
 
-	public function test_a_flight_whose_goal_is_reached_leaves_the_manifest(): void {
-		$this->assertSame( [], Manifest\reached( [], [ 412 => 9000 ] ), 'No goal, never reached.' );
-		$this->assertSame( [], Manifest\reached( [ 412 => 0 ], [ 412 => 9000 ] ) );
-		$this->assertSame( [], Manifest\reached( [ 412 => 5000 ], [ 412 => 4999 ] ) );
-		$this->assertSame( [], Manifest\reached( [ 412 => 5000 ], [] ), 'Nothing served yet.' );
-		$this->assertSame( [ 412 => true ], Manifest\reached( [ 412 => 5000 ], [ 412 => 5000 ] ) );
-		$this->assertSame( [ 412 => true ], Manifest\reached( [ 412 => 5000, 413 => 100 ], [ 412 => 7000, 413 => 99 ] ) );
+	public function test_a_flight_whose_goal_is_reached_leaves_the_candidates(): void {
+		$this->assertSame( [], Candidates\reached( [], [ 412 => 9000 ] ), 'No goal, never reached.' );
+		$this->assertSame( [], Candidates\reached( [ 412 => 0 ], [ 412 => 9000 ] ) );
+		$this->assertSame( [], Candidates\reached( [ 412 => 5000 ], [ 412 => 4999 ] ) );
+		$this->assertSame( [], Candidates\reached( [ 412 => 5000 ], [] ), 'Nothing served yet.' );
+		$this->assertSame( [ 412 => true ], Candidates\reached( [ 412 => 5000 ], [ 412 => 5000 ] ) );
+		$this->assertSame( [ 412 => true ], Candidates\reached( [ 412 => 5000, 413 => 100 ], [ 412 => 7000, 413 => 99 ] ) );
 
 		$flight  = $this->flight();
 		$reached = [ $flight['id'] => true ];
 		$at      = $this->at( '2027-02-10 12:00:00' );
-		$this->assertSame( 'goal', Manifest\verdict( $flight, $this->creative(), self::ZONES, self::TARGETS, $this->new_york(), $at, $reached ) );
-		$this->assertSame( 'ended', Manifest\verdict( $flight, $this->creative(), self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-03-01 00:00:00' ), $reached ), 'An ended flight says ended.' );
-		$this->assertSame( [], Manifest\entries( [ $flight ], [ 381 => $this->creative() ], self::ZONES, self::TARGETS, $this->new_york(), $at, $reached ) );
-		$this->assertCount( 1, Manifest\entries( [ $flight ], [ 381 => $this->creative() ], self::ZONES, self::TARGETS, $this->new_york(), $at, [ 999 => true ] ) );
+		$this->assertSame( 'goal', Candidates\verdict( $flight, $this->creative(), self::ZONES, self::TARGETS, $this->new_york(), $at, $reached ) );
+		$this->assertSame( 'ended', Candidates\verdict( $flight, $this->creative(), self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-03-01 00:00:00' ), $reached ), 'An ended flight says ended.' );
+		$this->assertSame( [], Candidates\entries( [ $flight ], [ 381 => $this->creative() ], self::ZONES, self::TARGETS, $this->new_york(), $at, [], $reached ) );
+		$this->assertCount( 1, Candidates\entries( [ $flight ], [ 381 => $this->creative() ], self::ZONES, self::TARGETS, $this->new_york(), $at, [], [ 999 => true ] ) );
 	}
 
 	public function test_it_lists_what_is_live_or_starts_within_three_hours(): void {
@@ -218,45 +208,51 @@ final class ManifestTest extends TestCase {
 		$this->assertSame( 'ended', $this->verdict( [ 'ends' => '' ], '2027-03-01 00:00:00' ), 'Its order\'s term ended.' );
 		$this->assertSame( 'later', $this->verdict( [ 'starts' => '2027-01-01', 'order_starts' => '2027-02-10' ], '2027-02-05 12:00:00' ), 'Its order\'s term has not started.' );
 
-		$entries = Manifest\entries( [ $this->flight( [ 'starts' => '2027-01-01', 'ends' => '', 'order_starts' => '2027-02-05', 'order_ends' => '2027-02-20' ] ) ], [ 381 => $this->creative() ], self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
+		$entries = Candidates\entries( [ $this->flight( [ 'starts' => '2027-01-01', 'ends' => '', 'order_starts' => '2027-02-05', 'order_ends' => '2027-02-20' ] ) ], [ 381 => $this->creative() ], self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
 		$this->assertSame( $this->at( '2027-02-05 00:00:00' ), $entries[0]['from'] );
 		$this->assertSame( $this->at( '2027-02-20 23:59:59' ), $entries[0]['to'] );
 	}
 
-	public function test_an_entry_holds_only_what_the_script_needs(): void {
-		$entries = Manifest\entries( [ $this->flight() ], [ 381 => $this->creative() ], self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
+	public function test_an_entry_holds_only_what_deciding_needs(): void {
+		$entries = Candidates\entries( [ $this->flight() ], [ 381 => $this->creative() ], self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ), [ 412 => 5000 ] );
 
 		$this->assertSame(
 			[
 				[
-					'id'          => 412,
-					'zone'        => 'category-header',
-					'target'      => 142,
-					'from'        => $this->at( '2027-02-01 00:00:00' ),
-					'to'          => $this->at( '2027-02-28 23:59:59' ),
-					'tier'        => 'paid',
-					'weight'      => 3,
+					'id'       => 412,
+					'zone'     => 'category-header',
+					'target'   => '142',
+					'from'     => $this->at( '2027-02-01 00:00:00' ),
+					'to'       => $this->at( '2027-02-28 23:59:59' ),
+					'tier'     => 'paid',
+					'weight'   => 3,
+					'goal'     => 5000,
 					'creative' => 381,
-					'sponsor'     => 'northwind',
-					'name'        => 'Northwind',
-					'format'      => 'text',
-					'fields'      => [
-						'sponsored' => 'Northwind',
-						'desc'      => 'Managed WordPress hosting with a free first month.',
-						'ctatext'   => 'Try Northwind free',
-						'url'       => 'https://northwind.example/?ref=freewp',
-					],
+					'sponsor'  => 'northwind',
+					'name'     => 'Northwind',
 				],
 			],
 			$entries
 		);
 
-		// Nothing about an order, a title or a status ever reaches it.
-		$this->assertSame( [ 'id', 'zone', 'target', 'from', 'to', 'tier', 'weight', 'creative', 'sponsor', 'name', 'format', 'fields' ], array_keys( $entries[0] ) );
-		$json = (string) json_encode( $entries );
-		foreach ( [ 'order', 'gate', 'title', 'status' ] as $never ) {
-			$this->assertStringNotContainsString( $never, $json );
-		}
+		$no_goal = Candidates\entries( [ $this->flight( [ 'target' => 'any' ] ) ], [ 381 => $this->creative() ], self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
+		$this->assertSame( 0, $no_goal[0]['goal'] );
+		$this->assertSame( 'any', $no_goal[0]['target'] );
+	}
+
+	public function test_a_creatives_content_is_its_fields_as_they_are_served(): void {
+		$this->assertSame(
+			[
+				'format' => 'text',
+				'fields' => [
+					'sponsored' => 'Northwind',
+					'desc'      => 'Managed WordPress hosting with a free first month.',
+					'ctatext'   => 'Try Northwind free',
+					'url'       => 'https://northwind.example/?ref=freewp',
+				],
+			],
+			Candidates\content( $this->creative() )
+		);
 	}
 
 	public function test_a_creative_missing_a_field_or_with_a_link_that_is_not_a_web_address_is_not_served(): void {
@@ -273,7 +269,7 @@ final class ManifestTest extends TestCase {
 		];
 		foreach ( $cases as $case => $change ) {
 			$creative = $this->creative( [ 'fields' => array_merge( $fields, $change ) ] );
-			$entries  = Manifest\entries( [ $this->flight( [ 'target' => 'any' ] ) ], [ 381 => $creative ], self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
+			$entries  = Candidates\entries( [ $this->flight( [ 'target' => 'any' ] ) ], [ 381 => $creative ], self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
 			$this->assertSame( [], $entries, $case );
 		}
 	}
@@ -308,9 +304,10 @@ final class ManifestTest extends TestCase {
 				'images' => [ 'img' => $image ],
 			]
 		);
-		$entries  = Manifest\entries( [ $this->flight() ], [ 381 => $creative ], $zones, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
+		$entries  = Candidates\entries( [ $this->flight() ], [ 381 => $creative ], $zones, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
 
 		$this->assertCount( 1, $entries );
+		$content = Candidates\content( $creative );
 		$this->assertSame(
 			[
 				'sponsored' => 'Northwind',
@@ -318,12 +315,12 @@ final class ManifestTest extends TestCase {
 				'ctatext'   => 'Try Northwind free',
 				'url'       => 'https://northwind.example/',
 			],
-			$entries[0]['fields']
+			$content['fields'] ?? null
 		);
-		$this->assertSame( [ 'img' => $image ], $entries[0]['images'] ?? null );
+		$this->assertSame( [ 'img' => $image ], $content['images'] ?? null );
 
 		// A zone with no style for the image ad doesn't list it.
-		$this->assertSame( 'format', Manifest\verdict( $this->flight(), $creative, self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) ) );
+		$this->assertSame( 'format', Candidates\verdict( $this->flight(), $creative, self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) ) );
 	}
 
 	public function test_a_custom_creative_carries_its_html_in_place_of_fields(): void {
@@ -337,17 +334,21 @@ final class ManifestTest extends TestCase {
 				'html'   => '<p>Spring <a href="https://northwind.example/" rel="sponsored nofollow noopener">hosting</a></p>',
 			]
 		);
-		$entries = Manifest\entries( [ $this->flight() ], [ 381 => $creative ], $zones, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
+		$entries = Candidates\entries( [ $this->flight() ], [ 381 => $creative ], $zones, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
 
 		$this->assertCount( 1, $entries );
-		$this->assertSame( 'custom', $entries[0]['format'] );
-		$this->assertSame( $creative['html'], $entries[0]['html'] ?? null );
-		$this->assertArrayNotHasKey( 'fields', $entries[0] );
+		$this->assertSame(
+			[
+				'format' => 'custom',
+				'html'   => $creative['html'],
+			],
+			Candidates\content( $creative )
+		);
 
 		// Only in a zone that takes custom creatives, and only with something to serve.
-		$this->assertSame( 'format', Manifest\verdict( $this->flight(), $creative, self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) ) );
+		$this->assertSame( 'format', Candidates\verdict( $this->flight(), $creative, self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) ) );
 		$creative['html'] = '';
-		$this->assertSame( 'kind', Manifest\verdict( $this->flight(), $creative, $zones, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) ) );
+		$this->assertSame( 'kind', Candidates\verdict( $this->flight(), $creative, $zones, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) ) );
 	}
 
 	public function test_flights_that_can_not_show_are_not_listed(): void {
@@ -372,7 +373,7 @@ final class ManifestTest extends TestCase {
 				]
 			),
 		];
-		$entries = Manifest\entries( $flights, [ 381 => $this->creative() ], self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
+		$entries = Candidates\entries( $flights, [ 381 => $this->creative() ], self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ) );
 
 		$this->assertSame( [ 1 ], array_column( $entries, 'id' ) );
 	}

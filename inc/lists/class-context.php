@@ -8,7 +8,7 @@
 
 namespace Freewp\Flight\Lists;
 
-use Freewp\Flight\Manifest;
+use Freewp\Flight\Candidates;
 use Freewp\Flight\Schedule;
 
 /**
@@ -31,11 +31,12 @@ final class Context {
 	public static function get(): array {
 		if ( null === self::$context ) {
 			$flights       = Schedule\load();
+			$goals         = Candidates\goals( $flights );
 			self::$context = [
 				'flights' => $flights,
 				'targets' => Schedule\targets(),
-				'reached' => Manifest\goals_reached( $flights ),
-				'goals'   => Manifest\goals( $flights ),
+				'reached' => Candidates\goals_reached( $goals ),
+				'goals'   => $goals,
 			];
 		}
 

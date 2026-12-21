@@ -123,7 +123,6 @@ test( 'a flight made, changed and published through the abilities fills its zone
 
 	const ended = await run( 'end-flight', { id: created.data.id } );
 	expect( ended.data ).toMatchObject( { status: 'draft', starts: today } );
-	// A new visitor, so the manifest the browser kept for a minute isn't reused.
 	const later = await ( await browser.newContext() ).newPage();
 	await later.goto( '/' );
 	await expect( later.locator( '[data-flight-zone="test-header"]' ) ).toHaveAttribute( 'data-flight-state', 'closed' );
@@ -141,7 +140,7 @@ test( 'a flight never points at something that is not a creative, and a wrong ID
 test( 'deploy runs the post-deploy steps and returns the status line', async () => {
 	const deployed = await run( 'deploy' );
 	expect( deployed.status ).toBe( 200 );
-	expect( deployed.data.manifest_rebuilt ).toBe( true );
+	expect( deployed.data.candidates_rebuilt ).toBe( true );
 	expect( deployed.data.status.map( ( item ) => item.key ) ).toContain( 'counting' );
 
 	const status = await run( 'get-status', undefined, 'GET' );

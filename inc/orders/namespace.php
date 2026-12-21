@@ -11,7 +11,7 @@
  * problems() names what is wrong with an order. Both are pure.
  *
  * Nothing here is public: orders have no REST route, and nothing about an
- * order goes into the manifest, a page event or Fathom.
+ * order goes into a decision, a page event or Fathom.
  *
  * @package freewp-flight
  */

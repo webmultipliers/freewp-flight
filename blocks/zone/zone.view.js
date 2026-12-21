@@ -1,243 +1,53 @@
 /**
- * Flight's script: fills every zone on the page, in the browser.
+ * Flight's script: asks the server what each zone shows, and fills it.
  *
- * The page holds empty zones and is the same for every visitor. This reads
- * the manifest once, decides what each zone shows, and writes it in as
- * text. Nothing is stored on the reader's device.
+ * The page holds empty zones and is the same for every visitor. When a zone
+ * is on the screen or within one screen of it, this asks the decision
+ * address, which decides and answers with the one creative for each zone.
+ * This writes it in as text. It decides nothing itself, and is never told
+ * what else could have shown. Nothing is stored on the reader's device.
  *
- * While the manifest's counting switch is on it also counts: one short
- * message to Flight's counting address when a creative is drawn (served),
- * when at least half of it has been in view in a visible tab for a second
- * (seen), and when its link is followed (click). A message names the
- * flight, the zone, the target, its kind, the manifest key and a random
- * number made for this page view, and nothing about the reader.
+ * Every creative comes with a token. While counting is on, the token goes
+ * back with a short message when the creative is drawn (served), when at
+ * least half of it has been in view in a visible tab for a second (seen),
+ * and when its link is followed (click). A message holds the token and what
+ * happened, and nothing about the reader.
  *
- * decide(), kindsFor() and their helpers are exported and pure, so they
- * are tested with the time and the random draw fixed (tests/js). The rest
- * runs only in a browser.
+ * What is exported is pure, so it is tested without a browser (tests/js).
+ * The rest runs only in one.
  */
 
-/** The manifest version this script reads. Any other closes the zones. */
-export const VERSION = 1;
+/** The most zones one request asks about: Decisions\MOST_ZONES in PHP. */
+export const MOST_ZONES = 20;
 
-/** Tiers, from the one that wins first. */
-export const TIERS = [ 'exclusive', 'paid', 'house' ];
+/** The most tokens of what the page shows one request carries: Decisions\MOST_SHOWN. */
+export const MOST_SHOWN = 60;
 
-/** A manifest older than this is fetched again before a zone is filled. */
-export const FRESH_FOR = 5 * 60 * 1000;
+/** How long a decision may take before the zones close, in milliseconds. */
+export const TIME_LIMIT = 3000;
 
-/** How long a manifest request may take before the zone closes. */
-export const TIME_LIMIT = 4000;
-
-/** A copy older than this, in seconds, means the CDN keeps the address too long. */
-export const KEPT_TOO_LONG = 120;
+/** How far beyond the screen a zone is decided: one screen, above and below. */
+const NEAR = '100% 0px';
 
 /**
- * The flights that can show in a zone right now.
+ * How long until what is shown is asked about again. The server says; an
+ * answer it wouldn't give is five minutes. Pure.
  *
- * A flight aimed at Any shows wherever its zone is; a flight that names a
- * target shows only where the zone asks for that target.
- *
- * @param {Array}         flights The manifest's flights.
- * @param {string}        zone    The zone's slug.
- * @param {string|number} target  What the zone asks for: a term's number, or "any".
- * @param {number}        now     Unix time, in seconds.
- * @return {Array} The flights that match.
+ * @param {*} again Seconds, from the decision.
+ * @return {number} Milliseconds.
  */
-export function eligible( flights, zone, target, now ) {
-	return flights.filter( ( flight ) => outBy( flight, zone, target, now ) === '' );
+export function askAgainAfter( again ) {
+	return ( Number.isFinite( again ) && again >= 1 && again <= 300 ? again : 300 ) * 1000;
 }
 
 /**
- * Why one flight is out before tiers are weighed, or '' when it can show
- * in this zone right now. In the order the checks run.
+ * Whether a decision holds something to draw. Pure.
  *
- * @param {Object}        flight A manifest flight.
- * @param {string}        zone   The zone's slug.
- * @param {string|number} target What the zone asks for.
- * @param {number}        now    Unix time, in seconds.
- * @return {string} zone, target, invalid, not-started, ended, or ''.
+ * @param {*} one One zone's answer.
+ * @return {boolean} Whether it does.
  */
-export function outBy( flight, zone, target, now ) {
-	if ( flight.zone !== zone ) {
-		return 'zone';
-	}
-	if ( ! ( flight.target === 'any' || String( flight.target ) === String( target ) ) ) {
-		return 'target';
-	}
-	if ( ! TIERS.includes( flight.tier ) || ! Number.isInteger( flight.weight ) || flight.weight <= 0 ) {
-		return 'invalid';
-	}
-	if ( flight.from > now ) {
-		return 'not-started';
-	}
-	if ( flight.to !== 0 && now > flight.to ) {
-		return 'ended';
-	}
-	return '';
-}
-
-/**
- * Explain a zone's decision: every flight considered and why it is in or
- * out, the winning tier, and the pool the draw is made from with each
- * one's share. decide() draws from this pool, so the inspector and the
- * explain-decision ability show the answer visitors get. Inc\Inspector\explain()
- * in PHP is the same rules, checked against the same cases
- * (tests/fixtures/explain.json).
- *
- * The pool: the highest tier that has any; within it, those naming the
- * exact target when there are any, otherwise the Any ones; and creatives
- * not yet shown on this page while any remain.
- *
- * @param {Array}         flights The manifest's flights.
- * @param {string}        zone    The zone's slug.
- * @param {string|number} target  What the zone asks for.
- * @param {number}        now     Unix time, in seconds.
- * @param {Set}           shown   Creatives already shown on this page.
- * @return {{considered: Array<{id: number, reason: string}>, tier: string, pool: Array, shares: Object<number, number>}}
- *         reason: in, zone, target, invalid, not-started, ended, lower-tier, any-target or shown.
- */
-export function explain( flights, zone, target, now, shown ) {
-	const reasons = new Map( flights.map( ( flight ) => [ flight, outBy( flight, zone, target, now ) ] ) );
-	const live = flights.filter( ( flight ) => reasons.get( flight ) === '' );
-
-	const tier = TIERS.find( ( one ) => live.some( ( flight ) => flight.tier === one ) ) || '';
-	let picked = live.filter( ( flight ) => flight.tier === tier );
-	live.filter( ( flight ) => flight.tier !== tier ).forEach( ( flight ) => reasons.set( flight, 'lower-tier' ) );
-
-	const exact = picked.filter( ( flight ) => flight.target !== 'any' );
-	if ( exact.length ) {
-		picked.filter( ( flight ) => flight.target === 'any' ).forEach( ( flight ) => reasons.set( flight, 'any-target' ) );
-		picked = exact;
-	}
-
-	const unseen = picked.filter( ( flight ) => ! shown.has( flight.creative ) );
-	if ( unseen.length ) {
-		picked.filter( ( flight ) => shown.has( flight.creative ) ).forEach( ( flight ) => reasons.set( flight, 'shown' ) );
-		picked = unseen;
-	}
-	picked.forEach( ( flight ) => reasons.set( flight, 'in' ) );
-
-	const total = picked.reduce( ( sum, flight ) => sum + flight.weight, 0 );
-	const shares = {};
-	picked.forEach( ( flight ) => {
-		shares[ flight.id ] = Math.round( ( flight.weight / total ) * 1000 ) / 10;
-	} );
-
-	return {
-		considered: flights.map( ( flight ) => ( { id: flight.id, reason: reasons.get( flight ) } ) ),
-		tier: picked.length ? tier : '',
-		pool: picked,
-		shares,
-	};
-}
-
-/**
- * The flights the draw is made from (see explain()).
- *
- * @param {Array}         flights The manifest's flights.
- * @param {string}        zone    The zone's slug.
- * @param {string|number} target  What the zone asks for.
- * @param {number}        now     Unix time, in seconds.
- * @param {Set}           shown   Creatives already shown on this page.
- * @return {Array} The pool, empty when nothing can show.
- */
-export function pool( flights, zone, target, now, shown ) {
-	return explain( flights, zone, target, now, shown ).pool;
-}
-
-/**
- * One weighted random draw from a pool.
- *
- * @param {Array}    from   The pool.
- * @param {Function} random Returns a number from 0 up to, not including, 1.
- * @return {Object|null} The flight, or null for an empty pool.
- */
-export function pick( from, random ) {
-	if ( ! from.length ) {
-		return null;
-	}
-
-	const total = from.reduce( ( sum, flight ) => sum + flight.weight, 0 );
-	let mark = random() * total;
-	for ( const flight of from ) {
-		mark -= flight.weight;
-		if ( mark < 0 ) {
-			return flight;
-		}
-	}
-
-	return from[ from.length - 1 ];
-}
-
-/**
- * Decide what a zone shows, with the reasons: the explanation and one
- * weighted random draw from its pool.
- *
- * @param {Array}         flights The manifest's flights.
- * @param {string}        zone    The zone's slug.
- * @param {string|number} target  What the zone asks for.
- * @param {number}        now     Unix time, in seconds.
- * @param {Set}           shown   Creatives already shown on this page.
- * @param {Function}      random  Returns a number from 0 up to, not including, 1.
- * @return {{flight: Object|null, explanation: Object}} The pick, null when nothing can show.
- */
-export function choose( flights, zone, target, now, shown, random ) {
-	const explanation = explain( flights, zone, target, now, shown );
-	return { flight: pick( explanation.pool, random ), explanation };
-}
-
-/**
- * Decide what a zone shows: one weighted random draw from the pool.
- *
- * @param {Array}         flights The manifest's flights.
- * @param {string}        zone    The zone's slug.
- * @param {string|number} target  What the zone asks for.
- * @param {number}        now     Unix time, in seconds.
- * @param {Set}           shown   Creatives already shown on this page.
- * @param {Function}      random  Returns a number from 0 up to, not including, 1.
- * @return {Object|null} The flight, or null when nothing can show.
- */
-export function decide( flights, zone, target, now, shown, random ) {
-	return choose( flights, zone, target, now, shown, random ).flight;
-}
-
-/**
- * The manifest's address with the current minute in its path, for a CDN
- * that keeps the plain address too long. Never a query: CDNs ignore those.
- *
- * @param {string} source The manifest's address.
- * @param {number} now    The time, in milliseconds.
- * @return {string} The address for this minute.
- */
-export function minuteAddress( source, now ) {
-	const minute = Math.floor( now / 60000 );
-	const url = new URL( source );
-	const route = url.searchParams.get( 'rest_route' );
-	if ( route ) {
-		url.searchParams.set( 'rest_route', `${ route.replace( /\/$/, '' ) }/${ minute }` );
-	} else {
-		url.pathname = `${ url.pathname.replace( /\/$/, '' ) }/${ minute }`;
-	}
-	return url.toString();
-}
-
-/**
- * How far the reader's clock is from the server's, from a manifest
- * response: its Date, plus how long a cache has held it.
- *
- * @param {string|null} date The response's Date header.
- * @param {string|null} age  Its Age header.
- * @param {number}      now  The reader's clock, in milliseconds.
- * @return {number} Milliseconds to add to the reader's clock; 0 without a usable Date.
- */
-export function clockOffset( date, age, now ) {
-	const sent = date ? Date.parse( date ) : NaN;
-	if ( Number.isNaN( sent ) ) {
-		return 0;
-	}
-	const held = Number.parseInt( age || '0', 10 );
-	return sent + ( Number.isNaN( held ) ? 0 : held * 1000 ) - now;
+export function shows( one ) {
+	return !! one && typeof one === 'object' && Number.isInteger( one.flight ) && one.flight > 0 && typeof one.format === 'string';
 }
 
 /** How long at least half a creative must stay in view to count as seen. */
@@ -261,43 +71,28 @@ export function inView( showing, height, viewport ) {
 	return whole > 0 && showing >= SEEN_SHARE * whole;
 }
 
-/** A second click on one flight inside this long is ignored. */
-export const CLICK_GAP = 10000;
-
 /**
- * One of the zone block's open functions' addresses, worked out from the
- * manifest's: both sit under the site's REST root, whichever form its
- * addresses take.
+ * Another of the zone block's open functions' addresses. They differ from the
+ * decision address, which a zone carries, only in their last part, whichever
+ * form the site's addresses take. Pure.
  *
- * @param {string} source The manifest's address.
+ * @param {string} source The decision address.
  * @param {string} name   The function: count or read.
- * @return {string} Its address, or '' when the source isn't the manifest's.
+ * @return {string} Its address, or '' when the source isn't the decision address.
  */
 export function fnAddress( source, name ) {
-	const route = 'freewp-flight/v1/manifest';
-	const fn = `blockstudio/v1/fn/freewp-flight/zone/${ name }`;
+	const ending = /(\/blockstudio\/v1\/fn\/freewp-flight\/zone\/)decide\/?$/;
 	const url = new URL( source );
 	const query = url.searchParams.get( 'rest_route' );
-	if ( query && query.replace( /^\/|\/$/g, '' ) === route ) {
-		url.searchParams.set( 'rest_route', `/${ fn }` );
+	if ( query && ending.test( query ) ) {
+		url.searchParams.set( 'rest_route', query.replace( ending, `$1${ name }` ) );
 		return url.toString();
 	}
-	const path = url.pathname.replace( /\/$/, '' );
-	if ( ! path.endsWith( `/${ route }` ) ) {
+	if ( ! ending.test( url.pathname ) ) {
 		return '';
 	}
-	url.pathname = `${ path.slice( 0, -route.length ) }${ fn }`;
+	url.pathname = url.pathname.replace( ending, `$1${ name }` );
 	return url.toString();
-}
-
-/**
- * The counting address.
- *
- * @param {string} source The manifest's address.
- * @return {string} The counting address, or '' when the source isn't the manifest's.
- */
-export function countAddress( source ) {
-	return fnAddress( source, 'count' );
 }
 
 /** What a preview link's token sits under in the address's fragment. */
@@ -339,56 +134,22 @@ export function previewCase( flights, zone, target, here ) {
 }
 
 /**
- * What to send for something that happened to a flight on this page view,
- * so a flight is served and seen once, a click before the one-second rule
- * still counts its view, and a second click inside ten seconds is ignored.
+ * What to send for something that happened to one showing: each kind goes
+ * once, and a click before the one-second rule still counts its view. Pure
+ * but for the state it keeps.
  *
- * @param {{served: boolean, seen: boolean, clicked: number}} state What this page view has sent for the flight; changed in place.
- * @param {string}                                            event served, seen or click.
- * @param {number}                                            now   The time, in milliseconds.
+ * @param {{served: boolean, seen: boolean, click: boolean}} sent  What has been sent for this showing; changed in place.
+ * @param {string}                                           event served, seen or click.
  * @return {Array<string>} The kinds to send in one message; empty for nothing.
  */
-export function kindsFor( state, event, now ) {
-	if ( event === 'served' ) {
-		if ( state.served ) {
-			return [];
-		}
-		state.served = true;
-		return [ 'served' ];
-	}
-	if ( ! state.served ) {
+export function kindsFor( sent, event ) {
+	const wanted = { served: [ 'served' ], seen: [ 'seen' ], click: [ 'seen', 'click' ] }[ event ] || [];
+	if ( event !== 'served' && ! sent.served ) {
 		return [];
 	}
-	if ( event === 'seen' ) {
-		if ( state.seen ) {
-			return [];
-		}
-		state.seen = true;
-		return [ 'seen' ];
-	}
-	if ( event === 'click' ) {
-		if ( state.clicked && now - state.clicked < CLICK_GAP ) {
-			return [];
-		}
-		state.clicked = now;
-		if ( state.seen ) {
-			return [ 'click' ];
-		}
-		state.seen = true;
-		return [ 'seen', 'click' ];
-	}
-	return [];
-}
-
-/**
- * A page view's one-time number: random, made in the page, tied to nothing.
- *
- * @param {Function} fill Fills a byte array with random values.
- * @return {string} 32 hex characters.
- */
-export function viewNumber( fill ) {
-	const bytes = fill( new Uint8Array( 16 ) );
-	return Array.from( bytes, ( byte ) => byte.toString( 16 ).padStart( 2, '0' ) ).join( '' );
+	const kinds = wanted.filter( ( kind ) => ! sent[ kind ] );
+	kinds.forEach( ( kind ) => ( sent[ kind ] = true ) );
+	return kinds;
 }
 
 /**
@@ -406,75 +167,56 @@ export function isWebAddress( address ) {
 }
 
 /**
- * Whether a drawn flight may stay: the manifest still lists it and its time
- * has not run out. A flight paused, ended or taken off since the page was
- * filled has to go. Pure.
- *
- * @param {Object[]} flights The manifest's flights.
- * @param {Object}   flight  The flight drawn.
- * @param {number}   now     The time, in seconds.
- * @return {boolean} Whether it stays.
+ * The inspector's address and nonce, when the Flight inspector is on: set by
+ * an inline line Flight prints only for a signed-in administrator who
+ * switched it on. Zones are then decided there, by the same rules, and
+ * nothing is counted or announced.
  */
-export function stillShows( flights, flight, now ) {
-	return flights.some( ( one ) => one.id === flight.id && one.from <= now && ( one.to === 0 || one.to >= now ) );
-}
+const inspecting = () => ( typeof window !== 'undefined' && window.freewpFlightInspect ) || null;
 
 /**
- * How long until a drawn flight is checked again: when its time runs out,
- * or when the manifest is next due to be read, whichever comes first. Pure.
- *
- * @param {Object} flight The flight drawn.
- * @param {number} now    The time, in seconds.
- * @return {number} Milliseconds.
+ * What the page is doing. A showing is one creative drawn in one zone:
+ * {flight, zone, target, sponsor, creative, token, count, sent, queue, due}.
  */
-export function checkAfter( flight, now ) {
-	const until = flight.to > 0 ? ( flight.to - now + 1 ) * 1000 : FRESH_FOR;
-	return Math.max( 1000, Math.min( until, FRESH_FOR ) );
-}
-
-/**
- * Whether the Flight inspector is on: set by an inline line Flight prints
- * only for a signed-in administrator who switched it on. Nothing is counted
- * or announced while it is.
- */
-const inspecting = () => typeof window !== 'undefined' && window.freewpFlightInspect === true;
-
 const page = {
-	manifest: null,
-	fetched: 0,
-	offset: 0,
-	byMinute: false,
-	loading: null,
-	shown: new Set(),
-	view: '',
-	sent: new Map(),
-	// The last message sent for each flight, so the next waits for it.
-	queue: new Map(),
+	// Zones waiting to be decided.
+	asking: new Set(),
+	busy: false,
+	// What each zone shows, by zone.
+	showings: new Map(),
+	timer: 0,
 	// Messages waiting for the one before them, sent at once if the page goes.
 	waiting: new Set(),
 	preview: null,
-	// How to stop watching a zone's drawn flight for seen, by zone.
+	// How to stop watching a zone's showing for seen, by zone.
 	watching: new WeakMap(),
+	near: null,
 };
 
 /**
- * Fetch the manifest, within the time limit.
+ * Post to one of Flight's addresses and read the answer, within the time
+ * limit. A late answer is no answer.
  *
- * @param {string} address Where to fetch it.
- * @return {Promise<{manifest: Object, age: number}|null>} Null when it can't be read.
+ * @param {string} address The address.
+ * @param {Object} body    What to send.
+ * @param {Object} more    More of fetch()'s options.
+ * @return {Promise<Object|null>} The answer, or null.
  */
-async function request( address ) {
+async function ask( address, body, more = {} ) {
 	const stop = new AbortController();
 	const timer = setTimeout( () => stop.abort(), TIME_LIMIT );
 	try {
-		const response = await fetch( address, { credentials: 'omit', signal: stop.signal } );
-		if ( ! response.ok ) {
-			return null;
-		}
-		const manifest = await response.json();
-		const age = Number.parseInt( response.headers.get( 'age' ) || '0', 10 ) || 0;
-		page.offset = clockOffset( response.headers.get( 'date' ), response.headers.get( 'age' ), Date.now() );
-		return { manifest, age };
+		const response = await fetch( address, {
+			method: 'POST',
+			credentials: 'omit',
+			cache: 'no-store',
+			body: JSON.stringify( body ),
+			signal: stop.signal,
+			...more,
+			headers: { 'Content-Type': 'application/json', ...more.headers },
+		} );
+		const answer = response.ok ? await response.json() : null;
+		return answer && typeof answer === 'object' ? answer : null;
 	} catch {
 		return null;
 	} finally {
@@ -483,75 +225,75 @@ async function request( address ) {
 }
 
 /**
- * The manifest, fetched once and again when the page's copy is old.
+ * Ask what some zones show.
  *
- * @param {string} source The manifest's address, from the zone.
- * @return {Promise<Object|null>} Null when it can't be read or its version is unknown.
+ * @param {Element[]} zones   The zones, in the page's order.
+ * @param {Object}    options For the inspector: {at, target, force}.
+ * @return {Promise<Object|null>} The answer, its `zones` in the same order; null when there is none.
  */
-function manifest( source ) {
-	if ( page.manifest && Date.now() - page.fetched < FRESH_FOR ) {
-		return Promise.resolve( page.manifest );
-	}
-	if ( ! page.loading ) {
-		page.loading = ( async () => {
-			let got = await request( page.byMinute ? minuteAddress( source, Date.now() + page.offset ) : source );
-			if ( got && ! page.byMinute && got.age > KEPT_TOO_LONG ) {
-				page.byMinute = true;
-				got = ( await request( minuteAddress( source, Date.now() + page.offset ) ) ) || got;
-			}
-			page.manifest = got && got.manifest && got.manifest.v === VERSION && Array.isArray( got.manifest.flights ) ? got.manifest : null;
-			page.fetched = Date.now();
-			page.loading = null;
-			return page.manifest;
-		} )();
-	}
-	return page.loading;
+async function decide( zones, options = {} ) {
+	const inspect = inspecting();
+	const others = Array.from( page.showings ).filter( ( [ zone ] ) => zone.isConnected && ! zones.includes( zone ) );
+	const asked = zones.map( ( zone ) => {
+		const showing = page.showings.get( zone );
+		return {
+			zone: zone.dataset.flightZone,
+			target: options.target || zone.dataset.flightTarget,
+			...( showing && ! inspect ? { token: showing.token } : {} ),
+		};
+	} );
+
+	const answer = inspect
+		? await ask(
+				inspect.address,
+				{ zones: asked, shown: others.map( ( [ , showing ] ) => showing.creative ), at: options.at || '', force: options.force || 0 },
+				{ credentials: 'same-origin', headers: { 'X-WP-Nonce': inspect.nonce } }
+		  )
+		: await ask( zones[ 0 ].dataset.flightSource, { params: { zones: asked, shown: others.map( ( [ , showing ] ) => showing.token ).slice( -MOST_SHOWN ) } } );
+
+	return answer && answer.ok === true && Array.isArray( answer.zones ) && answer.zones.length === zones.length ? answer : null;
 }
 
 /**
  * Tell the page what happened, as an event the theme can listen to.
  *
- * @param {Element} zone   The zone.
- * @param {string}  name   filled, seen or click.
- * @param {Object}  flight The flight.
+ * @param {Element} zone    The zone.
+ * @param {string}  name    filled, seen or click.
+ * @param {Object}  showing What it shows.
  */
-function announce( zone, name, flight ) {
+function announce( zone, name, showing ) {
 	if ( inspecting() ) {
 		return;
 	}
 	zone.dispatchEvent(
 		new CustomEvent( `flight:${ name }`, {
 			bubbles: true,
-			detail: { flight: flight.id, zone: flight.zone, target: zone.dataset.flightTarget, sponsor: flight.sponsor },
+			detail: { flight: showing.flight, zone: showing.zone, target: showing.target, sponsor: showing.sponsor },
 		} )
 	);
 }
 
 /**
- * Count something that happened to a flight: one short message to the
- * counting address, sent so it survives the page being left. Nothing is
- * sent while the manifest's counting switch is off.
+ * Count something that happened to a showing: one short message to the
+ * counting address, sent so it survives the page being left. Nothing is sent
+ * when the decision said counting is off.
  *
- * @param {Element} zone   The zone.
- * @param {Object}  flight The flight.
- * @param {string}  event  served, seen or click.
+ * @param {Element} zone    The zone.
+ * @param {Object}  showing What it shows.
+ * @param {string}  event   served, seen or click.
  */
-function count( zone, flight, event ) {
-	if ( inspecting() ) {
+function count( zone, showing, event ) {
+	if ( inspecting() || ! showing.count || ! showing.token ) {
 		return;
 	}
-	if ( ! page.sent.has( flight.id ) ) {
-		page.sent.set( flight.id, { served: false, seen: false, clicked: 0 } );
-	}
-	const kinds = kindsFor( page.sent.get( flight.id ), event, Date.now() );
-	const list = page.manifest;
-	if ( ! kinds.length || ! list || list.count !== true || typeof list.key !== 'string' ) {
+	const kinds = kindsFor( showing.sent, event );
+	if ( ! kinds.length ) {
 		return;
 	}
 
 	let address = '';
 	try {
-		address = countAddress( zone.dataset.flightSource );
+		address = fnAddress( zone.dataset.flightSource, 'count' );
 	} catch {
 		return;
 	}
@@ -559,23 +301,12 @@ function count( zone, flight, event ) {
 		return;
 	}
 
-	page.view = page.view || viewNumber( ( bytes ) => crypto.getRandomValues( bytes ) );
-	const body = JSON.stringify( {
-		params: { f: flight.id, z: flight.zone, t: zone.dataset.flightTarget, k: kinds, key: list.key, n: page.view },
-	} );
-
-	// A flight's messages leave in order: each waits for the one before it,
+	// A showing's messages leave in order: each waits for the one before it,
 	// so a quick click never reaches the server ahead of its served message.
-	const message = { address, body };
+	const message = { address, body: JSON.stringify( { params: { token: showing.token, k: kinds } } ) };
 	page.waiting.add( message );
-	const go = () => {
-		if ( ! page.waiting.delete( message ) ) {
-			return Promise.resolve();
-		}
-		return send( address, body );
-	};
-	const before = page.queue.get( flight.id );
-	page.queue.set( flight.id, before ? before.then( go, go ) : go() );
+	const go = () => ( page.waiting.delete( message ) ? send( message.address, message.body ) : Promise.resolve() );
+	showing.queue = showing.queue ? showing.queue.then( go, go ) : go();
 }
 
 /**
@@ -619,15 +350,15 @@ function flushWaiting() {
  * it in view (half the screen, for one taller than the screen), in a
  * visible tab, for one continuous second. Then stop.
  *
- * @param {Element} zone   The zone.
- * @param {Object}  flight The flight.
+ * @param {Element} zone    The zone.
+ * @param {Object}  showing What it shows.
  */
-function watch( zone, flight ) {
+function watch( zone, showing ) {
 	if ( typeof IntersectionObserver === 'undefined' ) {
 		return;
 	}
 
-	let showing = false;
+	let visible = false;
 	let timer = 0;
 	const stop = () => {
 		clearTimeout( timer );
@@ -638,11 +369,11 @@ function watch( zone, flight ) {
 		observer.disconnect();
 		document.removeEventListener( 'visibilitychange', check );
 		zone.dataset.flightSeen = '';
-		announce( zone, 'seen', flight );
-		count( zone, flight, 'seen' );
+		announce( zone, 'seen', showing );
+		count( zone, showing, 'seen' );
 	};
 	function check() {
-		if ( showing && document.visibilityState === 'visible' ) {
+		if ( visible && document.visibilityState === 'visible' ) {
 			timer = timer || setTimeout( done, SEEN_AFTER );
 		} else {
 			stop();
@@ -651,7 +382,7 @@ function watch( zone, flight ) {
 	const observer = new IntersectionObserver(
 		( entries ) => {
 			const last = entries[ entries.length - 1 ];
-			showing = inView( last.intersectionRect.height, last.boundingClientRect.height, last.rootBounds ? last.rootBounds.height : window.innerHeight );
+			visible = inView( last.intersectionRect.height, last.boundingClientRect.height, last.rootBounds ? last.rootBounds.height : window.innerHeight );
 			check();
 		},
 		// Steps of a twentieth, so a zone taller than the screen is seen too.
@@ -678,53 +409,48 @@ function watch( zone, flight ) {
 	} );
 }
 
+/** How close to its time a showing is asked about along with one that is due. */
+const TOGETHER = 30 * 1000;
+
 /**
- * Keep a drawn flight only while it may show: checked when its time runs out
- * and whenever the manifest is due to be read again, and only while the page
- * is in view. When it has to go, the zone is decided again, as for a new
- * page: another flight, or closed.
- *
- * @param {Element} zone   The zone.
- * @param {Object}  flight The flight drawn.
- * @param {string}  source The manifest's address.
+ * Ask again when the first of what the page shows is due: the server keeps
+ * each for as long as its flight may still show, and otherwise says what
+ * takes its place.
  */
-function expire( zone, flight, source ) {
-	const later = () => {
-		const now = Math.floor( ( Date.now() + page.offset ) / 1000 );
-		setTimeout( check, checkAfter( flight, now ) );
-	};
-	async function check() {
-		if ( ! zone.isConnected || zone.dataset.flightId !== String( flight.id ) ) {
-			return;
-		}
-		if ( document.visibilityState !== 'visible' ) {
-			document.addEventListener( 'visibilitychange', check, { once: true } );
-			return;
-		}
-		const list = await manifest( source );
-		const now = Math.floor( ( Date.now() + page.offset ) / 1000 );
-		// A manifest that can't be read now says nothing new: keep what is there.
-		if ( ! list || stillShows( list.flights, flight, now ) ) {
-			later();
-			return;
-		}
-		takeDown( zone, flight );
-		fill( zone );
+function schedule() {
+	clearTimeout( page.timer );
+	const due = Math.min( ...Array.from( page.showings.values(), ( showing ) => showing.due ) );
+	if ( Number.isFinite( due ) ) {
+		page.timer = setTimeout( again, Math.max( 1000, due - Date.now() ) );
 	}
-	later();
+}
+
+/** Ask again about what is due, now or as soon as the tab is in view. */
+function again() {
+	if ( document.visibilityState !== 'visible' ) {
+		document.addEventListener( 'visibilitychange', again, { once: true } );
+		return;
+	}
+	for ( const [ zone, showing ] of page.showings ) {
+		if ( ! zone.isConnected ) {
+			page.showings.delete( zone );
+		} else if ( showing.due <= Date.now() + TOGETHER ) {
+			page.asking.add( zone );
+		}
+	}
+	work();
 }
 
 /**
- * Take a drawn flight out of its zone, so the zone can be filled again.
+ * Take what a zone shows out of it, so the zone can be filled again.
  *
- * @param {Element} zone   The zone.
- * @param {Object}  flight The flight drawn.
+ * @param {Element} zone The zone.
  */
-function takeDown( zone, flight ) {
+function takeDown( zone ) {
 	( page.watching.get( zone ) || ( () => {} ) )();
 	page.watching.delete( zone );
+	page.showings.delete( zone );
 	zone.querySelectorAll( ':scope > [data-flight-drawn]' ).forEach( ( child ) => child.remove() );
-	page.shown.delete( flight.creative );
 	zone.hidden = false;
 	delete zone.dataset.flightId;
 	delete zone.dataset.flightSeen;
@@ -732,10 +458,10 @@ function takeDown( zone, flight ) {
 }
 
 /**
- * Whether a manifest image is one the script will place: a web address and
+ * Whether an image is one the script will place: a web address and
  * a size in whole pixels. Pure.
  *
- * @param {*} image The image, as the manifest carries it.
+ * @param {*} image The image, as the decision carries it.
  * @return {boolean} Whether it can be placed.
  */
 export function isImage( image ) {
@@ -752,12 +478,12 @@ export function isImage( image ) {
 }
 
 /**
- * Put an image from the manifest into a style's image slot, with its size
+ * Put a creative's image into a style's image slot, with its size
  * so nothing shifts when it loads, or take the slot out when there is none.
  * Each value is set as a property, never written as HTML.
  *
  * @param {HTMLImageElement} slot  The slot.
- * @param {*}                image The image, as the manifest carries it.
+ * @param {*}                image The image, as the decision carries it.
  */
 function placeImage( slot, image ) {
 	if ( ! isImage( image ) ) {
@@ -867,10 +593,10 @@ export function cleanCopy( source, doc ) {
  * @param {HTMLAnchorElement} link    The link.
  * @param {*}                 url     Where it goes.
  * @param {Element}           zone    The zone.
- * @param {Object}            flight  The flight.
+ * @param {Object}            showing What the zone shows.
  * @param {boolean}           preview Whether this is a preview.
  */
-function wire( link, url, zone, flight, preview ) {
+function wire( link, url, zone, showing, preview ) {
 	if ( ! isWebAddress( url ) ) {
 		link.removeAttribute( 'href' );
 		return;
@@ -887,8 +613,8 @@ function wire( link, url, zone, flight, preview ) {
 		if ( event.type === 'auxclick' && event.button !== 1 ) {
 			return;
 		}
-		announce( zone, 'click', flight );
-		count( zone, flight, 'click' );
+		announce( zone, 'click', showing );
+		count( zone, showing, 'click' );
 	};
 	link.addEventListener( 'click', followed );
 	link.addEventListener( 'auxclick', followed );
@@ -896,52 +622,53 @@ function wire( link, url, zone, flight, preview ) {
 
 /**
  * Put a custom creative into its zone's frame: its HTML parsed inertly,
- * copied through cleanCopy(), and every link wired as a click for its
- * flight.
+ * copied through cleanCopy(), and every link wired as a click.
  *
- * @param {DocumentFragment} content The zone's custom style, cloned.
- * @param {Element}          zone    The zone.
- * @param {Object}           flight  The flight, or in a preview the creative.
- * @param {boolean}          preview Whether this is a preview.
+ * @param {DocumentFragment} content  The zone's custom style, cloned.
+ * @param {Element}          zone     The zone.
+ * @param {Object}           creative What the server answered.
+ * @param {Object}           showing  The showing it is counted under.
+ * @param {boolean}          preview  Whether this is a preview.
  * @return {boolean} Whether the style has a slot for it.
  */
-function placeCustom( content, zone, flight, preview ) {
+function placeCustom( content, zone, creative, showing, preview ) {
 	const slot = content.querySelector( '[data-flight-slot]' );
-	if ( ! slot || typeof flight.html !== 'string' || flight.html === '' ) {
+	if ( ! slot || typeof creative.html !== 'string' || creative.html === '' ) {
 		return false;
 	}
-	const parsed = new DOMParser().parseFromString( flight.html, 'text/html' );
+	const parsed = new DOMParser().parseFromString( creative.html, 'text/html' );
 	slot.append( cleanCopy( parsed.body, document ) );
 	for ( const link of slot.querySelectorAll( 'a' ) ) {
-		wire( link, link.getAttribute( 'href' ), zone, flight, preview );
+		wire( link, link.getAttribute( 'href' ), zone, showing, preview );
 	}
 	return true;
 }
 
 /**
- * Write a flight into a zone's style for its format, as text.
+ * Write a creative into a zone's style for its format, as text.
  *
  * In a preview nothing is counted or announced, and following the link
  * sends no referrer.
  *
- * @param {Element} zone    The zone.
- * @param {Object}  flight  The flight, or in a preview the creative.
- * @param {boolean} preview Whether this is a preview.
- * @return {boolean} Whether the zone has a style for the flight's format.
+ * @param {Element} zone     The zone.
+ * @param {Object}  creative What the server answered: format, fields, images or html.
+ * @param {Object}  showing  The showing it is counted under; empty in a preview.
+ * @param {boolean} preview  Whether this is a preview.
+ * @return {boolean} Whether the zone has a style for the creative's format.
  */
-function draw( zone, flight, preview = false ) {
-	const style = zone.querySelector( `template[data-flight-format="${ CSS.escape( flight.format ) }"]` );
+function draw( zone, creative, showing, preview = false ) {
+	const style = zone.querySelector( `template[data-flight-format="${ CSS.escape( creative.format ) }"]` );
 	if ( ! style ) {
 		return false;
 	}
 
-	const fields = flight.fields || {};
+	const fields = creative.fields || {};
 	const content = style.content.cloneNode( true );
-	if ( flight.format === 'custom' && ! placeCustom( content, zone, flight, preview ) ) {
+	if ( creative.format === 'custom' && ! placeCustom( content, zone, creative, showing, preview ) ) {
 		return false;
 	}
 	for ( const slot of content.querySelectorAll( 'img[data-flight]' ) ) {
-		placeImage( slot, ( flight.images || {} )[ slot.dataset.flight ] );
+		placeImage( slot, ( creative.images || {} )[ slot.dataset.flight ] );
 	}
 	for ( const slot of content.querySelectorAll( '[data-flight]:not(img)' ) ) {
 		const value = fields[ slot.dataset.flight ];
@@ -952,7 +679,7 @@ function draw( zone, flight, preview = false ) {
 		slot.textContent = value;
 	}
 	for ( const link of content.querySelectorAll( 'a[data-flight], a[data-flight-link]' ) ) {
-		wire( link, fields.url, zone, flight, preview );
+		wire( link, fields.url, zone, showing, preview );
 	}
 
 	// Marked, so the inspector can take out what was drawn and nothing else.
@@ -960,39 +687,9 @@ function draw( zone, flight, preview = false ) {
 	zone.append( content );
 	zone.dataset.flightState = 'filled';
 	if ( ! preview ) {
-		zone.dataset.flightId = String( flight.id );
+		zone.dataset.flightId = String( showing.flight );
 	}
 	return true;
-}
-
-/**
- * Ask for a preview: post the token to the preview address, which answers
- * with the one creative it opens, or a note saying why not.
- *
- * @param {string} source The manifest's address, from a zone.
- * @param {string} token  The preview link's token.
- * @return {Promise<Object>} The answer: {ok, ...} or {ok: false, note}.
- */
-async function askPreview( source, token ) {
-	const stop = new AbortController();
-	const timer = setTimeout( () => stop.abort(), TIME_LIMIT );
-	try {
-		const response = await fetch( fnAddress( source, 'read' ), {
-			method: 'POST',
-			credentials: 'omit',
-			cache: 'no-store',
-			referrerPolicy: 'no-referrer',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify( { params: { token } } ),
-			signal: stop.signal,
-		} );
-		const answer = response.ok ? await response.json() : null;
-		return answer && typeof answer === 'object' ? answer : { ok: false, note: '' };
-	} catch {
-		return { ok: false, note: '' };
-	} finally {
-		clearTimeout( timer );
-	}
 }
 
 /**
@@ -1045,7 +742,7 @@ function fillPreview( zone, answer ) {
 	const flights = Array.isArray( answer.flights ) ? answer.flights : [];
 	const which = previewCase( flights, zone.dataset.flightZone, zone.dataset.flightTarget, here );
 	const creative = { format: answer.format, fields: answer.fields, images: answer.images, html: answer.html, sponsor: answer.sponsor };
-	if ( ! which || ! draw( zone, creative, true ) ) {
+	if ( ! which || ! draw( zone, creative, {}, true ) ) {
 		close( zone );
 		return;
 	}
@@ -1054,126 +751,193 @@ function fillPreview( zone, answer ) {
 }
 
 /**
- * Wait until a zone is laid out on the page: not inside anything the page
- * hides. Right away where the browser can't tell.
+ * Fill a zone once it is on the screen or close to it, once. A zone the page
+ * hides (one meant for another screen size, say) waits until it can be seen.
  *
  * @param {Element} zone The zone.
- * @return {Promise<void>} Settled once it is.
  */
-function laidOut( zone ) {
-	const shows = () => typeof zone.checkVisibility !== 'function' || zone.checkVisibility();
-	if ( shows() || typeof ResizeObserver === 'undefined' ) {
-		return Promise.resolve();
+function fill( zone ) {
+	// One still waiting is waited for again: the page may have moved it.
+	if ( zone.dataset.flightState && zone.dataset.flightState !== 'pending' ) {
+		return;
 	}
-	return new Promise( ( resolve ) => {
-		const observer = new ResizeObserver( () => {
-			if ( shows() ) {
-				observer.disconnect();
-				resolve();
-			}
-		} );
-		observer.observe( zone );
-	} );
+	// A zone the page took out and put back empty starts over.
+	takeDown( zone );
+	zone.dataset.flightState = 'pending';
+	if ( ! zone.dataset.flightSource ) {
+		close( zone );
+		return;
+	}
+	if ( page.preview || typeof IntersectionObserver === 'undefined' ) {
+		reached( zone );
+		return;
+	}
+	page.near =
+		page.near ||
+		new IntersectionObserver(
+			( entries ) => {
+				entries
+					.filter( ( entry ) => entry.isIntersecting )
+					.forEach( ( entry ) => {
+						page.near.unobserve( entry.target );
+						page.asking.add( entry.target );
+					} );
+				work();
+			},
+			{ rootMargin: NEAR }
+		);
+	page.near.observe( zone );
 }
 
 /**
- * Fill one zone, once.
+ * A zone's turn has come.
  *
  * @param {Element} zone The zone.
  */
-async function fill( zone ) {
-	if ( zone.dataset.flightState ) {
+async function reached( zone ) {
+	if ( ! page.preview ) {
+		page.asking.add( zone );
+		work();
 		return;
 	}
-	zone.dataset.flightState = 'pending';
+	page.preview.answer =
+		page.preview.answer ||
+		ask( fnAddress( zone.dataset.flightSource, 'read' ), { params: { token: page.preview.token } }, { referrerPolicy: 'no-referrer' } );
+	fillPreview( zone, ( await page.preview.answer ) || { ok: false, note: '' } );
+}
 
-	// A zone the page hides (one meant for another screen size, say) is
-	// filled, and counted, only once it can be seen.
-	await laidOut( zone );
+/**
+ * Decide the zones that are waiting, a batch at a time in the page's order.
+ * One request runs at a time, so each knows what the ones before it put up
+ * and the same creative isn't shown twice while another can.
+ */
+async function work() {
+	if ( page.busy ) {
+		return;
+	}
+	page.busy = true;
+	try {
+		while ( page.asking.size ) {
+			const zones = Array.from( page.asking )
+				.filter( ( zone ) => zone.isConnected )
+				.sort( ( a, b ) => ( a.compareDocumentPosition( b ) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1 ) )
+				.slice( 0, MOST_ZONES );
+			page.asking.forEach( ( zone ) => ( zones.includes( zone ) || ! zone.isConnected ) && page.asking.delete( zone ) );
+			if ( zones.length ) {
+				put( zones, await decide( zones ) );
+			}
+		}
+	} finally {
+		page.busy = false;
+	}
+}
 
-	const source = zone.dataset.flightSource;
-	if ( page.preview ) {
-		if ( ! source ) {
-			close( zone );
+/**
+ * Put a decision on the page.
+ *
+ * @param {Element[]}   zones  The zones asked about.
+ * @param {Object|null} answer From decide().
+ */
+function put( zones, answer ) {
+	zones.forEach( ( zone, index ) => {
+		const one = answer ? answer.zones[ index ] : null;
+		const had = page.showings.has( zone );
+		const due = Date.now() + askAgainAfter( answer ? answer.again : 0 );
+		// No answer about something already shown says nothing new: it stays.
+		if ( had && ( ! one || one.keep === true ) ) {
+			page.showings.get( zone ).due = due;
 			return;
 		}
-		page.preview.answer = page.preview.answer || askPreview( source, page.preview.token );
-		fillPreview( zone, await page.preview.answer );
-		return;
+		if ( ! zone.isConnected || ( ! had && zone.dataset.flightState !== 'pending' ) ) {
+			return;
+		}
+		if ( had ) {
+			takeDown( zone );
+		}
+		show( zone, one, answer, due );
+	} );
+	if ( ! inspecting() ) {
+		schedule();
 	}
+}
 
-	const list = source ? await manifest( source ) : null;
-	if ( ! list ) {
+/**
+ * Show what was decided for one zone, or close it.
+ *
+ * @param {Element}     zone   The zone.
+ * @param {Object|null} one    Its part of the answer, or null.
+ * @param {Object|null} answer The whole answer.
+ * @param {number}      due    When to ask about it again, in milliseconds.
+ */
+function show( zone, one, answer, due = Infinity ) {
+	const showing = shows( one )
+		? {
+				flight: one.flight,
+				zone: zone.dataset.flightZone,
+				target: zone.dataset.flightTarget,
+				sponsor: one.sponsor,
+				creative: one.creative,
+				token: typeof one.token === 'string' ? one.token : '',
+				count: answer.count === true,
+				sent: { served: false, seen: false, click: false },
+				queue: null,
+				due,
+		  }
+		: null;
+	if ( ! showing || ! draw( zone, one, showing ) ) {
 		close( zone );
-		explained( zone, null, null, { flights: [], now: 0, target: zone.dataset.flightTarget } );
+		explained( zone, null, answer, one );
 		return;
 	}
-
-	const now = Math.floor( ( Date.now() + page.offset ) / 1000 );
-	const target = zone.dataset.flightTarget;
-	const { flight, explanation } = choose( list.flights, zone.dataset.flightZone, target, now, page.shown, Math.random );
-	const drawn = !! flight && draw( zone, flight );
-	if ( ! drawn ) {
-		close( zone );
+	page.showings.set( zone, showing );
+	explained( zone, showing, answer, one );
+	announce( zone, 'filled', showing );
+	count( zone, showing, 'served' );
+	if ( ! inspecting() ) {
+		watch( zone, showing );
 	}
-	explained( zone, drawn ? flight : null, explanation, { flights: list.flights, now, target } );
-	if ( ! drawn ) {
-		return;
-	}
-
-	page.shown.add( flight.creative );
-	announce( zone, 'filled', flight );
-	count( zone, flight, 'served' );
-	watch( zone, flight );
-	expire( zone, flight, source );
 }
 
 /**
  * Hand a zone's decision to the inspector, when it is on.
  *
- * @param {Element}     zone        The zone.
- * @param {Object|null} flight      What it shows, or null.
- * @param {Object|null} explanation explain()'s answer, or null when there was no manifest.
- * @param {Object}      asked       The flights, the time and the target it was decided with.
+ * @param {Element}     zone    The zone.
+ * @param {Object|null} showing What it shows, or null.
+ * @param {Object|null} answer  The whole answer, or null when there was none.
+ * @param {Object|null} one     The zone's part of it.
  */
-function explained( zone, flight, explanation, asked ) {
+function explained( zone, showing, answer, one ) {
 	if ( ! inspecting() ) {
 		return;
 	}
 	zone.dispatchEvent(
 		new CustomEvent( 'flight:explained', {
 			bubbles: true,
-			detail: { flight, explanation, ...asked },
+			detail: {
+				flight: showing ? showing.flight : 0,
+				explanation: ( one && one.explanation ) || null,
+				health: answer ? { built: answer.built, now: answer.now, counting: answer.on } : null,
+			},
 		} )
 	);
 }
 
 /**
- * Decide a zone again for the inspector: another draw, one chosen flight,
- * or another time and target with the flights the inspector read. Nothing
- * is counted.
+ * Decide a zone again for the inspector: another draw, one chosen flight, or
+ * another time and target. Nothing is counted.
  *
  * @param {Element} zone    The zone.
- * @param {Object}  options {flights, now, target, force}: all optional; force is a flight's ID.
+ * @param {Object}  options {at, target, force}: all optional; force is a flight's ID.
+ * @return {Promise<boolean>} Whether there was an answer. Without one the zone stays as it was.
  */
-function refill( zone, options = {} ) {
-	zone.querySelectorAll( ':scope > [data-flight-drawn]' ).forEach( ( child ) => child.remove() );
-	zone.hidden = false;
-	delete zone.dataset.flightId;
-
-	const flights = options.flights || page.manifest?.flights || [];
-	const now = options.now || Math.floor( ( Date.now() + page.offset ) / 1000 );
-	const target = options.target || zone.dataset.flightTarget;
-	const shown = new Set();
-	let { flight, explanation } = choose( flights, zone.dataset.flightZone, target, now, shown, Math.random );
-	if ( options.force ) {
-		flight = flights.find( ( one ) => one.id === options.force ) || null;
+async function refill( zone, options = {} ) {
+	const answer = await decide( [ zone ], options );
+	if ( ! answer ) {
+		return false;
 	}
-	const drawn = !! flight && draw( zone, flight );
-	if ( ! drawn ) {
-		close( zone );
-	}
-	explained( zone, drawn ? flight : null, explanation, { flights, now, target } );
+	takeDown( zone );
+	show( zone, answer.zones[ 0 ], answer );
+	return true;
 }
 
 /** Fill the zones under a node, and the node itself when it is one. */
@@ -1207,17 +971,26 @@ function start() {
 	} ).observe( document.documentElement, { childList: true, subtree: true } );
 }
 
+/**
+ * Start once the page is ready, and not while the browser only prepares a
+ * page the reader hasn't opened: what is decided then may never be seen.
+ */
+function ready() {
+	if ( document.prerendering ) {
+		document.addEventListener( 'prerenderingchange', start, { once: true } );
+		return;
+	}
+	start();
+}
+
 if ( typeof document !== 'undefined' && ! window.freewpFlightStarted ) {
 	window.freewpFlightStarted = true;
 	if ( inspecting() ) {
-		window.freewpFlight = {
-			refill,
-			health: () => ( { manifest: page.manifest, fetched: page.fetched, offset: page.offset, byMinute: page.byMinute } ),
-		};
+		window.freewpFlight = { refill };
 	}
 	if ( document.readyState === 'loading' ) {
-		document.addEventListener( 'DOMContentLoaded', start );
+		document.addEventListener( 'DOMContentLoaded', ready );
 	} else {
-		start();
+		ready();
 	}
 }

@@ -7,7 +7,7 @@ const { writeFileSync } = require( 'node:fs' );
 const { tmpdir } = require( 'node:os' );
 const { join } = require( 'node:path' );
 const { deflateSync } = require( 'node:zlib' );
-const { wp, logIn, closeAdmins } = require( './helpers' );
+const { wp, logIn, closeAdmins, ask, candidates } = require( './helpers' );
 
 test.describe.configure( { mode: 'serial' } );
 
@@ -138,7 +138,7 @@ test( 'the editor panel and the list warn about a main image of the wrong shape 
 	await expect( row.locator( 'td.column-flight_problems li' ) ).toHaveText( created.data.problems );
 } );
 
-test( 'an image ad written through the abilities fills a zone with its images and words', async ( { browser } ) => {
+test( 'an image ad written through the abilities fills a zone with its images and words', async ( { browser, request } ) => {
 	expect( ( await run( 'create-creative', { title: 'Not an image', image: { img: sponsor + 999999 } } ) ).status ).toBe( 400 );
 
 	const created = await run( 'create-creative', {
@@ -160,12 +160,12 @@ test( 'an image ad written through the abilities fills a zone with its images an
 	made.posts.push( flight.data.id );
 	expect( ( await run( 'publish-flight', { id: flight.data.id } ) ).data.state ).toBe( 'live' );
 
-	const manifest = JSON.parse( wp( `eval 'echo wp_json_encode( Freewp\\Flight\\Manifest\\build( time() ) );'` ) );
-	const entry = manifest.flights.find( ( item ) => item.id === flight.data.id );
-	expect( entry.format ).toBe( 'image' );
-	expect( Object.keys( entry.fields ) ).toEqual( [ 'sponsored', 'title', 'desc', 'ctatext', 'url' ] );
-	expect( entry.images.img ).toMatchObject( { width: 1024, height: 536, alt: 'A wide test picture' } );
-	expect( entry.images.icon.alt ).toBe( '' );
+	const answer = await ( await ask( request, [ { zone: 'test-footer', target: 'any' } ] ) ).json();
+	const shown = answer.zones[ 0 ];
+	expect( shown ).toMatchObject( { flight: flight.data.id, format: 'image' } );
+	expect( Object.keys( shown.fields ) ).toEqual( [ 'sponsored', 'title', 'desc', 'ctatext', 'url' ] );
+	expect( shown.images.img ).toMatchObject( { width: 1024, height: 536, alt: 'A wide test picture' } );
+	expect( shown.images.icon.alt ).toBe( '' );
 
 	const visitor = await ( await browser.newContext() ).newPage();
 	await visitor.goto( '/' );
@@ -184,7 +184,7 @@ test( 'an image ad written through the abilities fills a zone with its images an
 	const header = await run( 'create-flight', { title: 'Image ad in the header e2e', creative: created.data.id, zone: 'test-header', target: 'any', starts: today, tier: 'house', weight: 1 } );
 	made.posts.push( header.data.id );
 	await run( 'publish-flight', { id: header.data.id } );
-	const after = JSON.parse( wp( `eval 'echo wp_json_encode( Freewp\\Flight\\Manifest\\build( time() ) );'` ) );
+	const after = candidates();
 	expect( after.flights.map( ( item ) => item.id ) ).toContain( flight.data.id );
 	expect( after.flights.map( ( item ) => item.id ) ).not.toContain( header.data.id );
 

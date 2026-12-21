@@ -1,13 +1,14 @@
 # FreeWP Flight
 
 First-party sponsorships for WordPress. Flight keeps your sponsors, their
-creatives and their orders, decides in the visitor's browser which sponsored
-message fills each zone your theme places, counts served and viewable
+creatives and their orders, decides on your server, at the moment of each
+visit, which sponsored message fills each zone your theme places, counts served and viewable
 impressions and clicks, and reports on them.
 
 It is built for sites behind a page cache: every visitor gets the same cached
-page, and Flight's small script fills the zones from a public list of what may
-show. There is no ad network, no outside script and no cookie, and nothing is
+page, and Flight's small script then asks your site what each zone on the
+screen shows. The answer holds that one creative and nothing about what else
+could have shown. There is no ad network, no outside script and no cookie, and nothing is
 stored on the visitor's device.
 
 Flight was built for [FreeWP](https://freewp.com), where it runs today, and is
@@ -41,16 +42,18 @@ Sponsor ──> Creative ──> Flight ──> Zone (placed by your theme)
 - **Flight:** one creative in one zone, between two dates, at a tier
   (Exclusive, then Paid, then House) and a weight, optionally aimed at one
   category. Paid and Exclusive flights run only inside their order's term.
-- **Zone:** a named place your theme registers and prints. The visitor's
-  browser picks which live flight fills it.
+- **Zone:** a named place your theme registers and prints. Your server
+  picks which live flight fills it, at each visit.
 
 ## What it does
 
-- **Delivery in the browser.** An hourly manifest lists what may show now or
-  within three hours. The zone script picks one flight per zone, so caching
-  never shows the wrong one or the same one to everyone.
+- **A decision for every visit.** The zone script asks once for the zones on or
+  near the screen, and the server picks one flight for each: live now, not
+  past its goal, highest tier first, then a weighted draw. The page cache
+  can't serve the wrong one, because the page never holds one.
 - **Counting without cookies.** Served, viewable and clicks, as totals per
-  flight and day, only on production. Suggested privacy policy text is added
+  flight and day, only on production. Each decision comes with a signed token
+  that counts once, so nothing Flight didn't decide can be counted. Suggested privacy policy text is added
   to Settings > Privacy.
 - **Reports and previews.** Delivery and order reports, a CSV for a sponsor,
   and preview links a sponsor can open before a flight starts.
@@ -59,10 +62,9 @@ Sponsor ──> Creative ──> Flight ──> Zone (placed by your theme)
 - **Abilities** (WordPress's Abilities API), so a program or an MCP client can
   read and schedule flights, each writing ability switchable in Settings.
 
-Not yet: a flight's frequency cap and goal are stored but not acted on.
-Enforcing a cap beyond one page view would need storage on the visitor's
-device, and pacing toward a goal is planned. The flight panel says so beside
-both fields.
+A flight with a goal stops the moment it has served it. Not yet: pacing toward
+a goal, and a frequency cap, which is stored but not acted on, because
+enforcing one beyond a page view would need storage on the visitor's device.
 
 What it does and why, in detail: [`docs/spec.md`](docs/spec.md). How to run it day to day: [`docs/operating.md`](docs/operating.md).
 
@@ -145,7 +147,7 @@ when Flight is switched off.
 **Styling.** Flight ships a plain style. To make zones look like your site,
 override the zone block from your theme with Blockstudio (`"override": true`)
 and read what to print from `freewp_flight_zone( $slug, $target )`, which
-returns the slug, target, manifest address, label, landmark and formats, or
+returns the slug, target, decision address, label, landmark and formats, or
 null. Print the label with `freewp_flight_label()`, never as typed text. The
 `data-flight-*` attributes and one `<template>` per format are the contract
 with the script: [`docs/spec.md`](docs/spec.md), Appendix, lists them.
@@ -158,7 +160,7 @@ Flight sends nothing anywhere but your own site.
 ## Commands
 
 ```sh
-wp flight deploy        # after every update or deploy: upgrade steps, manifest rebuild, status
+wp flight deploy        # after every update or deploy: upgrade steps, candidate list rebuild, status
 wp flight status        # the status line, also on Flight > Overview
 wp flight counting off  # stop counting on production (on starts it again)
 ```
@@ -171,6 +173,8 @@ administrator's next wp-admin visit runs the same upgrade steps. Counting never 
 
 Flight counts totals per flight, zone and day. It sets no cookie, stores
 nothing on the visitor's device, and keeps nothing that identifies a visitor.
+So that a showing counts once, a scrambled form of its random token is kept
+for about a day; it says nothing about who saw it.
 To limit repeats from one sender it uses a shortened, scrambled form of the
 network address, held in memory for a few minutes and never written down
 (only with a persistent object cache). A sponsor's link is followed only when
@@ -190,7 +194,7 @@ organised, for people and coding agents alike, and
 composer install
 composer check        # repository check, PHPCS, PHPStan, PHPUnit
 npm ci
-npm run test:unit     # the deciding function (Node's test runner)
+npm run test:unit     # the zone script's pure functions (Node's test runner)
 SITE_URL=http://127.0.0.1:8080 WP_CLI="wp --path=/path/to/wordpress" npm test
 ```
 

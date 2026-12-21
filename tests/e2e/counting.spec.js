@@ -1,5 +1,5 @@
-// 0.6.0: counting. Served, seen and click messages from the script, the
-// server's checks, the totals table and the counting switch.
+// Counting: served, seen and click messages from the script, the tokens they
+// carry, the server's checks, the totals table and the counting switch.
 //
 // Counting runs only on production. CI's site reports production (WordPress's
 // default); on a site that doesn't, these checks are skipped.
@@ -7,11 +7,10 @@ const { test, expect } = require( '@playwright/test' );
 const fs = require( 'node:fs' );
 const os = require( 'node:os' );
 const path = require( 'node:path' );
-const { wp } = require( './helpers' );
+const { wp, ask } = require( './helpers' );
 
 test.describe.configure( { mode: 'serial' } );
 
-const MANIFEST = '/?rest_route=/freewp-flight/v1/manifest';
 const COUNT = '/?rest_route=/blockstudio/v1/fn/freewp-flight/zone/count';
 // The counting address as the script posts to it, with or without pretty permalinks.
 const COUNTING = /blockstudio(\/|%2F)v1(\/|%2F)fn(\/|%2F)freewp-flight(\/|%2F)zone(\/|%2F)count/;
@@ -68,6 +67,28 @@ function post( request, params, headers = {} ) {
 	return request.post( COUNT, { data: { params }, headers: { 'Content-Type': 'application/json', ...headers } } );
 }
 
+/**
+ * Have the header zone decided, as the script does.
+ *
+ * @param {import('@playwright/test').APIRequestContext} request The request context.
+ * @return {Promise<Object>} The whole answer, and its one zone's `token`.
+ */
+async function decide( request ) {
+	const answer = await ( await ask( request, [ { zone: 'test-header', target: 'any' } ] ) ).json();
+	expect( answer.zones[ 0 ].flight ).toBe( Number( cover ) );
+	return { ...answer, token: answer.zones[ 0 ].token };
+}
+
+/**
+ * A token Flight would make, for the test flight, made in the past.
+ *
+ * @param {number} ago Seconds ago.
+ * @return {string} The token.
+ */
+function older( ago ) {
+	return php( `echo wp_json_encode( Freewp\\Flight\\Tokens\\issue( [ 'flight' => ${ cover }, 'creative' => ${ ad }, 'zone' => 'test-header', 'target' => 'any' ], time() - ${ ago } ) );` );
+}
+
 let production = false;
 
 test.beforeAll( () => {
@@ -113,10 +134,10 @@ test.beforeEach( () => {
 	test.skip( ! production, 'Counting runs only on production.' );
 } );
 
-test( 'deploy made the totals tables, and the manifest says counting is on', async ( { request } ) => {
+test( 'deploy made the tables, and a decision says counting is on', async ( { request } ) => {
 	expect( php( 'echo wp_json_encode( Freewp\\Flight\\Counting\\installed() );' ) ).toBe( true );
-	const list = await ( await request.get( MANIFEST ) ).json();
-	expect( list.count ).toBe( true );
+	expect( php( 'echo wp_json_encode( Freewp\\Flight\\Counting\\installed( Freewp\\Flight\\Tokens\\TABLE ) );' ) ).toBe( true );
+	expect( ( await decide( request ) ).count ).toBe( true );
 	expect( wp( 'flight counting' ) ).toContain( 'Counting: On. Today:' );
 } );
 
@@ -129,9 +150,9 @@ test( 'a drawn creative is served, then seen after a second in view, then clicke
 	} );
 	await page.route( 'https://counted.example/**', ( route ) => route.fulfill( { status: 200, body: 'ok' } ) );
 
-	// The header zone starts below the fold, so it is served but not yet seen.
-	await page.setViewportSize( { width: 1280, height: 200 } );
-	await page.addInitScript( () => document.addEventListener( 'DOMContentLoaded', () => document.body.insertAdjacentHTML( 'afterbegin', '<div style="height:3000px" data-spacer></div>' ) ) );
+	// The header zone starts below the fold but within a screen of it, so it is served but not yet seen.
+	await page.setViewportSize( { width: 1280, height: 500 } );
+	await page.addInitScript( () => document.addEventListener( 'DOMContentLoaded', () => document.body.insertAdjacentHTML( 'afterbegin', '<div style="height:700px" data-spacer></div>' ) ) );
 	await page.goto( '/' );
 	const zone = page.locator( '[data-flight-zone="test-header"]' );
 	await expect( zone ).toHaveAttribute( 'data-flight-id', cover );
@@ -140,18 +161,18 @@ test( 'a drawn creative is served, then seen after a second in view, then clicke
 	expect( sent.length ).toBe( 1 );
 
 	const first = sent[ 0 ].body.params;
-	expect( Object.keys( first ).sort() ).toEqual( [ 'f', 'k', 'key', 'n', 't', 'z' ] );
-	expect( first ).toMatchObject( { f: Number( cover ), z: 'test-header', t: 'any', k: [ 'served' ] } );
-	expect( first.n ).toMatch( /^[0-9a-f]{32}$/ );
+	expect( Object.keys( first ).sort() ).toEqual( [ 'k', 'token' ] );
+	expect( first.k ).toEqual( [ 'served' ] );
+	expect( first.token ).toMatch( new RegExp( `^${ cover }\\.${ ad }\\.test-header\\.any\\.` ) );
 	expect( sent[ 0 ].cookie ).toBe( '' );
 
 	// In view for a second: seen, once.
 	await zone.scrollIntoViewIfNeeded();
 	await expect.poll( () => sent.length, { timeout: 5000 } ).toBe( 2 );
 	expect( sent[ 1 ].body.params.k ).toEqual( [ 'seen' ] );
-	expect( sent[ 1 ].body.params.n ).toBe( first.n );
+	expect( sent[ 1 ].body.params.token ).toBe( first.token );
 
-	// A click counts; a second inside ten seconds doesn't.
+	// A click counts; another on the same showing doesn't.
 	const link = zone.locator( 'a[data-flight="ctatext"]' );
 	await link.click( { modifiers: [ 'ControlOrMeta' ] } );
 	await link.click( { modifiers: [ 'ControlOrMeta' ] } );
@@ -200,20 +221,16 @@ test( 'a click while the served message is still on its way waits for it, so it 
 } );
 
 test( 'the server refuses what the script would never send, counts each by reason, and answers the same', async ( { request } ) => {
-	const list = await ( await request.get( MANIFEST ) ).json();
-	const good = { f: Number( cover ), z: 'test-header', t: 'any', k: [ 'served' ], key: list.key, n: 'f'.repeat( 32 ) };
+	const { token } = await decide( request );
+	const good = { token, k: [ 'served' ] };
 	const before = totals()[ 0 ];
 	const was = refused();
 
-	const accepted = await post( request, good );
-	expect( await accepted.json() ).toEqual( { ok: true } );
-	expect( accepted.headers()[ 'cache-control' ] ).toContain( 'no-store' );
-
 	const tries = {
-		unreadable: [ { ...good, f: 'x' } ],
-		'stale-key': [ { ...good, key: 'aaaaaaaaaaaa' }, { ...good, key: `${ ( 1_700_000_000 ).toString( 36 ) }.0123456789` } ],
-		'not-live': [ { ...good, f: 999999 } ],
-		'unknown-target': [ { ...good, z: 'test-footer' }, { ...good, t: '999999' } ],
+		unreadable: [ { k: [ 'served' ] }, { ...good, k: [ 'viewed' ] } ],
+		'bad-token': [ { ...good, token: 'made-up' }, { ...good, token: token.replace( /^\d+/, '999999' ) }, { ...good, token: token.replace( '.test-header.', '.test-footer.' ) } ],
+		expired: [ { ...good, token: older( 301 ) }, { token: older( 86401 ), k: [ 'click' ] } ],
+		'no-served': [ { token, k: [ 'seen' ] } ],
 	};
 	for ( const params of Object.values( tries ).flat() ) {
 		const answer = await post( request, params );
@@ -221,24 +238,55 @@ test( 'the server refuses what the script would never send, counts each by reaso
 	}
 	await post( request, good, { 'Sec-Fetch-Site': 'cross-site' } );
 	await post( request, good, { 'Sec-Purpose': 'prefetch' } );
+	expect( totals()[ 0 ] ).toEqual( before );
+
+	const accepted = await post( request, good );
+	expect( await accepted.json() ).toEqual( { ok: true } );
+	expect( accepted.headers()[ 'cache-control' ] ).toContain( 'no-store' );
+	expect( totals()[ 0 ].served ).toBe( before.served + 1 );
 
 	const now = refused();
 	for ( const [ reason, list ] of Object.entries( { ...tries, 'another-site': [ 1 ], prefetch: [ 1 ] } ) ) {
 		expect( ( now[ reason ] || 0 ) - ( was[ reason ] || 0 ), reason ).toBe( list.length );
 	}
-	expect( totals()[ 0 ].served ).toBe( before.served + 1 );
 } );
 
-test( 'parallel messages are all counted', async ( { request } ) => {
-	const list = await ( await request.get( MANIFEST ) ).json();
+test( 'a token counts each kind once, however often or at once it is sent', async ( { request } ) => {
+	const before = totals()[ 0 ];
+	const was = refused().repeat || 0;
+	const { token } = await decide( request );
+	await Promise.all( Array.from( { length: 8 }, () => post( request, { token, k: [ 'served' ] } ) ) );
+	await Promise.all( Array.from( { length: 8 }, () => post( request, { token, k: [ 'seen', 'click' ] } ) ) );
+	expect( totals()[ 0 ] ).toMatchObject( { served: before.served + 1, seen: before.seen + 1, clicks: before.clicks + 1 } );
+	expect( refused().repeat - was ).toBeGreaterThanOrEqual( 14 );
+} );
+
+test( 'showings counted at the same moment are all counted', async ( { request } ) => {
+	const tokens = await Promise.all( Array.from( { length: 20 }, async () => ( await decide( request ) ).token ) );
+	expect( new Set( tokens ).size ).toBe( 20 );
 	const before = totals()[ 0 ].served;
-	await Promise.all( Array.from( { length: 20 }, ( unused, i ) => post( request, { f: Number( cover ), z: 'test-header', t: 'any', k: [ 'served' ], key: list.key, n: i.toString( 16 ).padStart( 32, '0' ) } ) ) );
+	await Promise.all( tokens.map( ( token ) => post( request, { token, k: [ 'served' ] } ) ) );
 	expect( totals()[ 0 ].served ).toBe( before + 20 );
+} );
+
+test( 'used tokens are kept as hashes for a day, then deleted by the hourly job', async ( { request } ) => {
+	const { token } = await decide( request );
+	await post( request, { token, k: [ 'served' ] } );
+	const rows = ( clause ) => Number( php( `global $wpdb; echo wp_json_encode( $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}flight_used WHERE ${ clause }" ) );` ) );
+	const hash = `token = '" . hash( 'sha256', '${ token }' ) . "'`;
+	expect( rows( hash ) ).toBe( 1 );
+	expect( rows( `token = '${ token }'` ) ).toBe( 0 );
+
+	wp( 'cron event run blockstudio_cron_freewp_flight_zone_tokens' );
+	expect( rows( hash ), 'a day is not up' ).toBe( 1 );
+	php( `global $wpdb; $wpdb->query( "UPDATE {$wpdb->prefix}flight_used SET used_at = used_at - 90001 WHERE ${ hash }" ); echo 1;` );
+	wp( 'cron event run blockstudio_cron_freewp_flight_zone_tokens' );
+	expect( rows( hash ) ).toBe( 0 );
 } );
 
 test( 'with the counting switch off zones still fill and nothing is sent', async ( { page, request } ) => {
 	expect( wp( 'flight counting off' ) ).toContain( 'the counting switch is off' );
-	expect( ( await ( await request.get( MANIFEST ) ).json() ).count ).toBe( false );
+	expect( ( await decide( request ) ).count ).toBe( false );
 	expect( wp( 'flight status' ) ).toContain( 'the counting switch is off' );
 
 	const sent = [];
@@ -250,8 +298,7 @@ test( 'with the counting switch off zones still fill and nothing is sent', async
 
 	// A message posted anyway counts nothing.
 	const before = totals()[ 0 ].served;
-	const list = await ( await request.get( MANIFEST ) ).json();
-	await post( request, { f: Number( cover ), z: 'test-header', t: 'any', k: [ 'served' ], key: list.key, n: 'e'.repeat( 32 ) } );
+	await post( request, { token: ( await decide( request ) ).token, k: [ 'served' ] } );
 	expect( totals()[ 0 ].served ).toBe( before );
 
 	// Each turn is recorded, for the report's uncounted hours.

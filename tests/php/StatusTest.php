@@ -21,8 +21,8 @@ final class StatusTest extends TestCase {
 	 */
 	private function facts(): array {
 		return [
-			'version'       => '0.6.0',
-			'data_version'  => '0.6.0',
+			'version'       => '0.24.0',
+			'data_version'  => '0.24.0',
 			'upgrade_error' => '',
 			'blockstudio'   => '7.7.15',
 			'environment'   => 'production',
@@ -32,8 +32,8 @@ final class StatusTest extends TestCase {
 			'flight_problems' => 0,
 			'orders'          => 2,
 			'order_problems'  => 0,
-			'manifest_built'   => 1_800_000_000,
-			'manifest_flights' => 2,
+			'candidates_built'   => 1_800_000_000,
+			'candidates_flights' => 2,
 			'now'              => 1_800_000_300,
 			'counting_switch'  => true,
 			'today'            => [
@@ -61,7 +61,7 @@ final class StatusTest extends TestCase {
 
 	public function test_lines_come_in_a_fixed_order(): void {
 		$this->assertSame(
-			[ 'version', 'data', 'blockstudio', 'running', 'zones', 'flights', 'orders', 'manifest', 'counting', 'environment', 'object_cache' ],
+			[ 'version', 'data', 'blockstudio', 'running', 'zones', 'flights', 'orders', 'candidates', 'counting', 'environment', 'object_cache' ],
 			array_column( Status\items( $this->facts() ), 'key' )
 		);
 	}
@@ -168,7 +168,7 @@ final class StatusTest extends TestCase {
 		$item = Status\data_item( $this->facts() );
 
 		$this->assertSame( 'ok', $item['state'] );
-		$this->assertSame( 'Up to date (0.6.0)', $item['text'] );
+		$this->assertSame( 'Up to date (0.24.0)', $item['text'] );
 	}
 
 	public function test_data_never_upgraded_asks_for_the_deploy_command(): void {
@@ -182,14 +182,14 @@ final class StatusTest extends TestCase {
 
 	public function test_data_behind_the_code_is_a_warning(): void {
 		$facts            = $this->facts();
-		$facts['version'] = '0.7.0';
+		$facts['version'] = '0.25.0';
 
 		$this->assertSame( 'warning', Status\data_item( $facts )['state'] );
 	}
 
 	public function test_data_ahead_after_a_rollback_is_fine(): void {
 		$facts                 = $this->facts();
-		$facts['data_version'] = '0.7.0';
+		$facts['data_version'] = '0.25.0';
 		$item                  = Status\data_item( $facts );
 
 		$this->assertSame( 'ok', $item['state'] );
@@ -232,19 +232,19 @@ final class StatusTest extends TestCase {
 		$this->assertStringStartsWith( '2 orders, 1 with problems', $item['text'] );
 	}
 
-	public function test_the_manifest_says_its_age_and_warns_when_old(): void {
-		$item = $this->by_key( $this->facts() )['manifest'];
+	public function test_the_candidate_list_says_its_age_and_warns_when_old(): void {
+		$item = $this->by_key( $this->facts() )['candidates'];
 		$this->assertSame( 'ok', $item['state'] );
 		$this->assertSame( 'Built 5 minutes ago. 2 flights live or starting within three hours.', $item['text'] );
 
 		$facts        = $this->facts();
 		$facts['now'] = 1_800_000_000 + 5401;
-		$item         = $this->by_key( $facts )['manifest'];
+		$item         = $this->by_key( $facts )['candidates'];
 		$this->assertSame( 'warning', $item['state'] );
 		$this->assertStringContainsString( 'too old', $item['text'] );
 
-		$facts['manifest_built'] = 0;
-		$item                    = $this->by_key( $facts )['manifest'];
+		$facts['candidates_built'] = 0;
+		$item                    = $this->by_key( $facts )['candidates'];
 		$this->assertSame( 'warning', $item['state'] );
 		$this->assertStringContainsString( 'Not built yet', $item['text'] );
 	}

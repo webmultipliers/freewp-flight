@@ -6,7 +6,7 @@
  * administrator, says whether it only reads, and is shown in REST
  * (`/wp-json/wp-abilities/v1/abilities/<name>/run`), so the site's MCP
  * connector, the REST API and PHP reach the same actions. An ability takes
- * the same path as wp-admin: it saves through WordPress, so the manifest
+ * the same path as wp-admin: it saves through WordPress, so the candidate list
  * rebuilds the same way, and it returns the same problems the screens show,
  * as data. What is sent is what is saved: a field left out is not touched,
  * and nothing is filled in.
@@ -28,8 +28,8 @@
 
 namespace Freewp\Flight\Abilities;
 
+use Freewp\Flight\Candidates;
 use Freewp\Flight\Counting;
-use Freewp\Flight\Manifest;
 use Freewp\Flight\Records;
 use Freewp\Flight\Status;
 use Freewp\Flight\Upgrade;
@@ -198,7 +198,7 @@ function register_site_abilities(): void {
 	register(
 		'get-status',
 		__( 'Get Flight\'s status', 'freewp-flight' ),
-		__( 'The status line wp-admin and `wp flight status` show: versions, stored data, dependencies, zones, problems, the manifest, counting with today\'s totals, the environment.', 'freewp-flight' ),
+		__( 'The status line wp-admin and `wp flight status` show: versions, stored data, dependencies, zones, problems, the candidate list, counting with today\'s totals, the environment.', 'freewp-flight' ),
 		null,
 		list_of(),
 		__NAMESPACE__ . '\\get_status',
@@ -208,7 +208,7 @@ function register_site_abilities(): void {
 	register(
 		'deploy',
 		__( 'Run Flight\'s post-deploy steps', 'freewp-flight' ),
-		__( 'What `wp flight deploy` does: bring stored data up to this version, rebuild the manifest, and return the status line. Safe to run any number of times.', 'freewp-flight' ),
+		__( 'What `wp flight deploy` does: bring stored data up to this version, rebuild the candidate list, and return the status line. Safe to run any number of times.', 'freewp-flight' ),
 		null,
 		[ 'type' => 'object' ],
 		__NAMESPACE__ . '\\deploy'
@@ -343,7 +343,7 @@ function update_fields( int $post_id, array $post ): ?WP_Error {
 }
 
 /**
- * Set a record's post status, and mark the manifest for a rebuild.
+ * Set a record's post status, and mark the candidate list for a rebuild.
  *
  * @param WP_Post $post   The record.
  * @param string  $status publish or draft.
@@ -361,7 +361,7 @@ function set_status( WP_Post $post, string $status ): ?WP_Error {
 			return $saved;
 		}
 	}
-	Manifest\mark();
+	Candidates\mark();
 
 	return null;
 }
@@ -438,16 +438,16 @@ function get_status(): array {
 /**
  * Run the post-deploy steps, as `wp flight deploy` does.
  *
- * @return array{upgrade: array<string, mixed>, manifest_rebuilt: bool, counting: bool, status: list<array{key: string, label: string, state: string, text: string}>}
+ * @return array{upgrade: array<string, mixed>, candidates_rebuilt: bool, counting: bool, status: list<array{key: string, label: string, state: string, text: string}>}
  */
 function deploy(): array {
 	$upgrade = Upgrade\run();
-	$rebuilt = Manifest\rebuild();
+	$rebuilt = Candidates\rebuild();
 
 	return [
-		'upgrade'          => $upgrade,
-		'manifest_rebuilt' => $rebuilt,
-		'counting'         => Counting\on(),
-		'status'           => Status\items( Status\facts() ),
+		'upgrade'            => $upgrade,
+		'candidates_rebuilt' => $rebuilt,
+		'counting'           => Counting\on(),
+		'status'             => Status\items( Status\facts() ),
 	];
 }

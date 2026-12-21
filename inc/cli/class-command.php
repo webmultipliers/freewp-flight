@@ -55,8 +55,8 @@ class Command {
 				break;
 		}
 
-		if ( \Freewp\Flight\Manifest\rebuild() ) {
-			WP_CLI::log( __( 'The manifest is rebuilt.', 'freewp-flight' ) );
+		if ( \Freewp\Flight\Candidates\rebuild() ) {
+			WP_CLI::log( __( 'The candidate list is rebuilt.', 'freewp-flight' ) );
 		}
 
 		$this->print_status();
@@ -123,7 +123,7 @@ class Command {
 
 		if ( isset( $args[0] ) ) {
 			$changed = \Freewp\Flight\Counting\turn( 'on' === $args[0], get_current_user_id() );
-			WP_CLI::log( $changed ? __( 'The counting switch is changed and the manifest is rebuilt.', 'freewp-flight' ) : __( 'The counting switch was already there.', 'freewp-flight' ) );
+			WP_CLI::log( $changed ? __( 'The counting switch is changed.', 'freewp-flight' ) : __( 'The counting switch was already there.', 'freewp-flight' ) );
 		}
 
 		$item = \Freewp\Flight\Status\counting_item( \Freewp\Flight\Status\facts() );

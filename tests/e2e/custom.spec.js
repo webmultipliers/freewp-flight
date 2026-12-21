@@ -3,7 +3,7 @@
 // sponsored), served under html, and placed by the script after it checks
 // the same list again.
 const { test, expect } = require( '@playwright/test' );
-const { wp, logIn, closeAdmins } = require( './helpers' );
+const { wp, logIn, closeAdmins, ask, candidates } = require( './helpers' );
 
 test.describe.configure( { mode: 'serial' } );
 
@@ -86,17 +86,17 @@ test( 'a custom creative is prepared when saved: only allowed tags, links to web
 	await run( 'publish-creative', { id: creative } );
 } );
 
-test( 'a custom creative fills a zone that takes it, and its links are sponsored', async ( { browser } ) => {
+test( 'a custom creative fills a zone that takes it, and its links are sponsored', async ( { browser, request } ) => {
 	const today = wp( `eval 'echo wp_date( "Y-m-d" );'` ).trim();
 	const flight = await run( 'create-flight', { title: 'Custom flight e2e', creative, zone: 'test-footer', target: 'any', starts: today, tier: 'house', weight: 1 } );
 	made.posts.push( flight.data.id );
 	expect( ( await run( 'publish-flight', { id: flight.data.id } ) ).data.state ).toBe( 'live' );
 
-	const manifest = JSON.parse( wp( `eval 'echo wp_json_encode( Freewp\\Flight\\Manifest\\build( time() ) );'` ) );
-	const entry = manifest.flights.find( ( item ) => item.id === flight.data.id );
-	expect( entry.format ).toBe( 'custom' );
-	expect( entry.fields ).toBeUndefined();
-	expect( entry.html ).toContain( 'See Custom Co plans' );
+	const answer = await ( await ask( request, [ { zone: 'test-footer', target: 'any' } ] ) ).json();
+	const shown = answer.zones[ 0 ];
+	expect( shown ).toMatchObject( { flight: flight.data.id, format: 'custom' } );
+	expect( shown.fields ).toBeUndefined();
+	expect( shown.html ).toContain( 'See Custom Co plans' );
 
 	const visitor = await ( await browser.newContext() ).newPage();
 	await visitor.goto( '/' );
@@ -113,7 +113,7 @@ test( 'a custom creative fills a zone that takes it, and its links are sponsored
 	const header = await run( 'create-flight', { title: 'Custom in the header e2e', creative, zone: 'test-header', target: 'any', starts: today, tier: 'house', weight: 1 } );
 	made.posts.push( header.data.id );
 	await run( 'publish-flight', { id: header.data.id } );
-	const after = JSON.parse( wp( `eval 'echo wp_json_encode( Freewp\\Flight\\Manifest\\build( time() ) );'` ) );
+	const after = candidates();
 	expect( after.flights.map( ( item ) => item.id ) ).not.toContain( header.data.id );
 	const problems = ( await run( 'update-creative', { id: creative } ) ).data.problems;
 	expect( problems.join( ' ' ) ).toContain( 'made for one zone' );

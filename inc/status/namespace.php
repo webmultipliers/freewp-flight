@@ -13,10 +13,10 @@
 namespace Freewp\Flight\Status;
 
 use Freewp\Flight;
+use Freewp\Flight\Candidates;
 use Freewp\Flight\Changes;
 use Freewp\Flight\Counting;
 use Freewp\Flight\Dependencies;
-use Freewp\Flight\Manifest;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Upgrade;
@@ -48,7 +48,7 @@ function facts(): array {
 		}
 	}
 
-	$manifest = Manifest\stored();
+	$list = Candidates\stored();
 
 	return [
 		'version'       => Flight\VERSION,
@@ -62,39 +62,39 @@ function facts(): array {
 		'flight_problems' => $broken,
 		'orders'          => count( $orders ),
 		'order_problems'  => $unsound,
-		'manifest_built'   => $manifest['built'] ?? 0,
-		'manifest_flights' => count( $manifest['flights'] ?? [] ),
-		'now'              => time(),
-		'counting_switch'  => Counting\switched_on(),
-		'today'            => Counting\day_totals( (string) wp_date( 'Y-m-d' ) ),
+		'candidates_built'   => $list['built'] ?? 0,
+		'candidates_flights' => count( $list['flights'] ?? [] ),
+		'now'                => time(),
+		'counting_switch'    => Counting\switched_on(),
+		'today'              => Counting\day_totals( (string) wp_date( 'Y-m-d' ) ),
 	];
 }
 
 /**
- * The manifest's item: when it was built and how many flights it lists.
+ * The candidate list's item: when it was built and how many flights it lists.
  *
  * @param status_array $facts Facts from facts().
  * @return array{key: string, label: string, state: string, text: string}
  */
-function manifest_item( array $facts ): array {
+function candidates_item( array $facts ): array {
 	$item = [
-		'key'   => 'manifest',
-		'label' => __( 'Manifest', 'freewp-flight' ),
+		'key'   => 'candidates',
+		'label' => __( 'Candidate list', 'freewp-flight' ),
 		'state' => 'warning',
 		'text'  => __( 'Not built yet. Run "wp flight deploy".', 'freewp-flight' ),
 	];
-	if ( 0 === $facts['manifest_built'] ) {
+	if ( 0 === $facts['candidates_built'] ) {
 		return $item;
 	}
 
-	$minutes = max( 0, intdiv( $facts['now'] - $facts['manifest_built'], 60 ) );
+	$minutes = max( 0, intdiv( $facts['now'] - $facts['candidates_built'], 60 ) );
 	$listed  = sprintf(
 		/* translators: %d: number of flights. */
-		_n( '%d flight live or starting within three hours', '%d flights live or starting within three hours', $facts['manifest_flights'], 'freewp-flight' ),
-		$facts['manifest_flights']
+		_n( '%d flight live or starting within three hours', '%d flights live or starting within three hours', $facts['candidates_flights'], 'freewp-flight' ),
+		$facts['candidates_flights']
 	);
 
-	if ( $facts['now'] - $facts['manifest_built'] > Manifest\STALE ) {
+	if ( $facts['now'] - $facts['candidates_built'] > Candidates\STALE ) {
 		/* translators: 1: minutes, 2: how many flights it lists. */
 		$item['text'] = sprintf( __( 'Built %1$d minutes ago, which is too old: the hourly rebuild is not running. %2$s.', 'freewp-flight' ), $minutes, $listed );
 		return $item;
@@ -176,7 +176,7 @@ function items( array $facts ): array {
 			: sprintf( _n( '%1$d order, %2$d with problems: see the Problems column under Orders', '%1$d orders, %2$d with problems: see the Problems column under Orders', $facts['orders'], 'freewp-flight' ), $facts['orders'], $facts['order_problems'] ),
 	];
 
-	$items[] = manifest_item( $facts );
+	$items[] = candidates_item( $facts );
 
 	$items[] = counting_item( $facts );
 
@@ -201,8 +201,8 @@ function items( array $facts ): array {
 		'label' => __( 'Object cache', 'freewp-flight' ),
 		'state' => 'info',
 		'text'  => $facts['object_cache']
-			? __( 'In use: the server also limits each page view to one count and one click per flight, and limits repeats from one sender.', 'freewp-flight' )
-			: __( 'Not in use: the once-per-page-view rules run in the browser only, and repeats from one sender are not limited.', 'freewp-flight' ),
+			? __( 'In use: the server also limits how many messages one sender may post.', 'freewp-flight' )
+			: __( 'Not in use: messages from one sender are not limited. Each showing still counts only once.', 'freewp-flight' ),
 	];
 
 	return $items;
@@ -237,7 +237,7 @@ function counting_item( array $facts ): array {
 
 	if ( version_compare( $facts['data_version'], Counting\INSTALLED_IN, '<' ) ) {
 		$item['state'] = 'warning';
-		$item['text']  = __( 'Waiting: counting starts once wp flight deploy has made its tables. Zones still fill.', 'freewp-flight' );
+		$item['text']  = __( 'Waiting: counting starts once wp flight deploy has brought its tables up to date. Zones still fill.', 'freewp-flight' );
 		return $item;
 	}
 

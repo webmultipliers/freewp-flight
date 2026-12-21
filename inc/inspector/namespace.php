@@ -5,16 +5,14 @@
  *
  * Switched on from the admin bar (`?flight-inspect=1`, which only an
  * administrator's page reads; the CDN never keeps signed-in pages). While
- * it is on, an inline line tells the zone script, which then counts nothing,
- * announces nothing and hands each decision, with its reasons, to the
- * inspector's own script (assets/inspector.js). Looking at another date
- * needs flights the public manifest leaves out, so the inspector reads them
- * from an administrators-only address, POST and `no-store`.
+ * it is on, an inline line gives the zone script this file's own address,
+ * administrators only, in place of the decision address. The same engine
+ * decides there (Decisions\zone()), and the answer brings its reasons: every
+ * flight considered, the pool, the shares, and what the schedule leaves out.
+ * It can also decide for another date or target, or show one chosen flight.
+ * No token is ever given out here, so nothing shown can be counted.
  *
- * explain() is the deciding rules of blocks/zone/zone.view.js's explain(),
- * in PHP, for the explain-decision ability. Both are checked against the
- * same cases (tests/fixtures/explain.json), so the ability, the inspector
- * and visitors get the same answer.
+ * The explain-decision ability reads the same explanation.
  *
  * @package freewp-flight
  */
@@ -23,8 +21,11 @@ namespace Freewp\Flight\Inspector;
 
 use DateTimeImmutable;
 use Freewp\Flight;
+use Freewp\Flight\Candidates;
+use Freewp\Flight\Counting;
+use Freewp\Flight\Decisions;
 use Freewp\Flight\Delivery;
-use Freewp\Flight\Manifest;
+use Freewp\Flight\Engine;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Zones;
@@ -38,14 +39,10 @@ use WP_REST_Response;
 const ARG = 'flight-inspect';
 
 /**
- * The inspector's address, under the manifest's namespace.
+ * The inspector's address.
  */
-const ROUTE = '/inspect';
-
-/**
- * Tiers, from the one that wins first: the script's TIERS.
- */
-const TIERS = [ 'exclusive', 'paid', 'house' ];
+const REST_NAMESPACE = 'freewp-flight/v1';
+const ROUTE          = '/inspect';
 
 /**
  * Hook in.
@@ -59,165 +56,36 @@ function bootstrap(): void {
 }
 
 /**
- * Why one flight is out before tiers are weighed, or '' when it can show in
- * this zone at this time. Pure; the script's outBy().
+ * The schedule at a time: the candidates, and every other flight with why it
+ * isn't one.
  *
- * @param array<mixed> $flight A manifest flight.
- * @param string       $zone   The zone's slug.
- * @param string       $target What the zone asks for: a term's number or "any".
- * @param int          $now    Unix time.
- * @return string zone, target, invalid, not-started, ended, or ''.
- */
-function out_by( array $flight, string $zone, string $target, int $now ): string {
-	if ( ( $flight['zone'] ?? null ) !== $zone ) {
-		return 'zone';
-	}
-	$aims = $flight['target'] ?? '';
-	if ( 'any' !== $aims && ( ! is_scalar( $aims ) || (string) $aims !== $target ) ) {
-		return 'target';
-	}
-	$weight = $flight['weight'] ?? 0;
-	if ( ! in_array( $flight['tier'] ?? '', TIERS, true ) || ! is_int( $weight ) || $weight <= 0 ) {
-		return 'invalid';
-	}
-	$from = is_int( $flight['from'] ?? null ) ? $flight['from'] : 0;
-	$to   = is_int( $flight['to'] ?? null ) ? $flight['to'] : 0;
-	if ( $from > $now ) {
-		return 'not-started';
-	}
-	if ( 0 !== $to && $now > $to ) {
-		return 'ended';
-	}
-
-	return '';
-}
-
-/**
- * Explain a zone's decision. Pure; the script's explain().
+ * For now, the candidates are the stored list, as visitors' decisions read
+ * it. For another time they are worked out from every flight. A goal counts
+ * as it stands now either way.
  *
- * @param list<array<mixed>> $flights The manifest's flights.
- * @param string             $zone    The zone's slug.
- * @param string             $target  What the zone asks for.
- * @param int                $now     Unix time.
- * @param array<int, int>    $shown   Creatives already shown on the page.
- * @return array{considered: list<array{id: int, reason: string}>, tier: string, pool: list<int>, shares: array<int, float>}
+ * @param int  $at    Unix time.
+ * @param bool $as_is Whether that is now.
+ * @return array{built: int, flights: list<candidate_array>, left_out: list<array{id: int, title: string, zone: string, target: string, reason: string}>}
  */
-function explain( array $flights, string $zone, string $target, int $now, array $shown = [] ): array {
-	$reasons = [];
-	foreach ( $flights as $index => $flight ) {
-		$reasons[ $index ] = out_by( $flight, $zone, $target, $now );
-	}
-	$live = array_keys( array_filter( $reasons, fn( string $reason ): bool => '' === $reason ) );
+function schedule( int $at, bool $as_is ): array {
+	$all       = Schedule\load();
+	$creatives = Candidates\creatives( $all );
+	$zones     = Zones\all();
+	$targets   = Schedule\targets();
+	$timezone  = wp_timezone();
 
-	$tier = '';
-	foreach ( TIERS as $one ) {
-		foreach ( $live as $index ) {
-			if ( $one === $flights[ $index ]['tier'] ) {
-				$tier = $one;
-				break 2;
-			}
-		}
-	}
-
-	$picked = [];
-	foreach ( $live as $index ) {
-		if ( $tier === $flights[ $index ]['tier'] ) {
-			$picked[] = $index;
-		} else {
-			$reasons[ $index ] = 'lower-tier';
-		}
-	}
-
-	$exact = array_values( array_filter( $picked, fn( int $index ): bool => 'any' !== $flights[ $index ]['target'] ) );
-	if ( [] !== $exact ) {
-		foreach ( array_diff( $picked, $exact ) as $index ) {
-			$reasons[ $index ] = 'any-target';
-		}
-		$picked = $exact;
-	}
-
-	$unseen = array_values( array_filter( $picked, fn( int $index ): bool => ! in_array( $flights[ $index ]['creative'] ?? 0, $shown, true ) ) );
-	if ( [] !== $unseen ) {
-		foreach ( array_diff( $picked, $unseen ) as $index ) {
-			$reasons[ $index ] = 'shown';
-		}
-		$picked = $unseen;
-	}
-
-	$total = 0;
-	foreach ( $picked as $index ) {
-		$reasons[ $index ] = 'in';
-		$total            += weight_of( $flights[ $index ] );
-	}
-
-	$pool   = [];
-	$shares = [];
-	foreach ( $picked as $index ) {
-		$id            = id_of( $flights[ $index ] );
-		$pool[]        = $id;
-		$shares[ $id ] = round( weight_of( $flights[ $index ] ) / $total * 1000 ) / 10;
-	}
-
-	$considered = [];
-	foreach ( $flights as $index => $flight ) {
-		$considered[] = [
-			'id'     => id_of( $flight ),
-			'reason' => $reasons[ $index ],
+	$list = $as_is ? Candidates\current() : null;
+	if ( null === $list ) {
+		$list = [
+			'built'   => $at,
+			'flights' => Candidates\entries( $all, $creatives, $zones, $targets, $timezone, $at, Candidates\goals( $all ) ),
 		];
 	}
 
-	return [
-		'considered' => $considered,
-		'tier'       => [] === $picked ? '' : $tier,
-		'pool'       => $pool,
-		'shares'     => $shares,
-	];
-}
-
-/**
- * A manifest flight's ID.
- *
- * @param array<mixed> $flight The flight.
- */
-function id_of( array $flight ): int {
-	return is_int( $flight['id'] ?? null ) ? $flight['id'] : 0;
-}
-
-/**
- * A manifest flight's weight.
- *
- * @param array<mixed> $flight The flight.
- */
-function weight_of( array $flight ): int {
-	return is_int( $flight['weight'] ?? null ) ? $flight['weight'] : 0;
-}
-
-/**
- * The flights as the manifest would list them at a time, and every other
- * flight with why the manifest leaves it out at that time.
- *
- * @param int $at Unix time.
- * @return array{at: int, flights: list<array<mixed>>, left_out: list<array{id: int, title: string, zone: string, target: string, reason: string}>}
- */
-function schedule( int $at ): array {
-	$flights   = Schedule\load();
-	$creatives = [];
-	foreach ( $flights as $flight ) {
-		if ( $flight['parent'] > 0 && ! isset( $creatives[ $flight['parent'] ] ) ) {
-			$creative = Manifest\creative( $flight['parent'] );
-			if ( null !== $creative ) {
-				$creatives[ $flight['parent'] ] = $creative;
-			}
-		}
-	}
-
-	$zones    = Zones\all();
-	$targets  = Schedule\targets();
-	$timezone = wp_timezone();
-	$reached  = Manifest\goals_reached( $flights );
+	$listed   = array_column( $list['flights'], 'id' );
 	$left_out = [];
-	foreach ( $flights as $flight ) {
-		$reason = Manifest\verdict( $flight, $creatives[ $flight['parent'] ] ?? null, $zones, $targets, $timezone, $at, $reached );
+	foreach ( $all as $flight ) {
+		$reason = in_array( $flight['id'], $listed, true ) ? '' : Candidates\verdict( $flight, $creatives[ $flight['parent'] ] ?? null, $zones, $targets, $timezone, $at );
 		if ( '' !== $reason ) {
 			$left_out[] = [
 				'id'     => $flight['id'],
@@ -229,10 +97,52 @@ function schedule( int $at ): array {
 		}
 	}
 
+	return $list + [ 'left_out' => $left_out ];
+}
+
+/**
+ * Decide one zone and say why. For now it is Decisions\zone(), as a visitor
+ * gets it, winner check and all; for another time the same engine without
+ * that check, which only knows now.
+ *
+ * @param array{flights: list<candidate_array>, left_out: list<array{id: int, title: string, zone: string, target: string, reason: string}>} $schedule From schedule().
+ * @param string          $zone   The zone's slug.
+ * @param string          $target What it asks for, from Decisions\target().
+ * @param int             $at     Unix time.
+ * @param bool            $as_is  Whether that is now.
+ * @param array<int, int> $shown  Creatives the page already shows.
+ * @return array{winner: candidate_array|null, tier: string, pool: list<int>, considered: list<array{id: int, reason: string, name: string, tier: string, weight: int, target: string, creative: int, share: float}>, left_out: list<array{id: int, title: string, zone: string, target: string, reason: string}>}
+ */
+function decide( array $schedule, string $zone, string $target, int $at, bool $as_is, array $shown = [] ): array {
+	$flights = array_values( array_filter( $schedule['flights'], static fn ( array $flight ): bool => $flight['zone'] === $zone ) );
+	$out     = Decisions\goals_out( $flights, [ $zone ] );
+	$decided = $as_is
+		? Decisions\zone( $flights, $zone, $target, $at, $shown, $out )
+		: Engine\decide( $flights, $zone, $target, $at, $shown, $out, 'random_int', static fn ( array $winner ): array => $winner );
+	$explain = $decided['explanation'];
+
+	$about = array_column( $flights, null, 'id' );
+	$rows  = [];
+	foreach ( $explain['considered'] as $one ) {
+		$flight = $about[ $one['id'] ];
+		$rows[] = [
+			'id'       => $one['id'],
+			'reason'   => $one['reason'],
+			'name'     => $flight['name'],
+			'tier'     => $flight['tier'],
+			'weight'   => $flight['weight'],
+			'target'   => $flight['target'],
+			'creative' => $flight['creative'],
+			'share'    => $explain['shares'][ $one['id'] ] ?? 0.0,
+		];
+	}
+
 	return [
-		'at'       => $at,
-		'flights'  => Manifest\entries( $flights, $creatives, $zones, $targets, $timezone, $at, $reached ),
-		'left_out' => $left_out,
+		'winner'     => $decided['winner'],
+		'tier'       => $explain['tier'],
+		'pool'       => $explain['pool'],
+		'considered' => $rows,
+		'left_out'   => array_values( array_filter( $schedule['left_out'], static fn ( array $flight ): bool => $zone === $flight['zone'] ) ),
 	];
 }
 
@@ -290,12 +200,22 @@ function admin_bar( WP_Admin_Bar $bar ): void {
 }
 
 /**
- * Tell the zone script the inspector is on, before it runs.
+ * Tell the zone script the inspector is on, and where to ask, before it
+ * runs.
  */
 function flag(): void {
-	if ( on() ) {
-		wp_print_inline_script_tag( 'window.freewpFlightInspect = true;' );
+	if ( ! on() ) {
+		return;
 	}
+
+	$inspect = wp_json_encode(
+		[
+			'address' => rest_url( REST_NAMESPACE . ROUTE ),
+			'nonce'   => wp_create_nonce( 'wp_rest' ),
+		],
+		JSON_HEX_TAG | JSON_HEX_AMP
+	);
+	wp_print_inline_script_tag( 'window.freewpFlightInspect = ' . $inspect . ';' );
 }
 
 /**
@@ -308,7 +228,7 @@ function assets(): void {
 
 	$file = dirname( __DIR__, 2 ) . '/freewp-flight.php';
 	wp_enqueue_style( 'flight-inspector', plugins_url( 'assets/inspector.css', $file ), [], Flight\VERSION );
-	wp_enqueue_script( 'flight-inspector', plugins_url( 'assets/inspector.js', $file ), [ 'wp-i18n', 'wp-api-fetch' ], Flight\VERSION, true );
+	wp_enqueue_script( 'flight-inspector', plugins_url( 'assets/inspector.js', $file ), [ 'wp-i18n' ], Flight\VERSION, true );
 	wp_localize_script(
 		'flight-inspector',
 		'flightInspector',
@@ -324,42 +244,97 @@ function assets(): void {
  */
 function register_route(): void {
 	register_rest_route(
-		Manifest\REST_NAMESPACE,
+		REST_NAMESPACE,
 		ROUTE,
 		[
 			'methods'             => 'POST',
 			'callback'            => __NAMESPACE__ . '\\serve',
 			'permission_callback' => __NAMESPACE__ . '\\allowed',
-			'args'                => [
-				'at' => [
-					'type'     => 'string',
-					'required' => false,
-				],
-			],
 		]
 	);
 }
 
 /**
- * Whether the person may read the full schedule.
+ * Whether the person may read the schedule.
  */
 function allowed(): bool {
 	return current_user_can( Records\CAPABILITY );
 }
 
 /**
- * Answer the inspector's address: the schedule at the time asked for.
+ * Answer the inspector's address: each zone decided, with its reasons.
+ *
+ * It takes what the decision address takes, with the creatives already shown
+ * by ID (`shown`: there are no tokens here), a time (`at`) and one flight to
+ * show whatever the draw says (`force`).
  *
  * @param WP_REST_Request $request The request.
  */
 function serve( WP_REST_Request $request ): WP_REST_Response {
+	$asked = Decisions\read( [ 'zones' => $request->get_param( 'zones' ) ] );
+	if ( null === $asked ) {
+		return new WP_REST_Response( [ 'message' => __( 'Those aren\'t zones and targets.', 'freewp-flight' ) ], 400 );
+	}
 	$when = $request->get_param( 'at' );
-	$at   = time_of( is_string( $when ) ? $when : '', wp_timezone(), time() );
+	$when = is_string( $when ) ? trim( $when ) : '';
+	$now  = time();
+	$at   = time_of( $when, wp_timezone(), $now );
 	if ( null === $at ) {
 		return new WP_REST_Response( [ 'message' => __( 'That isn\'t a date and time.', 'freewp-flight' ) ], 400 );
 	}
 
-	return new WP_REST_Response( schedule( $at ) + [ 'now' => time() ], 200 );
+	$as_is = '' === $when;
+	$force = $request->get_param( 'force' );
+	$force = is_numeric( $force ) ? (int) $force : 0;
+	$given = $request->get_param( 'shown' );
+	$shown = array_values( array_filter( is_array( $given ) ? $given : [], 'is_int' ) );
+
+	$schedule = schedule( $at, $as_is );
+	$answers  = [];
+	foreach ( $asked['zones'] as $one ) {
+		$target  = Decisions\target( $one['zone'], $one['target'] );
+		$decided = decide( $schedule, $one['zone'], $target, $at, $as_is, $shown );
+		$winner  = $decided['winner'];
+		if ( $force > 0 ) {
+			$winner = null;
+			foreach ( $schedule['flights'] as $flight ) {
+				if ( $flight['id'] === $force && $flight['zone'] === $one['zone'] ) {
+					$winner = $flight;
+				}
+			}
+		}
+		$creative = null === $winner ? null : Candidates\creative( $winner['creative'] );
+		$answer   = [ 'keep' => false ];
+		if ( null !== $winner && null !== $creative ) {
+			$shown[] = $winner['creative'];
+			$answer += [
+				'flight'   => $winner['id'],
+				'creative' => $winner['creative'],
+				'sponsor'  => $winner['sponsor'],
+			] + Candidates\content( $creative );
+		}
+		unset( $decided['winner'] );
+		$answers[] = $answer + [
+			'explanation' => $decided + [
+				'target' => $target,
+				'at'     => $at,
+				'name'   => null === $winner ? '' : $winner['name'],
+			],
+		];
+	}
+
+	return new WP_REST_Response(
+		[
+			'ok'    => true,
+			'count' => false,
+			'zones' => $answers,
+			'built' => $schedule['built'],
+			'now'   => $now,
+			// What visitors' decisions say about counting, for the health box.
+			'on'    => Counting\on(),
+		],
+		200
+	);
 }
 
 /**
@@ -371,7 +346,7 @@ function serve( WP_REST_Request $request ): WP_REST_Response {
  * @return mixed
  */
 function never_cached( mixed $response, \WP_REST_Server $server, WP_REST_Request $request ): mixed {
-	if ( $response instanceof WP_REST_Response && Records\same_route( $request->get_route(), '/' . Manifest\REST_NAMESPACE . ROUTE ) ) {
+	if ( $response instanceof WP_REST_Response && Records\same_route( $request->get_route(), '/' . REST_NAMESPACE . ROUTE ) ) {
 		$response->header( 'Cache-Control', 'no-store' );
 	}
 

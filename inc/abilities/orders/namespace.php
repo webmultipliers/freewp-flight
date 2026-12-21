@@ -14,8 +14,8 @@
 namespace Freewp\Flight\Abilities\Orders;
 
 use Freewp\Flight\Abilities;
+use Freewp\Flight\Candidates;
 use Freewp\Flight\Changes;
-use Freewp\Flight\Manifest;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
@@ -264,7 +264,7 @@ function write_order( int $post_id, array $changes ): array|WP_Error {
 			$failed[] = 'sponsor';
 		}
 	}
-	Manifest\mark();
+	Candidates\mark();
 	if ( [] !== $failed ) {
 		$saved = array_diff( array_merge( array_keys( $changes['post'] ), array_keys( $changes['meta'] ), null === $changes['sponsor'] ? [] : [ 'sponsor' ] ), $failed );
 		$error = Abilities\unwritten( $failed ) ?? new WP_Error( 'freewp_flight_not_written', '' );

@@ -11,7 +11,7 @@
  * with nothing to divide by, a figure is null and shown as a dash.
  *
  * Internal only: nothing here ever reaches a sponsor's CSV, a page, the
- * manifest, an event or Fathom (AGENTS.md, rule 11).
+ * decision, an event or Fathom (AGENTS.md, rule 11).
  *
  * figures(), kind_totals() and sell_through() are pure and tested on their
  * own; the rest reads WordPress and the totals table.

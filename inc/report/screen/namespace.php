@@ -289,7 +289,7 @@ function render_delivery_tab( array $dates ): void {
 
 	echo '<p>' . esc_html( $report['note'] ) . '</p>';
 	if ( ! wp_using_ext_object_cache() ) {
-		echo '<p data-flight-no-object-cache>' . esc_html__( 'This site has no persistent object cache, so the server\'s own checks are off: one impression and one click per page view, a click only after an impression, and the limit on repeats from one sender. The browser\'s checks still run, so a page view counts once unless someone sends counts by hand.', 'freewp-flight' ) . '</p>';
+		echo '<p data-flight-no-object-cache>' . esc_html__( 'This site has no persistent object cache, so the limit on how many messages one sender may post is off. Every showing still counts once at most: one impression, one view and one click.', 'freewp-flight' ) . '</p>';
 	}
 	open_filters( 'delivery', $dates );
 	printf( '<label>%s <select name="by">', esc_html__( 'By', 'freewp-flight' ) );
@@ -312,7 +312,7 @@ function render_delivery_tab( array $dates ): void {
 /**
  * Print the delivery table.
  *
- * @param array{by: string, rows: list<array{key: string, label: string, served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}>, more: bool, total: array{served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}, counting_off: list<array{from: string, to: string}>} $report The report.
+ * @param array{by: string, rows: list<array{key: string, label: string, served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}>, more: bool, total: array{served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}, counting_off: list<array{from: string, to: string}>, showings_since: string} $report The report.
  */
 function render_delivery( array $report ): void {
 	echo '<h2 id="flight-delivery-heading">' . esc_html__( 'Delivery', 'freewp-flight' ) . '</h2>';
@@ -324,6 +324,11 @@ function render_delivery( array $report ): void {
 		}
 		/* translators: %s: the spans of time, separated by semicolons. */
 		echo '<p class="notice notice-warning inline" data-flight-off>' . esc_html( sprintf( __( 'Counting was off, so nothing was counted, from %s.', 'freewp-flight' ), implode( '; ', $spans ) ) ) . '</p>';
+	}
+
+	if ( '' !== $report['showings_since'] ) {
+		/* translators: %s: a day. */
+		echo '<p class="notice notice-info inline" data-flight-showings>' . esc_html( sprintf( __( 'Counting changed on %s. Before it, a flight counted once for each page view. From it, every place on the page where the flight shows counts, once each.', 'freewp-flight' ), $report['showings_since'] ) ) . '</p>';
 	}
 
 	echo '<table class="widefat striped" id="flight-delivery" aria-labelledby="flight-delivery-heading"><thead><tr>';

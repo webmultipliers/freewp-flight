@@ -1,16 +1,17 @@
 <?php
 /**
- * The manifest: the one public list Flight's script decides from.
+ * The candidates: the private list a decision is drawn from.
  *
  * It holds the flights that can show now or within the next three hours,
- * each with exact start and end times and its creative, and nothing else:
- * no drafts, nothing further away, and never anything about an order. It is
- * stored whole in one option that isn't autoloaded, replaced in one step,
- * and served from one address the CDN may keep for a minute, so no page
- * view decides anything on the server and no flight needs a cache purge.
+ * each with its exact start and end times, tier, weight, target and goal,
+ * so a request reads one stored option instead of every flight. It is never
+ * sent anywhere: the decision address (inc/decisions/) answers with the one
+ * creative that won and nothing about the rest.
  *
- * A flight with a goal leaves the manifest once its served impressions
- * reach it (reached()), at the next rebuild: within the hour.
+ * The list only narrows the choice. Times are checked at each request, goals
+ * are read live (goals_reached()), and the winner is read again from its own
+ * records (fresh()) before it is answered, so a list a moment behind a
+ * change can't put up something that may no longer show.
  *
  * entries(), verdict(), reached() and window() are pure: they take values
  * and return values, and the tests fix the time.
@@ -18,7 +19,7 @@
  * @package freewp-flight
  */
 
-namespace Freewp\Flight\Manifest;
+namespace Freewp\Flight\Candidates;
 
 use DateTimeImmutable;
 use DateTimeZone;
@@ -28,34 +29,26 @@ use Freewp\Flight\Creative;
 use Freewp\Flight\Dependencies;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
-use Freewp\Flight\Report;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Zones;
 use WP_Post;
-use WP_REST_Request;
-use WP_REST_Response;
+use WP_Term;
 
 /**
- * The option the manifest is stored in. Not autoloaded.
+ * The option the list is stored in. Not autoloaded.
  */
-const OPTION = 'freewp_flight_manifest';
+const OPTION = 'freewp_flight_candidates';
 
 /**
  * The option that is the rebuild lock.
  */
-const LOCK = 'freewp_flight_manifest_lock';
+const LOCK = 'freewp_flight_candidates_lock';
 
 /**
  * The option that says a change is waiting for a rebuild (dirty()). Not
  * autoloaded.
  */
-const DIRTY = 'freewp_flight_manifest_dirty';
-
-/**
- * The manifest's version number. The script closes its zones on a number
- * it doesn't know, so the theme, Flight and cached pages deploy in any order.
- */
-const FORMAT = 1;
+const DIRTY = 'freewp_flight_candidates_dirty';
 
 /**
  * How far ahead a flight is listed, in seconds: three hours, so a late
@@ -64,7 +57,7 @@ const FORMAT = 1;
 const AHEAD = 10800;
 
 /**
- * The age, in seconds, at which a manifest that is asked for is rebuilt.
+ * The age, in seconds, at which a list that is asked for is rebuilt.
  */
 const STALE = 5400;
 
@@ -74,29 +67,9 @@ const STALE = 5400;
 const LOCK_FOR = 60;
 
 /**
- * How long the CDN and browsers may keep the manifest, in seconds.
- */
-const KEEP = 60;
-
-/**
- * How many minutes either side of the server's own a minute address may name.
- * Any other minute is refused, so the address can't be used to make the CDN
- * keep endless copies.
- */
-const NEAR = 2;
-
-/**
- * The REST namespace and route of the manifest's address.
- */
-const REST_NAMESPACE = 'freewp-flight/v1';
-const ROUTE          = '/manifest';
-
-/**
  * Hook in.
  */
 function bootstrap(): void {
-	add_action( 'rest_api_init', __NAMESPACE__ . '\\register_route' );
-
 	add_action( 'save_post_' . Records\CREATIVE, __NAMESPACE__ . '\\mark' );
 	add_action( 'save_post_' . Records\PLACEMENT, __NAMESPACE__ . '\\mark' );
 	add_action( 'save_post_' . Records\ORDER, __NAMESPACE__ . '\\mark' );
@@ -149,11 +122,11 @@ function window( string $starts, string $ends, DateTimeZone $zone ): ?array {
 }
 
 /**
- * Why a flight is left out of the manifest, or an empty string when it is
- * listed. Pure.
+ * Why a flight is left out of the candidates, or an empty string when it is
+ * one of them. Pure.
  *
  * @param flight_array $flight The flight.
- * @param array{kind: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>, html?: string, sponsors: list<array{slug: string, name: string}>}|null $creative What its creative holds, and its sponsors.
+ * @param creative_array|null $creative What its creative holds, and its sponsors.
  * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones Registered zones by slug.
  * @param array<int, string> $targets Taxonomy of each term a flight may name, by term ID.
  * @param DateTimeZone       $zone    The site's time zone.
@@ -221,21 +194,21 @@ function verdict( array $flight, ?array $creative, array $zones, array $targets,
 }
 
 /**
- * The manifest's flights. Pure.
+ * The candidates among some flights. Pure.
  *
- * A field that is empty is left out, and so is a link that isn't a web
- * address: the saved content is never changed.
+ * An entry holds what deciding needs and no creative content.
  *
  * @param list<flight_array> $flights Every flight.
- * @param array<int, array{kind: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>, html?: string, sponsors: list<array{slug: string, name: string}>}> $creatives What each creative holds and its sponsors, by creative ID.
+ * @param array<int, creative_array> $creatives What each creative holds and its sponsors, by creative ID.
  * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones Registered zones by slug.
  * @param array<int, string> $targets Taxonomy of each term a flight may name, by term ID.
  * @param DateTimeZone       $zone    The site's time zone.
  * @param int                $now     Unix time.
+ * @param array<int, int>    $goals   Each flight's goal, by ID (from goals()).
  * @param array<int, true>   $reached The flights whose goal is reached, by ID (from reached()).
- * @return list<array{id: int, zone: string, target: int|string, from: int, to: int, tier: string, weight: int, creative: int, sponsor: string, name: string, format: string, fields?: array<string, string>, html?: string, images?: array<string, array{src: string, width: int, height: int, alt: string}>}>
+ * @return list<candidate_array>
  */
-function entries( array $flights, array $creatives, array $zones, array $targets, DateTimeZone $zone, int $now, array $reached = [] ): array {
+function entries( array $flights, array $creatives, array $zones, array $targets, DateTimeZone $zone, int $now, array $goals = [], array $reached = [] ): array {
 	$entries = [];
 
 	foreach ( $flights as $flight ) {
@@ -246,33 +219,48 @@ function entries( array $flights, array $creatives, array $zones, array $targets
 			continue;
 		}
 
-		$entry = [
-			'id'          => $flight['id'],
-			'zone'        => $flight['zone'],
-			'target'      => 'any' === $flight['target'] ? 'any' : (int) $flight['target'],
-			'from'        => $window['from'],
-			'to'          => $window['to'],
-			'tier'        => $flight['tier'],
-			'weight'      => (int) $flight['weight'],
+		$entries[] = [
+			'id'       => $flight['id'],
+			'zone'     => $flight['zone'],
+			'target'   => 'any' === $flight['target'] ? 'any' : (string) (int) $flight['target'],
+			'from'     => $window['from'],
+			'to'       => $window['to'],
+			'tier'     => $flight['tier'],
+			'weight'   => (int) $flight['weight'],
+			'goal'     => $goals[ $flight['id'] ] ?? 0,
 			'creative' => $flight['parent'],
-			'sponsor'     => $creative['sponsors'][0]['slug'],
-			'name'        => $creative['sponsors'][0]['name'],
-			'format'      => $creative['format'],
+			'sponsor'  => $creative['sponsors'][0]['slug'],
+			'name'     => $creative['sponsors'][0]['name'],
 		];
-		// A custom creative carries its prepared HTML in place of fields.
-		if ( 'custom' === $creative['kind'] ) {
-			$entry['html'] = $creative['html'] ?? '';
-		} else {
-			$entry['fields'] = Creative\served( $creative['fields'] );
-		}
-		// The images, for the image ad: address, size and alternative text.
-		if ( [] !== ( $creative['images'] ?? [] ) ) {
-			$entry['images'] = $creative['images'];
-		}
-		$entries[] = $entry;
 	}
 
 	return $entries;
+}
+
+/**
+ * What a creative puts on the page: its format, and its fields and images or
+ * its prepared HTML. Pure.
+ *
+ * A field that is empty is left out, and so is a link that isn't a web
+ * address: the saved content is never changed.
+ *
+ * @param creative_array $creative The creative.
+ * @return array{format: string, fields?: array<string, string>, html?: string, images?: array<string, array{src: string, width: int, height: int, alt: string}>}
+ */
+function content( array $creative ): array {
+	$content = [ 'format' => $creative['format'] ];
+	// A custom creative carries its prepared HTML in place of fields.
+	if ( 'custom' === $creative['kind'] ) {
+		$content['html'] = $creative['html'] ?? '';
+	} else {
+		$content['fields'] = Creative\served( $creative['fields'] );
+	}
+	// The images, for the image ad: address, size and alternative text.
+	if ( [] !== ( $creative['images'] ?? [] ) ) {
+		$content['images'] = $creative['images'];
+	}
+
+	return $content;
 }
 
 /**
@@ -313,25 +301,17 @@ function goals( array $flights ): array {
 }
 
 /**
- * Which of these flights have reached their goal, read now. Served
- * impressions are summed over the flight's whole life; the read is cached
- * for five minutes. Without a goal among them nothing is read.
+ * Which flights have reached their goal, read now, straight from the totals:
+ * served impressions summed over each flight's whole life. Without a goal
+ * among them nothing is read.
  *
- * @param list<flight_array> $flights The flights.
+ * @param array<int, int> $goals Each flight's goal, by flight ID (from goals()).
  * @return array<int, true> By flight ID.
  */
-function goals_reached( array $flights ): array {
-	$goals = goals( $flights );
-	if ( [] === $goals ) {
-		return [];
-	}
+function goals_reached( array $goals ): array {
+	$goals = array_filter( $goals, static fn ( int $goal ): bool => $goal > 0 );
 
-	$served = [];
-	foreach ( Report\read( [ 'flight_id' ], '1000-01-01', '9999-12-31', 0, Report\Orders\ALL ) as $row ) {
-		$served[ (int) ( $row['keys']['flight_id'] ?? 0 ) ] = $row['served'];
-	}
-
-	return reached( $goals, $served );
+	return [] === $goals ? [] : reached( $goals, Counting\served( array_keys( $goals ) ) );
 }
 
 /**
@@ -348,39 +328,10 @@ function goal_problem( int $goal ): string {
 }
 
 /**
- * The manifest key: says how recent a manifest is, to the server that built
- * it. It is the build time and a signature of it made with a site secret,
- * so the server can check a key without storing any. Because the manifest
- * is public, a key proves recency and nothing more.
- *
- * @param int $built When the manifest was built.
- */
-function key( int $built ): string {
-	return base_convert( (string) $built, 10, 36 ) . '.' . substr( hash_hmac( 'sha256', 'flight-manifest-' . $built, wp_salt( 'auth' ) ), 0, 10 );
-}
-
-/**
- * When the manifest a key came from was built, or null for a key this site
- * never made.
- *
- * @param string $key A manifest key.
- */
-function built_of( string $key ): ?int {
-	$parts = explode( '.', $key );
-	if ( 2 !== count( $parts ) || 1 !== preg_match( '/^[a-z0-9]{1,13}$/', $parts[0] ) ) {
-		return null;
-	}
-
-	$built = (int) base_convert( $parts[0], 36, 10 );
-
-	return $built > 0 && hash_equals( key( $built ), $key ) ? $built : null;
-}
-
-/**
  * What a creative holds and its sponsors, as entries() reads them.
  *
  * @param int $message_id The creative.
- * @return array{kind: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>, html?: string, sponsors: list<array{slug: string, name: string}>}|null
+ * @return creative_array|null
  */
 function creative( int $message_id ): ?array {
 	$post = get_post( $message_id );
@@ -403,14 +354,43 @@ function creative( int $message_id ): ?array {
 }
 
 /**
- * Build the manifest from what is stored now.
+ * One flight read again from its own records now, with its creative's
+ * content, or null when it can no longer show.
  *
- * @param int $now Unix time.
- * @return array{v: int, built: int, key: string, count: bool, flights: list<array<mixed>>}
+ * @param int $flight_id The flight.
+ * @param int $now       Unix time.
+ * @return array{entry: candidate_array, content: array{format: string, fields?: array<string, string>, html?: string, images?: array<string, array{src: string, width: int, height: int, alt: string}>}}|null
  */
-function build( int $now ): array {
-	// Only published flights can show, so only they are read: every one.
-	$flights   = Schedule\load( [ 'publish' ] );
+function fresh( int $flight_id, int $now ): ?array {
+	$post = get_post( $flight_id );
+	if ( ! $post instanceof WP_Post || Records\PLACEMENT !== $post->post_type ) {
+		return null;
+	}
+
+	$flight   = Schedule\from_post( $post );
+	$creative = $flight['parent'] > 0 ? creative( $flight['parent'] ) : null;
+	if ( null === $creative ) {
+		return null;
+	}
+
+	$term    = ctype_digit( $flight['target'] ) ? get_term( (int) $flight['target'] ) : null;
+	$targets = $term instanceof WP_Term ? [ $term->term_id => $term->taxonomy ] : [];
+	$goals   = goals( [ $flight ] );
+	$entries = entries( [ $flight ], [ $flight['parent'] => $creative ], Zones\all(), $targets, wp_timezone(), $now, $goals, goals_reached( $goals ) );
+
+	return isset( $entries[0] ) ? [
+		'entry'   => $entries[0],
+		'content' => content( $creative ),
+	] : null;
+}
+
+/**
+ * What the creatives of some flights hold, by creative ID.
+ *
+ * @param list<flight_array> $flights The flights.
+ * @return array<int, creative_array>
+ */
+function creatives( array $flights ): array {
 	$creatives = [];
 	foreach ( $flights as $flight ) {
 		if ( $flight['parent'] > 0 && ! isset( $creatives[ $flight['parent'] ] ) ) {
@@ -421,19 +401,29 @@ function build( int $now ): array {
 		}
 	}
 
+	return $creatives;
+}
+
+/**
+ * Build the list from what is stored now. A flight whose goal is reached
+ * stays in it: goals are checked at each decision, not here.
+ *
+ * @param int $now Unix time.
+ * @return array{built: int, flights: list<candidate_array>}
+ */
+function build( int $now ): array {
+	// Only published flights can show, so only they are read: every one.
+	$flights = Schedule\load( [ 'publish' ] );
+
 	return [
-		'v'       => FORMAT,
 		'built'   => $now,
-		'key'     => key( $now ),
-		// The counting switch: false tells the script to fill zones and send nothing.
-		'count'   => Counting\on(),
-		'flights' => entries( $flights, $creatives, Zones\all(), Schedule\targets(), wp_timezone(), $now, goals_reached( $flights ) ),
+		'flights' => entries( $flights, creatives( $flights ), Zones\all(), Schedule\targets(), wp_timezone(), $now, goals( $flights ) ),
 	];
 }
 
 /**
- * Build the manifest and store it, replacing the old one in one step. Only
- * one rebuild runs at a time; another caller keeps the stored manifest.
+ * Build the list and store it, replacing the old one in one step. Only one
+ * rebuild runs at a time; another caller keeps the stored list.
  *
  * @return bool Whether this call rebuilt it.
  */
@@ -461,7 +451,7 @@ function rebuild(): bool {
 }
 
 /**
- * When a change the stored manifest may not have yet was made, Unix time,
+ * When a change the stored list may not have yet was made, Unix time,
  * or 0 when there is none.
  */
 function dirty(): int {
@@ -471,48 +461,79 @@ function dirty(): int {
 }
 
 /**
- * The stored manifest, or null when none has been built.
+ * The stored list, or null when none has been built.
  *
- * @return array{v: int, built: int, key: string, count: bool, flights: list<array<mixed>>}|null
+ * @return array{built: int, flights: list<candidate_array>}|null
  */
 function stored(): ?array {
-	$manifest = get_option( OPTION );
-	if ( ! is_array( $manifest ) ) {
+	$stored  = get_option( OPTION );
+	$built   = is_array( $stored ) ? $stored['built'] ?? null : null;
+	$flights = is_array( $stored ) ? $stored['flights'] ?? null : null;
+	if ( ! is_int( $built ) || ! is_array( $flights ) ) {
 		return null;
 	}
 
-	$version = $manifest['v'] ?? null;
-	$built   = $manifest['built'] ?? null;
-	$key     = $manifest['key'] ?? null;
-	$count   = $manifest['count'] ?? null;
-	$flights = $manifest['flights'] ?? null;
-	if ( ! is_int( $version ) || ! is_int( $built ) || ! is_string( $key ) || ! is_bool( $count ) || ! is_array( $flights ) ) {
-		return null;
+	$entries = [];
+	foreach ( $flights as $flight ) {
+		$entry = is_array( $flight ) ? entry( $flight ) : null;
+		if ( null !== $entry ) {
+			$entries[] = $entry;
+		}
 	}
 
 	return [
-		'v'       => $version,
 		'built'   => $built,
-		'key'     => $key,
-		'count'   => $count,
-		'flights' => array_values( array_filter( $flights, 'is_array' ) ),
+		'flights' => $entries,
 	];
 }
 
 /**
- * The manifest to serve: the stored one, rebuilt first when there is none,
- * it is more than STALE old, or a change it doesn't have is waiting
- * (dirty()).
+ * One stored entry, or null for anything entries() didn't write. Pure.
  *
- * @return array{v: int, built: int, key: string, count: bool, flights: list<array<mixed>>}|null
+ * @param array<mixed> $flight What was stored.
+ * @return candidate_array|null
  */
-function current(): ?array {
-	$manifest = stored();
-	if ( ( null === $manifest || $manifest['built'] < time() - STALE || $manifest['built'] <= dirty() ) && rebuild() ) {
-		$manifest = stored();
+function entry( array $flight ): ?array {
+	foreach ( [ 'id', 'from', 'to', 'weight', 'goal', 'creative' ] as $key ) {
+		if ( ! is_int( $flight[ $key ] ?? null ) ) {
+			return null;
+		}
+	}
+	foreach ( [ 'zone', 'target', 'tier', 'sponsor', 'name' ] as $key ) {
+		if ( ! is_string( $flight[ $key ] ?? null ) ) {
+			return null;
+		}
 	}
 
-	return $manifest;
+	return [
+		'id'       => $flight['id'],
+		'zone'     => $flight['zone'],
+		'target'   => $flight['target'],
+		'from'     => $flight['from'],
+		'to'       => $flight['to'],
+		'tier'     => $flight['tier'],
+		'weight'   => $flight['weight'],
+		'goal'     => $flight['goal'],
+		'creative' => $flight['creative'],
+		'sponsor'  => $flight['sponsor'],
+		'name'     => $flight['name'],
+	];
+}
+
+/**
+ * The list to decide from: the stored one, rebuilt first when there is none,
+ * it is more than STALE old, or a change it doesn't have is waiting
+ * (dirty()). While another request rebuilds it, the stored one is used.
+ *
+ * @return array{built: int, flights: list<candidate_array>}|null
+ */
+function current(): ?array {
+	$list = stored();
+	if ( ( null === $list || $list['built'] < time() - STALE || $list['built'] <= dirty() ) && rebuild() ) {
+		$list = stored();
+	}
+
+	return $list;
 }
 
 /**
@@ -532,7 +553,7 @@ function pending( ?bool $set = null ): bool {
 }
 
 /**
- * Something the manifest is built from changed.
+ * Something the list is built from changed.
  */
 function mark(): void {
 	pending( true );
@@ -548,7 +569,7 @@ function flush(): void {
 	pending( false );
 	if ( ! rebuild() && Dependencies\ready() ) {
 		// Another rebuild held the lock and may have read the records before
-		// this change: the next manifest request, or the next flush, rebuilds.
+		// this change: the next decision, or the next flush, rebuilds.
 		update_option( DIRTY, (string) time(), false );
 	}
 }
@@ -617,73 +638,10 @@ function on_deleted_term( int $term, int $tt_id, string $taxonomy ): void {
 }
 
 /**
- * The manifest's address.
- */
-function register_route(): void {
-	if ( ! Dependencies\ready() ) {
-		return;
-	}
-
-	// The optional number is the minute, for a CDN that keeps the plain address too long.
-	register_rest_route(
-		REST_NAMESPACE,
-		ROUTE . '(?:/(?P<minute>\d+))?',
-		[
-			'methods'             => 'GET',
-			'callback'            => __NAMESPACE__ . '\\serve',
-			'permission_callback' => '__return_true',
-		]
-	);
-}
-
-/**
- * Answer the manifest's address.
- *
- * @param WP_REST_Request $request The request, with the minute when the path names one.
- */
-function serve( WP_REST_Request $request ): WP_REST_Response {
-	$minute = $request->get_param( 'minute' );
-	if ( null !== $minute && ! ( is_string( $minute ) && near( $minute, time() ) ) ) {
-		$response = new WP_REST_Response( [ 'v' => 0 ], 404 );
-		$response->header( 'Cache-Control', 'no-store' );
-		return $response;
-	}
-
-	$manifest = current();
-	if ( null === $manifest ) {
-		$response = new WP_REST_Response( [ 'v' => 0 ], 503 );
-		$response->header( 'Cache-Control', 'no-store' );
-		return $response;
-	}
-
-	$response = new WP_REST_Response( $manifest, 200 );
-	$response->header( 'Cache-Control', sprintf( 'public, max-age=%1$d, s-maxage=%1$d', KEEP ) );
-
-	return $response;
-}
-
-/**
- * Whether a minute address names a minute close to now: the script names the
- * server's minute, from the clock offset it read off the first answer. Pure.
- *
- * @param string $minute The minute in the address, counted from 1970.
- * @param int    $now    The time now.
- */
-function near( string $minute, int $now ): bool {
-	return ctype_digit( $minute ) && abs( (int) $minute - intdiv( $now, 60 ) ) <= NEAR;
-}
-
-/**
- * The manifest's address, as the zone block prints it.
- */
-function address(): string {
-	return rest_url( REST_NAMESPACE . ROUTE );
-}
-
-/**
  * Switching Flight off unschedules its own jobs by name. Blockstudio's own
  * clean-up would take the theme's jobs too.
  */
 function unschedule(): void {
-	wp_clear_scheduled_hook( 'blockstudio_cron_freewp_flight_zone_manifest' );
+	wp_clear_scheduled_hook( 'blockstudio_cron_freewp_flight_zone_candidates' );
+	wp_clear_scheduled_hook( 'blockstudio_cron_freewp_flight_zone_tokens' );
 }

@@ -21,10 +21,13 @@ updating is the fix.
 Flight's own code in this repository, in particular what answers
 visitors who aren't signed in:
 
-- the zone block's open functions in `blocks/zone/rpc.php`: `count`
-  (impressions and clicks) and `read` (sponsor preview links);
-- the manifest address (`inc/manifest/`), which is public by design and
-  must list only what may show now or within three hours;
+- the zone block's open functions in `blocks/zone/rpc.php`: `decide` (what
+  each zone shows), `count` (impressions and clicks) and `read` (sponsor
+  preview links);
+- what a decision answers (`inc/decisions/`), which must be the creative that
+  won and never what else could show, a tier, a weight, a date or a goal;
+- the tokens that let a showing be counted (`inc/tokens/`), which must be
+  impossible to make up, change or count twice;
 - the record types' REST routes, which must stay administrators-only
   (`inc/records/`);
 - custom creatives, whose HTML must be reduced to the allowed blocks and
