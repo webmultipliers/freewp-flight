@@ -3,6 +3,25 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.24.0
+
+The server decides. Until now Flight published a list of everything that could show, the manifest, and each visitor's browser picked from it. Vinny's call on 2026-12-21: that exposed every option, sent content before anything was decided, and wasn't a decision engine. Now the page asks, the server decides for that request, and only the creative that won is sent.
+
+- **One request, one answer.** For the zones on the screen or within one screen of it, the script posts one request. The server applies the same rules as before (tier, exact page before Any, not yet shown on the page, weighted draw) and answers with each zone's one creative. No tier, weight, date, goal or other flight leaves the server, and the public manifest address is gone (404). Answers are never cached.
+- **Changes take effect at once.** The winner is read again from its own records before it is answered, so an ended flight, a paused order or an unpublished creative can't show, even a second after the change. If the winner can't show, the next one down does. Goals are checked at every decision, so a flight no longer runs up to an hour past its goal.
+- **Only what Flight decided can be counted.** Each creative comes with a signed token, and served, viewable and click each count once for it. Before, anyone could post a count for any live flight, and without an object cache nothing stopped a repeat. Used tokens are kept only as hashes, in a new table, `flight_used`, and deleted after about a day.
+- **What counts as one changed.** Each creative drawn in a zone is now one showing. The same flight in two zones on a page used to count once and now counts twice, and a second click on a showing no longer counts. The Report says so for any range that includes the day of the change.
+- **An open page keeps up.** It asks again every five minutes, or when a flight on it ends, while its tab is in view. What may still show stays; the rest is replaced or closed.
+- **The inspector and `explain-decision` use the same code** as visitors' decisions. The rules' second copy, in JavaScript, is deleted.
+- **When the server doesn't answer** within three seconds the zone closes, as it did when the manifest couldn't be read.
+- **For themes:** nothing to change. `data-flight-source` now holds the decision address, and the events and `data-flight-*` hooks are the same. The `deploy` ability returns `candidates_rebuilt` in place of `manifest_rebuilt`.
+
+A decision is a small uncached WordPress request on each page view with a zone, which the manifest avoided. Watch the server's load after this deploys, and set a rate limit on `/wp-json/blockstudio/v1/fn/freewp-flight/zone/*` at the CDN.
+
+Checked: `composer check` (new tests for the engine, the tokens and the decision address), `npm run test:unit`, and every browser check on a local site, with no PHP notice logged. On the same local site, with 50 running flights and a year of counts, a decision for three zones took about 30 ms more than a bare WordPress request: 95% were answered within 91 ms with four requests at a time on four PHP workers. That says nothing about the live host, where it has not been measured.
+
+After it deploys: `wp flight deploy`, then purge the page cache. Pages cached before then name the old address, and their zones stay closed until the cached copy is replaced.
+
 ## 0.23.0
 
 Booking checks before a booking is saved. From the hardening plan Vinny approved on 2026-12-20: Flight explained an Exclusive conflict after the save; now it shows before. Problems stay warnings, so nothing is ever blocked.

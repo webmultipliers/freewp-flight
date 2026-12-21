@@ -7,8 +7,8 @@ code wins: fix this file in the same pull request.
 ## What this is
 
 Flight is FreeWP's own sponsorship engine: a WordPress plugin that keeps
-sponsors, creatives, orders and flights, decides in the browser what fills each
-zone the theme places, counts served and viewable impressions and clicks
+sponsors, creatives, orders and flights, decides on the server what fills each
+zone the theme places, one request at a time, counts served and viewable impressions and clicks
 first-party, and reports on them. No ad network, no outside script, no
 cookies. The theme (`webmultipliers/freewp-theme`) places zones and styles
 them; Flight owns everything else.
@@ -29,7 +29,8 @@ them; Flight owns everything else.
   Technical names say "flight", never "sponsor" or "ad", because blocker
   lists match those words.
 - `blocks/zone/` is the zone block a theme places, with the script that
-  fills it and the hourly job (`cron.php`) that rebuilds the manifest.
+  fills it, its open addresses (`rpc.php`: decide, count, read) and the hourly
+  jobs (`cron.php`) that rebuild the candidate list and delete used tokens.
 - `blocks/` holds Flight's format blocks (Blockstudio folders, names
   `freewp-flight/<format>`, field names from IAB OpenRTB Native 1.2's assets);
   `inc/creative/` registers them and decides whether a creative's
@@ -53,9 +54,12 @@ them; Flight owns everything else.
 | Change the flight change log or the order status log (what is logged, the required reason) | `inc/changes/namespace.php` (`entry()`, `status_entry()`, `rows()`, `unexplained()` are pure; the meta filters log every watched key, whoever writes it), `inc/abilities/changes/namespace.php` (get-change-log), the reason field in `inc/fields/namespace.php` | `tests/php/ChangesTest.php`, `tests/e2e/changes.spec.js`. A log row is never edited or removed; a status change without a reason is saved and listed as a problem |
 | Change a flight's state or problems | `inc/schedule/namespace.php` (pure) | `tests/php/ScheduleTest.php` |
 | Change an order's fields, problems, or what a flight needs from its order | `inc/orders/namespace.php` (`gate()` and `problems()` are pure; `KEYS` names the meta keys), `inc/fields/namespace.php` (the Order panel) | `tests/php/OrdersTest.php`, `tests/e2e/orders.spec.js`; the spec's Orders section |
-| Change which flights the manifest lists, when it is rebuilt, or its address | `inc/manifest/namespace.php` (`window()`, `verdict()`, `reached()` and `entries()` are pure; a reached goal leaves a flight out) | `tests/php/ManifestTest.php`, `tests/e2e/delivery.spec.js`; the spec's appendix, part 3: raise `Manifest\FORMAT` and the script's `VERSION` together when its shape changes |
-| Change how a zone is decided, filled or closed | `blocks/zone/zone.view.js` (`explain()` holds the rules and their reasons; `choose()`, `decide()`, `pool()` and `eligible()` are built on it; all exported and pure), and the same rules in PHP, `Inspector\explain()` | `tests/fixtures/explain.json` (cases both are checked against: change it with the rules), `tests/js/decide.test.mjs`, `tests/js/explain.test.mjs` (`npm run test:unit`), `tests/php/InspectorTest.php`, `tests/e2e/delivery.spec.js` |
-| Change the inspector or the explain-decision ability | `inc/inspector/namespace.php` (the admin bar switch, the administrators-only schedule address, `explain()`), `assets/inspector.js` and `assets/inspector.css` (it only prints the reasons the zone script hands it), `inc/abilities/decisions/namespace.php` | `tests/e2e/inspector.spec.js`. Nothing is counted or announced while it is on, and visitors never get it |
+| Change which flights are candidates, or when the list is rebuilt | `inc/candidates/namespace.php` (`window()`, `verdict()`, `reached()`, `entries()` and `content()` are pure; `fresh()` reads the winner again from its own records) | `tests/php/CandidatesTest.php`, `tests/e2e/delivery.spec.js`; the spec's The decision |
+| Change the deciding rules | `inc/engine/namespace.php` (`out_by()`, `explain()`, `pick()` and `decide()`: pure, and the only copy) | `tests/fixtures/explain.json` (one case for each rule: change it with them), `tests/php/EngineTest.php`; a new reason needs its words in `assets/inspector.js` |
+| Change what the decision address takes or answers | `inc/decisions/namespace.php` (`read()` and `until()` are pure), `blocks/zone/rpc.php`, `decide()` and `put()` in `blocks/zone/zone.view.js` | `tests/php/DecisionsTest.php`, `tests/e2e/delivery.spec.js`; the spec's appendix, part 3 |
+| Change the tokens decisions carry, or how a showing counts only once | `inc/tokens/namespace.php` (`make()` and `open()` are pure; `spend()` settles a repeat in one statement) | `tests/php/TokensTest.php`, `tests/e2e/counting.spec.js` |
+| Change when a zone is asked about, filled, asked about again or closed | `blocks/zone/zone.view.js` | `tests/js/ask.test.mjs` (`npm run test:unit`), `tests/e2e/delivery.spec.js` |
+| Change the inspector or the explain-decision ability | `inc/inspector/namespace.php` (the admin bar switch, the administrators-only address; it decides with `Decisions\zone()`), `assets/inspector.js` and `assets/inspector.css` (it only prints the reasons the server gives), `inc/abilities/decisions/namespace.php` | `tests/e2e/inspector.spec.js`. It never gives out a token, nothing is counted or announced while it is on, and visitors never get it |
 | Change what a zone prints into the page | `blocks/zone/index.php`, `inc/delivery/namespace.php` | the spec's appendix, part 2: the `data-flight-*` hooks are the contract with the theme |
 | Change the Flights, Creatives, Orders or Sponsors lists | `inc/lists/namespace.php` | `tests/e2e/records.spec.js` |
 | Change how a theme registers zones, or what its own zone style reads (`freewp_flight_zone()`, `freewp_flight_label()`) | `inc/zones/namespace.php`, `inc/functions.php` | the spec's appendix; it is the contract with the theme |
@@ -96,9 +100,9 @@ them; Flight owns everything else.
 9. Names stored in the database never change: post types
    `flight_creative` (creatives), `flight_placement` (flights) and
    `flight_order` (orders), taxonomy `flight_brand` (sponsors), the tables
-   `flight_totals` and `flight_filtered` and their columns, the options
+   `flight_totals`, `flight_filtered` and `flight_used` and their columns, the options
    `freewp_flight_counting`, `freewp_flight_counting_history`,
-   `freewp_flight_ceiling`, `freewp_flight_label`,
+   `freewp_flight_ceiling`, `freewp_flight_label`, `freewp_flight_showings_since`,
    `freewp_flight_preview_days`, `freewp_flight_remove_data` and
    `freewp_flight_abilities`, the meta
    keys in `Schedule\KEYS`, `Orders\KEYS`, `Orders\LINK`,
@@ -110,11 +114,12 @@ them; Flight owns everything else.
 11. An order holds terms, not paperwork: no checkout, payment details,
     invoices, billing addresses, contact emails, notes or links (the
     reference is a plain ID; `Orders\reference()` drops a link). Nothing
-    about an order ever reaches the manifest, a page, an event or Fathom,
+    about an order ever reaches a decision's answer, a page, an event or Fathom,
     and the payment state never decides whether a flight shows.
-12. The manifest is public: it lists only flights that can show now or
-    within three hours, and only what the script needs. A new key in it is
-    a decision, not a convenience.
+12. A decision answers with the creative that won and nothing else. What
+    else could show, and any tier, weight, date or goal, never leaves the
+    server, and no address lists it. A new key in the answer is a
+    decision, not a convenience. Every answer is `no-store`.
 13. The script writes a creative's fields as text, never as HTML, and
     stores nothing on the reader's device. The one exception is a custom
     creative's HTML, prepared by Flight when it is saved; the script
@@ -140,7 +145,7 @@ disagree, VIP wins and `phpcs.xml.dist` says so.
   and print.
 - Types on every parameter and return; array shapes in docblocks.
 - Escape at the `echo`; sanitise input where it arrives.
-- No direct SQL except Flight's own totals table (spec, How Flight is
+- No direct SQL except Flight's own tables, totals and used tokens (spec, How Flight is
   built). Options Flight stores are not autoloaded unless every request
   needs them.
 - No filesystem writes. No remote requests on the front end.
@@ -184,7 +189,7 @@ retries. A step must be safe to run twice.
 | `composer lint` | PHPCS: WordPress VIP plus Human Made. Warnings fail |
 | `composer analyse` | PHPStan at level max with WordPress's types. Blockstudio's PHPStan preset joins once Flight ships blocks |
 | `composer test` | PHPUnit on the pure functions, with Brain Monkey for WordPress functions |
-| `npm run test:unit` | Node's test runner on the deciding function in `blocks/zone/zone.view.js`, with the time and the draw fixed. It is not part of `composer check` |
+| `npm run test:unit` | Node's test runner on the pure functions in `blocks/zone/zone.view.js`. It is not part of `composer check` |
 
 `npm test` runs the browser checks (`tests/e2e/`) against a running site
 with the test theme active: `SITE_URL` (default `http://127.0.0.1:8080`)

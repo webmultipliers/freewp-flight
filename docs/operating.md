@@ -77,8 +77,8 @@ nothing.
 
 ## Ending, pausing and renewing
 
-- **Pause** an order to stop all of its flights at the next manifest, within
-  minutes. Authorize it again to restart them.
+- **Pause** an order to stop all of its flights at once. A page already open
+  takes them down within five minutes. Authorize it again to restart them.
 - **The term ends** by itself: the order's flights stop after its last day.
   The Overview's Coming up tab lists Authorized orders whose term ends in the
   next 14 days, so you can renew, extend or close them in time. After the
@@ -95,7 +95,7 @@ nothing.
 | Weight | The flight's share among live flights of the same tier, zone and target |
 | Dates | First and last day the flight may show, in the site's time zone. Inside its order's term only |
 | Frequency cap | Stored, not enforced. A reader sees the same creative at most once per page when another can fill the zone; limits across pages would need storage on the reader's device, which Flight never uses |
-| Goal | Served impressions to deliver. Once the flight has served that many, it stops showing at the next manifest rebuild, within the hour, and is listed as a problem until you raise the goal or end it. Progress shows on the Report's Orders tab. Empty means it runs to its end date |
+| Goal | Served impressions to deliver. Once the flight has served that many, it stops showing at once, and is listed as a problem until you raise the goal or end it. Progress shows on the Report's Orders tab. Empty means it runs to its end date |
 | Payment state | A record for you. Never changes what shows |
 
 ## Counting
@@ -108,6 +108,10 @@ status line and the Overview warn: something may be flooding the counting
 address, or a page may be broken. The Report's Filtered table gives the
 reason for each.
 
-Without a persistent object cache, the server's own once-per-page-view
-checks are off and only the browser's run. The status line and the Report
-say so.
+Each time a creative is drawn in a zone is one showing, and it counts at
+most once as served, once as viewable and once as clicked. The same flight in
+two zones on a page is two showings. Before 0.24.0 that was one, so numbers
+from before and after that day don't compare exactly; the Report marks it.
+
+Without a persistent object cache there is no limit on how many messages one
+sender may post. The status line and the Report say so.

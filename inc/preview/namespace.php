@@ -23,9 +23,9 @@
 namespace Freewp\Flight\Preview;
 
 use Freewp\Flight;
+use Freewp\Flight\Candidates;
 use Freewp\Flight\Counting;
 use Freewp\Flight\Creative;
-use Freewp\Flight\Manifest;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Zones;
@@ -152,7 +152,7 @@ function days( mixed $value ): int {
 /**
  * The answer the script gets for a preview. Pure.
  *
- * Fields and images are what the manifest would carry (Creative\served()).
+ * Fields and images are what a decision would carry (Creative\served()).
  *
  * @param array{kind: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>, html?: string} $creative What the creative holds.
  * @param string                                                             $sponsor  Its sponsor's name.
@@ -407,7 +407,7 @@ function receive( array $params ): array {
 		];
 	}
 
-	$creative = Manifest\creative( $post->ID );
+	$creative = Candidates\creative( $post->ID );
 	if ( null === $creative || 'empty' === $creative['kind'] ) {
 		return [
 			'ok'   => false,

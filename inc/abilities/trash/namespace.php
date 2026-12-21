@@ -13,7 +13,7 @@
 namespace Freewp\Flight\Abilities\Trash;
 
 use Freewp\Flight\Abilities;
-use Freewp\Flight\Manifest;
+use Freewp\Flight\Candidates;
 use Freewp\Flight\Records;
 use WP_Error;
 use WP_Post;
@@ -73,7 +73,7 @@ function trash( WP_Post $post ): array|WP_Error {
 	if ( ! wp_trash_post( $post->ID ) instanceof WP_Post ) {
 		return new WP_Error( 'freewp_flight_not_trashed', __( 'The record could not be moved to the trash.', 'freewp-flight' ), [ 'status' => 500 ] );
 	}
-	Manifest\mark();
+	Candidates\mark();
 
 	return [
 		'id'     => $post->ID,

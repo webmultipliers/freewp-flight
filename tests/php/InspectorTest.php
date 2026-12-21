@@ -1,7 +1,7 @@
 <?php
 /**
- * The inspector's pure parts: the deciding rules with their reasons, the
- * same cases the script's explain() is checked against, and reading a time.
+ * The inspector's pure part: reading a time. The deciding rules it prints
+ * are the engine's (EngineTest).
  *
  * @package freewp-flight
  */
@@ -12,37 +12,9 @@ use DateTimeZone;
 use Freewp\Flight\Inspector;
 
 /**
- * Inspector\explain() and time_of().
+ * Inspector\time_of().
  */
 final class InspectorTest extends TestCase {
-
-	/**
-	 * Every case in tests/fixtures/explain.json gives the answer the script gives.
-	 */
-	public function test_explain_matches_the_shared_cases(): void {
-		$json    = file_get_contents( dirname( __DIR__ ) . '/fixtures/explain.json' );
-		$fixture = json_decode( is_string( $json ) ? $json : '', true );
-		$this->assertIsArray( $fixture );
-		$this->assertNotEmpty( $fixture['cases'] );
-
-		foreach ( $fixture['cases'] as $case ) {
-			$got     = Inspector\explain( $case['flights'], $fixture['zone'], $fixture['target'], $fixture['now'], $case['shown'] );
-			$reasons = [];
-			foreach ( $got['considered'] as $one ) {
-				$reasons[ (string) $one['id'] ] = $one['reason'];
-			}
-			$shares = [];
-			foreach ( $got['shares'] as $id => $share ) {
-				$shares[ (string) $id ] = $share;
-			}
-			$expected_shares = array_map( 'floatval', $case['expect']['shares'] );
-
-			$this->assertSame( $case['expect']['reasons'], $reasons, $case['name'] );
-			$this->assertSame( $case['expect']['tier'], $got['tier'], $case['name'] );
-			$this->assertSame( $case['expect']['pool'], $got['pool'], $case['name'] );
-			$this->assertEquals( $expected_shares, $shares, $case['name'] );
-		}
-	}
 
 	/**
 	 * A time is read in the site's time zone; empty is now; anything else is no time.

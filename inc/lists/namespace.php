@@ -12,10 +12,10 @@
 
 namespace Freewp\Flight\Lists;
 
+use Freewp\Flight\Candidates;
 use Freewp\Flight\Changes;
 use Freewp\Flight\Creative;
 use Freewp\Flight\Fields;
-use Freewp\Flight\Manifest;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Preview;
 use Freewp\Flight\Records;
@@ -69,7 +69,7 @@ function flight_problems( int $post_id ): array {
 	$context  = context();
 	$problems = Schedule\problems( Schedule\from_post( $post ), $context['flights'], Zones\all(), $context['targets'] );
 	if ( isset( $context['reached'][ $post->ID ] ) ) {
-		$problems[] = Manifest\goal_problem( $context['goals'][ $post->ID ] ?? 0 );
+		$problems[] = Candidates\goal_problem( $context['goals'][ $post->ID ] ?? 0 );
 	}
 
 	return $problems;

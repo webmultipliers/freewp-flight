@@ -1,7 +1,7 @@
 // 0.1.0: Flight installs, says whether it can run, upgrades its data from
 // the post-deploy command, and changes nothing a visitor sees.
 const { test, expect } = require( '@playwright/test' );
-const { wp, logIn, closeAdmins } = require( './helpers' );
+const { wp, logIn, closeAdmins, ask } = require( './helpers' );
 
 test.describe.configure( { mode: 'serial' } );
 
@@ -85,7 +85,7 @@ test( 'with Flight off the page still works: no zone, no script, no scheduled jo
 		await expect( page.locator( '.wp-block-post-title' ).first() ).toBeVisible();
 		expect( await page.content() ).not.toMatch( /flight-zone|data-flight|freewp-flight/ );
 		expect( wp( 'cron event list --fields=hook --format=csv' ) ).not.toContain( 'freewp_flight' );
-		expect( ( await page.request.get( '/?rest_route=/freewp-flight/v1/manifest' ) ).status() ).toBe( 404 );
+		expect( ( await ask( page.request, [ { zone: 'test-header', target: 'any' } ] ) ).status() ).toBe( 404 );
 	} finally {
 		wp( 'plugin activate freewp-flight' );
 	}

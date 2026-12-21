@@ -13,7 +13,7 @@ namespace Freewp\Flight;
 /**
  * The code's version. Stored data is brought up to it by the upgrade routine.
  */
-const VERSION = '0.23.0';
+const VERSION = '0.24.0';
 
 /**
  * Take a lock kept in an option, for some seconds. Adding an option is
@@ -82,8 +82,9 @@ function bootstrap(): void {
 	Records\bootstrap();
 	Creative\bootstrap();
 	Creative\Custom\bootstrap();
-	Manifest\bootstrap();
+	Candidates\bootstrap();
 	Delivery\bootstrap();
+	Decisions\bootstrap();
 	Counting\bootstrap();
 	Preview\bootstrap();
 	Inspector\bootstrap();

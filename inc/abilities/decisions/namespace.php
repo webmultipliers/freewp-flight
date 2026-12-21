@@ -8,6 +8,7 @@
 namespace Freewp\Flight\Abilities\Decisions;
 
 use Freewp\Flight\Abilities;
+use Freewp\Flight\Decisions;
 use Freewp\Flight\Inspector;
 use Freewp\Flight\Zones;
 use WP_Error;
@@ -19,7 +20,7 @@ function register_abilities(): void {
 	Abilities\register(
 		'explain-decision',
 		__( 'Explain a zone\'s decision', 'freewp-flight' ),
-		__( 'For a zone, a target (a term ID, or "any") and a time (Y-m-d or Y-m-d H:i in the site\'s time zone; empty for now): every flight considered and why it is in or out (zone, target, invalid, not-started, ended, lower-tier, any-target, in), the winning tier, the pool the draw is made from with each one\'s share in percent, and the flights the manifest leaves out at that time with why (draft, creative, order, target, tier, weight, dates, ended, later, goal, kind, format, sponsor). The same rules visitors\' pages and the inspector use.', 'freewp-flight' ),
+		__( 'For a zone, a target (a term ID, or "any") and a time (Y-m-d or Y-m-d H:i in the site\'s time zone; empty for now): every flight considered and why it is in or out (zone, target, invalid, not-started, ended, goal, changed, lower-tier, any-target, in), the winning tier, the pool the draw is made from with each one\'s share in percent, and the flights the schedule leaves out at that time with why (draft, creative, order, target, tier, weight, dates, ended, later, kind, format, sponsor). Decided by the same code that decides for visitors. Nothing is counted.', 'freewp-flight' ),
 		[
 			'type'       => 'object',
 			'properties' => [
@@ -50,42 +51,35 @@ function explain_decision( mixed $input ): array|WP_Error {
 	}
 
 	$given  = is_scalar( $input['target'] ?? null ) ? trim( (string) $input['target'] ) : '';
-	$target = ctype_digit( $given ) && (int) $given > 0 ? (string) (int) $given : 'any';
-	$at     = Inspector\time_of( is_string( $input['at'] ?? null ) ? $input['at'] : '', wp_timezone(), time() );
+	$target = Decisions\target( $zone, ctype_digit( $given ) && (int) $given > 0 ? (string) (int) $given : 'any' );
+	$when   = is_string( $input['at'] ?? null ) ? trim( $input['at'] ) : '';
+	$at     = Inspector\time_of( $when, wp_timezone(), time() );
 	if ( null === $at ) {
 		return new WP_Error( 'freewp_flight_bad_time', __( 'The time must be Y-m-d or Y-m-d H:i.', 'freewp-flight' ), [ 'status' => 400 ] );
 	}
 
-	$schedule = Inspector\schedule( $at );
-	$flights  = array_values( array_filter( $schedule['flights'], fn( array $flight ): bool => isset( $flight['zone'] ) && $flight['zone'] === $zone ) );
-	$explain  = Inspector\explain( $flights, $zone, $target, $at );
-
-	$about = [];
-	foreach ( $flights as $flight ) {
-		$about[ Inspector\id_of( $flight ) ] = $flight;
-	}
-	$considered = [];
-	foreach ( $explain['considered'] as $one ) {
-		$flight       = $about[ $one['id'] ] ?? [];
-		$considered[] = [
-			'id'       => $one['id'],
-			'reason'   => $one['reason'],
-			'tier'     => $flight['tier'] ?? '',
-			'weight'   => $flight['weight'] ?? 0,
-			'target'   => $flight['target'] ?? '',
-			'creative' => $flight['creative'] ?? 0,
-			'sponsor'  => $flight['name'] ?? '',
-			'share'    => $explain['shares'][ $one['id'] ] ?? 0,
-		];
-	}
+	$as_is   = '' === $when;
+	$decided = Inspector\decide( Inspector\schedule( $at, $as_is ), $zone, $target, $at, $as_is );
 
 	return [
 		'zone'       => $zone,
 		'target'     => $target,
 		'at'         => wp_date( 'Y-m-d H:i', $at ),
-		'tier'       => $explain['tier'],
-		'pool'       => $explain['pool'],
-		'considered' => $considered,
-		'left_out'   => array_values( array_filter( $schedule['left_out'], fn( array $flight ): bool => $zone === $flight['zone'] ) ),
+		'tier'       => $decided['tier'],
+		'pool'       => $decided['pool'],
+		'considered' => array_map(
+			static fn ( array $one ): array => [
+				'id'       => $one['id'],
+				'reason'   => $one['reason'],
+				'tier'     => $one['tier'],
+				'weight'   => $one['weight'],
+				'target'   => $one['target'],
+				'creative' => $one['creative'],
+				'sponsor'  => $one['name'],
+				'share'    => $one['share'],
+			],
+			$decided['considered']
+		),
+		'left_out'   => $decided['left_out'],
 	];
 }

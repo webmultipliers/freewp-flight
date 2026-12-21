@@ -73,7 +73,7 @@ final class PreviewTest extends TestCase {
 	}
 
 	/**
-	 * The answer carries what the manifest would: no empty fields and no link that isn't a web address.
+	 * The answer carries what a decision would: no empty fields and no link that isn't a web address.
 	 */
 	public function test_answer(): void {
 		$answer = Preview\answer(

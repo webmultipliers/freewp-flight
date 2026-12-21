@@ -306,7 +306,7 @@ test( 'the order\'s term bounds delivery: a flight shows only on days of both', 
 	const late = flight( { flight_order: over }, 'Past its order term e2e' );
 	seen = await row( page, late );
 	expect( seen.state ).toBe( 'ended' );
-	const listed = wp( `eval 'echo wp_json_encode( array_column( Freewp\\Flight\\Manifest\\build( time() )["flights"], "id" ) );'` );
+	const listed = wp( `eval 'echo wp_json_encode( array_column( Freewp\\Flight\\Candidates\\build( time() )["flights"], "id" ) );'` );
 	expect( JSON.parse( listed ) ).not.toContain( late );
 } );
 

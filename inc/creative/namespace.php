@@ -22,7 +22,7 @@ use Freewp\Flight\Records;
 
 /**
  * The post meta key holding a custom creative's prepared HTML, the HTML
- * the manifest serves. Permanent.
+ * a decision serves. Permanent.
  */
 const HTML = 'flight_html';
 
@@ -35,7 +35,7 @@ const HTML = 'flight_html';
  * the link's `url`. `text` is a text-only native ad. `image` adds the
  * `title` (max 90), the main image `img` and the square `icon`, both
  * attachment IDs from the media library. The names are permanent: stored
- * creatives, the manifest and every theme style read them.
+ * creatives, decisions and every theme style read them.
  */
 const FORMATS = [
 	'text'  => [
@@ -66,7 +66,7 @@ const OPTIONAL = [
 /**
  * The image fields, each with IAB's shape for it (width over height): the
  * main image is 1.91 to 1 and the icon square. Their values are attachment
- * IDs; the manifest carries the image's address, size and alternative text.
+ * IDs; a decision carries the image's address, size and alternative text.
  */
 const IMAGES = [
 	'img'  => 1.91,

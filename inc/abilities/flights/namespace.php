@@ -12,7 +12,7 @@
 namespace Freewp\Flight\Abilities\Flights;
 
 use Freewp\Flight\Abilities;
-use Freewp\Flight\Manifest;
+use Freewp\Flight\Candidates;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
@@ -246,7 +246,7 @@ function create_flight( mixed $input ): array|WP_Error {
 		Abilities\discard_draft( $post_id );
 		return $failed;
 	}
-	Manifest\mark();
+	Candidates\mark();
 
 	return Abilities\saved( $post_id, __NAMESPACE__ . '\\flight_data' );
 }
@@ -269,7 +269,7 @@ function update_flight( mixed $input ): array|WP_Error {
 		return $error;
 	}
 	$failed = Abilities\write_meta( $post->ID, $changes['meta'] );
-	Manifest\mark();
+	Candidates\mark();
 	if ( [] !== $failed ) {
 		$saved = array_merge( array_keys( $changes['post'] ), array_diff( array_keys( $changes['meta'] ), $failed ) );
 		$error = Abilities\unwritten( $failed ) ?? new WP_Error( 'freewp_flight_not_written', '' );

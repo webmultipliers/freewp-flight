@@ -78,11 +78,10 @@ function reason_labels(): array {
 		'unreadable'     => __( 'Unreadable', 'freewp-flight' ),
 		'another-site'   => __( 'Another site', 'freewp-flight' ),
 		'prefetch'       => __( 'Prefetch', 'freewp-flight' ),
-		'stale-key'      => __( 'Stale key', 'freewp-flight' ),
-		'not-live'       => __( 'Not live', 'freewp-flight' ),
-		'unknown-target' => __( 'Unknown target', 'freewp-flight' ),
+		'bad-token'      => __( 'Not a token Flight gave out', 'freewp-flight' ),
+		'expired'        => __( 'Too late', 'freewp-flight' ),
 		'ceiling'        => __( 'Ceiling', 'freewp-flight' ),
-		'no-served'      => __( 'Click without a served message', 'freewp-flight' ),
+		'no-served'      => __( 'Seen or clicked but never served', 'freewp-flight' ),
 		'repeat'         => __( 'Repeat', 'freewp-flight' ),
 	];
 }
@@ -513,13 +512,14 @@ function label( string $by, array $keys ): string {
 
 /**
  * The delivery report: rows grouped one way, their total, the filtered
- * counts and the hours counting was off.
+ * counts, the hours counting was off, and the day counting changed to once
+ * for each showing.
  *
  * @param string $by      A key of GROUPS.
  * @param string $from    The first day, Y-m-d.
  * @param string $to      The last day, Y-m-d.
  * @param int    $sponsor Only this sponsor, or 0.
- * @return array{by: string, from: string, to: string, sponsor: int, note: string, rows: list<array{key: string, label: string, served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}>, more: bool, total: array{served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}, filtered: array<string, int>, counting_off: list<array{from: string, to: string}>}
+ * @return array{by: string, from: string, to: string, sponsor: int, note: string, rows: list<array{key: string, label: string, served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}>, more: bool, total: array{served: int, seen: int, clicks: int, viewable_rate: float|null, click_rate: float|null}, filtered: array<string, int>, counting_off: list<array{from: string, to: string}>, showings_since: string}
  */
 function delivery( string $by, string $from, string $to, int $sponsor = 0 ): array {
 	$by     = isset( GROUPS[ $by ] ) ? $by : 'sponsor';
@@ -537,6 +537,7 @@ function delivery( string $by, string $from, string $to, int $sponsor = 0 ): arr
 		] + with_rates( $row );
 	}
 
+	$since = Counting\showings_since();
 	$zone  = wp_timezone();
 	$start = ( new \DateTimeImmutable( $from . ' 00:00:00', $zone ) )->getTimestamp();
 	$end   = min( time(), ( new \DateTimeImmutable( $to . ' 23:59:59', $zone ) )->getTimestamp() );
@@ -563,5 +564,7 @@ function delivery( string $by, string $from, string $to, int $sponsor = 0 ): arr
 		'total'        => with_rates( totals( $from, $to, $sponsor ) ),
 		'filtered'     => filtered( $from, $to ),
 		'counting_off' => $off,
+		// Named only when the days reach back past the change.
+		'showings_since' => $since > $from && $since <= $to ? $since : '',
 	];
 }

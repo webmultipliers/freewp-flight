@@ -1,8 +1,8 @@
-// Sponsor previews in the script: reading the token from the address, the
-// preview address, and which zones show the creative.
+// Sponsor previews in the script: reading the token from the address, and
+// which zones show the creative.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fnAddress, previewCase, previewToken } from '../../blocks/zone/zone.view.js';
+import { previewCase, previewToken } from '../../blocks/zone/zone.view.js';
 
 const SECRET = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJ_-01234';
 
@@ -13,18 +13,6 @@ test( 'the token is read from the fragment, and nothing else is', () => {
 	assert.equal( previewToken( `#flight-preview=0-${ SECRET }` ), '' );
 	assert.equal( previewToken( '#flight-preview=' ), '' );
 	assert.equal( previewToken( '' ), '' );
-} );
-
-test( 'the preview address sits beside the counting address', () => {
-	assert.equal(
-		fnAddress( 'https://site.example/wp-json/freewp-flight/v1/manifest', 'read' ),
-		'https://site.example/wp-json/blockstudio/v1/fn/freewp-flight/zone/read'
-	);
-	assert.equal(
-		decodeURIComponent( fnAddress( 'http://127.0.0.1:8890/?rest_route=/freewp-flight/v1/manifest', 'read' ) ),
-		'http://127.0.0.1:8890/?rest_route=/blockstudio/v1/fn/freewp-flight/zone/read'
-	);
-	assert.equal( fnAddress( 'https://site.example/elsewhere', 'read' ), '' );
 } );
 
 test( 'a creative shows in the zones its flights aim at, whatever their dates', () => {

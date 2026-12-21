@@ -1,6 +1,6 @@
 // 0.12.0: the inspector and the explain-decision ability. Switched on from
-// the admin bar, it outlines every zone and prints the deciding function's
-// own reasons; it tries other draws, flights, dates and targets; nothing is
+// the admin bar, it outlines every zone and prints the server's own
+// reasons; it tries other draws, flights, dates and targets; nothing is
 // counted; visitors never get any of it.
 const { test, expect } = require( '@playwright/test' );
 const { wp, logIn, closeAdmins } = require( './helpers' );

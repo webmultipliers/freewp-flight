@@ -15,9 +15,9 @@ namespace Freewp\Flight\Abilities\Creatives;
 
 use Freewp\Flight\Abilities;
 use Freewp\Flight\Abilities\Orders as Order_Abilities;
+use Freewp\Flight\Candidates;
 use Freewp\Flight\Creative;
 use Freewp\Flight\Fields;
-use Freewp\Flight\Manifest;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use WP_Error;
@@ -75,7 +75,7 @@ function register_abilities(): void {
 	Abilities\register(
 		'update-creative',
 		__( 'Update a creative', 'freewp-flight' ),
-		__( 'Change a creative. Only what is given changes: `text` or `image` fields given replace those fields and keep the others of the same format (giving the other format starts it afresh); `content` replaces the whole content. Its status stays as it is; a published creative changes on the site at the next manifest. Returns the creative and its problems.', 'freewp-flight' ),
+		__( 'Change a creative. Only what is given changes: `text` or `image` fields given replace those fields and keep the others of the same format (giving the other format starts it afresh); `content` replaces the whole content. Its status stays as it is; a published creative changes on the site at the next decision. Returns the creative and its problems.', 'freewp-flight' ),
 		[
 			'type'       => 'object',
 			'properties' => [ 'id' => Abilities\ID ] + creative_fields_schema(),
@@ -271,11 +271,11 @@ function write_creative( int $post_id, array $changes ): array|WP_Error {
 	if ( null !== $changes['sponsor'] ) {
 		$filed = wp_set_object_terms( $post_id, 0 === $changes['sponsor'] ? [] : [ $changes['sponsor'] ], Records\BRAND );
 		if ( $filed instanceof WP_Error ) {
-			Manifest\mark();
+			Candidates\mark();
 			return null === $changes['format'] ? $filed : Abilities\partly( $post_id, [ 'post_content' ], $filed );
 		}
 	}
-	Manifest\mark();
+	Candidates\mark();
 
 	return Abilities\saved( $post_id, __NAMESPACE__ . '\\creative_with_content' );
 }

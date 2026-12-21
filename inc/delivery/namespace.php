@@ -3,17 +3,17 @@
  * Delivery: what the zone block prints into a page.
  *
  * A zone in the page is empty and the same for every visitor: which zone,
- * which target, where the manifest is, and one inert style for each format
- * the zone takes. Flight's script (blocks/zone/zone.view.js) fills it in
- * the browser, so nothing about any sponsor is in the cached page.
+ * which target, where to ask what it shows, and one inert style for each
+ * format the zone takes. Flight's script (blocks/zone/zone.view.js) asks the
+ * server and fills it, so nothing about any sponsor is in the cached page.
  *
  * @package freewp-flight
  */
 
 namespace Freewp\Flight\Delivery;
 
+use Freewp\Flight\Decisions;
 use Freewp\Flight\Dependencies;
-use Freewp\Flight\Manifest;
 use Freewp\Flight\Zones;
 use WP_Term;
 
@@ -82,7 +82,7 @@ function zone( string $slug, string $given ): ?array {
 	return [
 		'slug'     => $slug,
 		'target'   => target( $zone['target'], trim( $given ), $about instanceof WP_Term ? $about->taxonomy : '', $about instanceof WP_Term ? $about->term_id : 0 ),
-		'source'   => Manifest\address(),
+		'source'   => Decisions\address(),
 		'label'    => label(),
 		'landmark' => $zone['landmark'],
 		'formats'  => $zone['formats'],

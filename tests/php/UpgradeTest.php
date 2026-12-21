@@ -51,6 +51,7 @@ final class UpgradeTest extends TestCase {
 			[
 				'0.6.0'  => 'Freewp\\Flight\\Counting\\install',
 				'0.18.9' => 'Freewp\\Flight\\Creative\\Custom\\prepare_all',
+				'0.24.0' => 'Freewp\Flight\Counting\install_tokens',
 			],
 			Upgrade\steps()
 		);

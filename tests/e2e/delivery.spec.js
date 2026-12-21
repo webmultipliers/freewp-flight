@@ -1,16 +1,13 @@
-// 0.5.0: delivery. The manifest, the zone in the page and the script that
+// Delivery: the decision address, the zone in the page and the script that
 // fills it, on the test theme's two zones.
 const { test, expect } = require( '@playwright/test' );
 const fs = require( 'node:fs' );
 const os = require( 'node:os' );
 const path = require( 'node:path' );
-const { wp } = require( './helpers' );
+const { wp, ask, candidates, DECIDING } = require( './helpers' );
 
 test.describe.configure( { mode: 'serial' } );
 
-const MANIFEST = '/?rest_route=/freewp-flight/v1/manifest';
-// The manifest's address as a browser asks for it, with or without pretty permalinks.
-const ADDRESS = /freewp-flight(\/|%2F)v1(\/|%2F)manifest/;
 const made = { flights: [], messages: [], orders: [], terms: [] };
 let category;
 let northwind;
@@ -56,44 +53,60 @@ function flight( parent, meta, title ) {
 	return out;
 }
 
+const listed = () => candidates().flights.map( ( one ) => String( one.id ) ).sort();
+
+const HEADER = { zone: 'test-header', target: 'any' };
+
 /**
- * The manifest as a visitor gets it.
+ * What a visitor is answered for one zone.
  *
  * @param {import('@playwright/test').APIRequestContext} request The request context.
- * @return {Promise<Object>} The manifest.
+ * @param {Object}                                       zone    {zone, target, token}.
+ * @param {Array<string>}                                shown   Tokens of what the page shows.
+ * @return {Promise<Object>} The zone's answer.
  */
-async function manifest( request ) {
-	return ( await request.get( MANIFEST ) ).json();
+async function decided( request, zone, shown = [] ) {
+	return ( await ( await ask( request, [ zone ], shown ) ).json() ).zones[ 0 ];
 }
-
-const listed = ( list ) => list.flights.map( ( one ) => String( one.id ) ).sort();
 
 /**
- * A manifest for the script, as a test writes it.
+ * One zone's answer, as a test writes it.
  *
- * @param {number} now     Unix time, in seconds.
- * @param {Array}  flights Its flights.
- * @return {Object} The manifest.
+ * @param {number} flightId The flight.
+ * @param {Object} changes  Values to change.
+ * @return {Object} The answer.
  */
-function written( now, flights ) {
-	return { v: 1, built: now, key: 'aaaaaaaaaaaa', count: false, flights };
-}
-
-const entry = ( changes ) => ( {
-	id: 1,
-	zone: 'test-header',
-	target: 'any',
-	from: 0,
-	to: 0,
-	tier: 'house',
-	weight: 1,
-	creative: 1,
+const drawn = ( flightId, changes = {} ) => ( {
+	keep: false,
+	flight: flightId,
 	sponsor: 'house',
-	name: 'House',
+	token: `token-${ flightId }`,
 	format: 'text',
-	fields: { sponsored: 'House', desc: 'A house message.', ctatext: 'Read it', url: 'https://example.com/house' },
+	fields: { sponsored: `House ${ flightId }`, desc: 'A house message.', ctatext: 'Read it', url: 'https://example.com/house' },
 	...changes,
 } );
+
+/**
+ * Answer the page's decision requests from the test, and keep what it asked.
+ *
+ * @param {import('@playwright/test').Page} page   The page.
+ * @param {Function}                        answer Takes one zone's question, its place in the request and the request's number; returns its answer.
+ * @param {Object}                          more   More of the answer, such as `again`.
+ * @return {Promise<Array<Object>>} What was asked, filled as it arrives.
+ */
+async function answering( page, answer, more = {} ) {
+	const asked = [];
+	await page.route( DECIDING, ( route ) => {
+		const { params } = route.request().postDataJSON();
+		asked.push( params );
+		return route.fulfill( {
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify( { ok: true, count: false, again: 300, ...more, zones: params.zones.map( ( zone, index ) => answer( zone, index, asked.length ) ) } ),
+		} );
+	} );
+	return asked;
+}
 
 test.beforeAll( () => {
 	wp( 'flight deploy' );
@@ -133,66 +146,118 @@ test.afterAll( () => {
 	}
 } );
 
-test( 'the manifest lists what can show, as the script needs it, and may be kept for a minute', async ( { request } ) => {
-	const response = await request.get( MANIFEST );
+test( 'a decision answers with the creative that won and nothing about the rest, and is never kept', async ( { request } ) => {
+	const response = await ask( request, [ { zone: 'test-header', target: category } ] );
 	expect( response.status() ).toBe( 200 );
-	expect( response.headers()[ 'cache-control' ] ).toBe( 'public, max-age=60, s-maxage=60' );
+	expect( response.headers()[ 'cache-control' ] ).toBe( 'no-store' );
+	expect( response.headers()[ 'set-cookie' ] ).toBeUndefined();
 
-	const list = await response.json();
-	expect( list.v ).toBe( 1 );
+	const body = await response.text();
+	const answer = JSON.parse( body );
+	expect( Object.keys( answer ).sort() ).toEqual( [ 'again', 'count', 'ok', 'zones' ] );
 	// The counting switch: on only on production with the switch on (counting.spec.js).
-	expect( list.count ).toBe( 'production' === wp( 'eval "echo wp_get_environment_type();"' ).trim() );
-	expect( list.key ).toMatch( /^[a-z0-9]+\.[a-f0-9]{10}$/ );
-	expect( Math.abs( list.built - Date.now() / 1000 ) ).toBeLessThan( 5400 );
-	expect( listed( list ) ).toEqual( [ paid, cover ].sort() );
+	expect( answer.count ).toBe( 'production' === wp( 'eval "echo wp_get_environment_type();"' ).trim() );
+	expect( answer.again ).toBe( 300 );
+	expect( answer.zones ).toEqual( [
+		{
+			keep: false,
+			flight: Number( paid ),
+			sponsor: 'northwind-e2e',
+			token: expect.stringMatching( new RegExp( `^${ paid }\\.${ paidAd }\\.test-header\\.${ category }\\.\\d+\\.[a-f0-9]{32}\\.[a-f0-9]{64}$` ) ),
+			format: 'text',
+			fields: { sponsored: 'Northwind', desc: 'Managed hosting with a free first month.', ctatext: 'Try Northwind free', url: 'https://northwind.example/?ref=freewp' },
+		},
+	] );
+	for ( const never of [ 'tier', 'weight', '"from"', '"to"', 'goal', 'order', 'IO-SECRET-014', 'FreeWP', 'See every offer' ] ) {
+		expect( body, never ).not.toContain( never );
+	}
 
-	const northwindFlight = list.flights.find( ( one ) => String( one.id ) === paid );
-	expect( northwindFlight ).toEqual( {
-		id: Number( paid ),
-		zone: 'test-header',
-		target: Number( category ),
-		from: northwindFlight.from,
-		to: northwindFlight.to,
-		tier: 'paid',
-		weight: 2,
-		creative: Number( paidAd ),
-		sponsor: 'northwind-e2e',
-		name: 'Northwind delivery e2e',
-		format: 'text',
-		fields: { sponsored: 'Northwind', desc: 'Managed hosting with a free first month.', ctatext: 'Try Northwind free', url: 'https://northwind.example/?ref=freewp' },
-	} );
-	expect( northwindFlight.to - northwindFlight.from ).toBeGreaterThan( 70 * 365 * 86400 );
-	expect( list.flights.find( ( one ) => String( one.id ) === cover ).to ).toBe( 0 );
-
-	// The minute in the path answers the same, for a CDN that keeps the plain address too long.
-	const byMinute = await request.get( `${ MANIFEST }/${ Math.floor( Date.now() / 60000 ) }` );
-	expect( byMinute.status() ).toBe( 200 );
-	expect( listed( await byMinute.json() ) ).toEqual( listed( list ) );
-
-	// Only a minute near now: any other would let the address make endless copies.
-	const farOff = await request.get( `${ MANIFEST }/999999` );
-	expect( farOff.status() ).toBe( 404 );
-	expect( farOff.headers()[ 'cache-control' ] ).toBe( 'no-store' );
+	// The list a decision is drawn from has no address of its own any more.
+	expect( ( await request.get( '/?rest_route=/freewp-flight/v1/manifest' ) ).status() ).toBe( 404 );
 } );
 
-test( 'nothing about an order, a draft or a far-off flight is ever in the manifest', async ( { request } ) => {
+test( 'a request that is not the script\'s, or comes from another site, is answered with nothing', async ( { request } ) => {
+	for ( const response of [
+		await ask( request, [ HEADER ], [], { 'Sec-Fetch-Site': 'cross-site' } ),
+		await ask( request, [] ),
+		await ask( request, Array.from( { length: 21 }, () => HEADER ) ),
+		await ask( request, [ { zone: 'test-header', target: '1 OR 1=1' } ] ),
+	] ) {
+		expect( await response.json() ).toEqual( { ok: false } );
+		expect( response.headers()[ 'cache-control' ] ).toBe( 'no-store' );
+	}
+
+	// A zone no theme registered closes; a term the zone doesn't aim at is any page.
+	expect( await decided( request, { zone: 'nowhere', target: 'any' } ) ).toEqual( { keep: false } );
+	expect( ( await decided( request, { zone: 'test-header', target: '999999' } ) ).flight ).toBe( Number( cover ) );
+} );
+
+test( 'a draft, a far-off, an ended and an unordered Paid flight are never candidates, and the list holds no order or content', async () => {
 	const draft = id( wp( `post create --post_type=flight_placement --post_status=draft --post_title='Draft delivery e2e' --post_parent=${ houseAd } --meta_input='{"flight_zone":"test-header","flight_target":"any","flight_starts":"2026-01-01","flight_tier":"house","flight_weight":"1"}' --porcelain` ) );
 	made.flights.push( draft );
 	const far = flight( houseAd, { flight_starts: '2098-01-01' }, 'Far off delivery e2e' );
 	const ended = flight( houseAd, { flight_starts: '2026-01-01', flight_ends: '2026-01-31' }, 'Ended delivery e2e' );
 	const footerPaid = flight( paidAd, { flight_zone: 'test-footer', flight_tier: 'paid' }, 'Paid without an order delivery e2e' );
 
-	const body = await ( await request.get( MANIFEST ) ).text();
-	const list = JSON.parse( body );
-	expect( listed( list ) ).toEqual( [ paid, cover ].sort() );
-	for ( const never of [ 'order', '75000', 'USD', 'IO-SECRET-014', 'authorized', 'unpaid', 'Northwind order', 'on hosting', 'text ad', 'Draft', 'Far off' ] ) {
-		expect( body, never ).not.toContain( never );
-	}
+	expect( listed() ).toEqual( [ paid, cover ].sort() );
+	const list = candidates();
+	expect( Math.abs( list.built - Date.now() / 1000 ) ).toBeLessThan( 5400 );
+	expect( Object.keys( list.flights[ 0 ] ).sort() ).toEqual( [ 'creative', 'from', 'goal', 'id', 'name', 'sponsor', 'target', 'tier', 'to', 'weight', 'zone' ] );
 
 	for ( const gone of [ draft, far, ended, footerPaid ] ) {
 		wp( `post delete ${ gone } --force` );
 		made.flights.splice( made.flights.indexOf( gone ), 1 );
 	}
+} );
+
+test( 'zones on one page are decided together: a creative repeats only when no other can show', async ( { request } ) => {
+	const second = flight( houseAd, {}, 'Same creative twice e2e' );
+	const otherAd = creative( 'Second house ad delivery e2e', { sponsored: 'FreeWP two', desc: 'Another.', ctatext: 'See it', url: 'https://freewp.example/two/' }, house );
+	const other = flight( otherAd, {}, 'Second house cover e2e' );
+	const creativeOf = { [ cover ]: houseAd, [ second ]: houseAd, [ other ]: otherAd };
+
+	for ( let visit = 0; visit < 5; visit++ ) {
+		const { zones } = await ( await ask( request, [ HEADER, HEADER, HEADER ] ) ).json();
+		const creatives = zones.map( ( zone ) => creativeOf[ zone.flight ] );
+		expect( creatives.slice( 0, 2 ).sort() ).toEqual( [ houseAd, otherAd ].sort() );
+
+		// The next request proves what is up with its tokens; a made-up one says nothing.
+		const next = await decided( request, HEADER, [ zones[ 0 ].token ] );
+		expect( creativeOf[ next.flight ] ).toBe( creatives[ 1 ] );
+	}
+	const forged = `${ cover }.${ houseAd }.test-header.any.1.${ '0'.repeat( 32 ) }.${ '0'.repeat( 64 ) }`;
+	expect( ( await decided( request, HEADER, [ forged ] ) ).flight ).toBeGreaterThan( 0 );
+
+	for ( const gone of [ second, other ] ) {
+		wp( `post delete ${ gone } --force` );
+		made.flights.splice( made.flights.indexOf( gone ), 1 );
+	}
+} );
+
+test( 'what a zone shows is kept while its flight may show, replaced when it may not, and its token works in no other zone', async ( { request } ) => {
+	const here = { zone: 'test-header', target: category };
+	const first = await decided( request, here );
+	expect( first.flight ).toBe( Number( paid ) );
+	expect( await decided( request, { ...here, token: first.token } ) ).toEqual( { keep: true } );
+
+	// A token for another page's target, or one changed on the way, keeps nothing.
+	expect( ( await decided( request, { ...HEADER, token: first.token } ) ).flight ).toBe( Number( cover ) );
+	expect( ( await decided( request, { ...here, token: first.token.replace( /.$/, ( last ) => ( last === '0' ? '1' : '0' ) ) } ) ).keep ).toBe( false );
+
+	// A flight of a higher tier that comes up later doesn't push it out.
+	const above = await decided( request, HEADER );
+	const exclusive = flight( paidAd, { flight_tier: 'exclusive', flight_order: order }, 'Exclusive later e2e' );
+	expect( ( await decided( request, HEADER ) ).flight ).toBe( Number( exclusive ) );
+	expect( await decided( request, { ...HEADER, token: above.token } ) ).toEqual( { keep: true } );
+	wp( `post delete ${ exclusive } --force` );
+	made.flights.splice( made.flights.indexOf( exclusive ), 1 );
+
+	wp( `post update ${ paid } --post_status=draft` );
+	expect( ( await decided( request, { ...here, token: first.token } ) ).flight, 'replaced' ).toBe( Number( cover ) );
+	wp( `post update ${ cover } --post_status=draft` );
+	expect( await decided( request, { ...here, token: first.token } ), 'closed' ).toEqual( { keep: false } );
+	wp( `post update ${ paid } --post_status=publish` );
+	wp( `post update ${ cover } --post_status=publish` );
 } );
 
 test( 'the page holds empty zones and nothing about any sponsor', async ( { request } ) => {
@@ -267,21 +332,23 @@ test( 'on a category page the Paid flight aimed at it shows, not the House cover
 	await expect( header.locator( 'a[data-flight="ctatext"]' ) ).toHaveAttribute( 'href', 'https://northwind.example/?ref=freewp' );
 } );
 
-test( 'pausing an order takes its flights out at the next manifest, and payment never does', async ( { page, request } ) => {
+test( 'pausing an order takes its flights out at once, and payment never does', async ( { page, request } ) => {
+	const here = { zone: 'test-header', target: category };
 	wp( `post meta update ${ order } flight_order_payment overdue` );
-	expect( listed( await manifest( request ) ) ).toEqual( [ paid, cover ].sort() );
+	expect( ( await decided( request, here ) ).flight ).toBe( Number( paid ) );
 
 	wp( `post meta update ${ order } flight_order_status paused` );
-	expect( listed( await manifest( request ) ) ).toEqual( [ cover ] );
+	expect( ( await decided( request, here ) ).flight ).toBe( Number( cover ) );
 	await page.goto( `/?cat=${ category }` );
 	await expect( page.locator( '[data-flight-zone="test-header"]' ) ).toHaveAttribute( 'data-flight-id', cover );
 
 	wp( `post meta update ${ order } flight_order_status authorized` );
 	wp( `post meta update ${ order } flight_order_payment unpaid` );
-	expect( listed( await manifest( request ) ) ).toEqual( [ paid, cover ].sort() );
+	expect( ( await decided( request, here ) ).flight ).toBe( Number( paid ) );
 } );
 
-test( 'a flight whose goal is reached leaves the manifest at the next rebuild', async ( { request } ) => {
+test( 'a goal is checked at every decision: the flight stops the moment it is reached, with no rebuild', async ( { request } ) => {
+	const here = { zone: 'test-header', target: category };
 	// A past day's served impressions, written as counting writes them. Far
 	// more than the pages in these checks serve, so those never tip it.
 	const file = path.join( os.tmpdir(), `flight-e2e-goal-${ process.pid }.php` );
@@ -292,186 +359,146 @@ if ( '1' === ( $args[0] ?? '' ) ) {
 	$wpdb->insert( Freewp\\Flight\\Counting\\table( Freewp\\Flight\\Counting\\TABLE ), [ 'day' => '2026-12-01', 'flight_id' => ${ paid }, 'zone' => 'test-header', 'target' => 0, 'served' => 100000, 'order_id' => ${ order } ] );
 }
 ` );
-	wp( `eval-file ${ file } 1` );
-
 	wp( `post meta update ${ paid } flight_goal 100000` );
-	expect( listed( await manifest( request ) ) ).toEqual( [ cover ] );
+	const before = await decided( request, here );
+	expect( before.flight ).toBe( Number( paid ) );
+	const { built } = candidates();
 
-	wp( `post meta update ${ paid } flight_goal 1000000` );
-	expect( listed( await manifest( request ) ) ).toEqual( [ paid, cover ].sort() );
+	wp( `eval-file ${ file } 1` );
+	expect( ( await decided( request, here ) ).flight ).toBe( Number( cover ) );
+	expect( ( await decided( request, { ...here, token: before.token } ) ).flight, 'and leaves an open page' ).toBe( Number( cover ) );
+	expect( candidates().built, 'nothing was rebuilt' ).toBe( built );
 
 	wp( `eval-file ${ file } 0` );
+	expect( ( await decided( request, here ) ).flight ).toBe( Number( paid ) );
 	wp( `post meta delete ${ paid } flight_goal` );
 	fs.unlinkSync( file );
-	expect( listed( await manifest( request ) ) ).toEqual( [ paid, cover ].sort() );
 } );
 
-test( 'saving, trashing and restoring records rebuild the manifest', async ( { request } ) => {
-	wp( `post delete ${ order }` );
-	expect( listed( await manifest( request ) ), 'order trashed' ).toEqual( [ cover ] );
+test( 'saving, trashing and restoring records rebuild the list', () => {
+	wp( `eval 'wp_trash_post( ${ order } );'` );
+	expect( listed(), 'order trashed' ).toEqual( [ cover ] );
 	wp( `post update ${ order } --post_status=publish` );
-	expect( listed( await manifest( request ) ), 'order restored' ).toEqual( [ paid, cover ].sort() );
+	expect( listed(), 'order restored' ).toEqual( [ paid, cover ].sort() );
 
 	wp( `post update ${ houseAd } --post_status=draft` );
-	expect( listed( await manifest( request ) ), 'creative unpublished' ).toEqual( [ paid ] );
+	expect( listed(), 'creative unpublished' ).toEqual( [ paid ] );
 	wp( `post update ${ houseAd } --post_status=publish` );
 
 	wp( `post update ${ paid } --post_status=draft` );
-	expect( listed( await manifest( request ) ), 'flight unpublished' ).toEqual( [ cover ] );
+	expect( listed(), 'flight unpublished' ).toEqual( [ cover ] );
 	wp( `post update ${ paid } --post_status=publish` );
 
 	wp( `term update flight_brand ${ northwind } --name="Northwind renamed e2e"` );
-	expect( ( await manifest( request ) ).flights.find( ( one ) => String( one.id ) === paid ).name, 'sponsor renamed' ).toBe( 'Northwind renamed e2e' );
+	expect( candidates().flights.find( ( one ) => String( one.id ) === paid ).name, 'sponsor renamed' ).toBe( 'Northwind renamed e2e' );
 	wp( `term update flight_brand ${ northwind } --name="Northwind delivery e2e"` );
 
 	const gone = id( wp( 'term create category "Short lived e2e" --porcelain' ) );
 	const aimed = flight( houseAd, { flight_target: gone }, 'Aimed at a deleted category e2e' );
-	expect( listed( await manifest( request ) ), 'aimed' ).toContain( aimed );
+	expect( listed(), 'aimed' ).toContain( aimed );
 	wp( `term delete category ${ gone }` );
-	expect( listed( await manifest( request ) ), 'target deleted' ).not.toContain( aimed );
+	expect( listed(), 'target deleted' ).not.toContain( aimed );
 	wp( `post delete ${ aimed } --force` );
 	made.flights.splice( made.flights.indexOf( aimed ), 1 );
-	expect( listed( await manifest( request ) ), 'at the end' ).toEqual( [ paid, cover ].sort() );
+	expect( listed(), 'at the end' ).toEqual( [ paid, cover ].sort() );
 } );
 
-test( 'a change made while another rebuild holds the lock waits, and the next manifest has it', async ( { request } ) => {
+test( 'a change the list has not caught up with never reaches a visitor: the winner is read again, and the next one down shows', async ( { request } ) => {
 	const now = Math.floor( Date.now() / 1000 );
-	wp( `option add freewp_flight_manifest_lock "someone-else|${ now }" --autoload=no` );
+	const here = { zone: 'test-header', target: category };
+	const stored = () => JSON.parse( wp( 'option get freewp_flight_candidates --format=json' ) ).flights.map( ( one ) => String( one.id ) );
+	// Another rebuild holds the lock, so the change waits.
+	wp( `option add freewp_flight_candidates_lock "someone-else|${ now }" --autoload=no` );
 	try {
 		wp( `post update ${ paid } --post_status=draft` );
-		expect( Number( wp( 'option get freewp_flight_manifest_dirty' ).trim() ) ).toBeGreaterThanOrEqual( now );
+		expect( Number( wp( 'option get freewp_flight_candidates_dirty' ).trim() ) ).toBeGreaterThanOrEqual( now );
+		expect( stored(), 'the list still has it' ).toContain( paid );
+		expect( ( await decided( request, here ) ).flight ).toBe( Number( cover ) );
 	} finally {
-		wp( 'option delete freewp_flight_manifest_lock' );
+		wp( 'option delete freewp_flight_candidates_lock' );
 	}
 	// A rebuild in the same second as the change keeps the mark, in case
 	// another change lands in that second; one a second later clears it.
 	await new Promise( ( resolve ) => setTimeout( resolve, 1100 ) );
-	expect( listed( await manifest( request ) ), 'the waiting change' ).toEqual( [ cover ] );
-	expect( () => wp( 'option get freewp_flight_manifest_dirty' ) ).toThrow();
+	expect( listed(), 'the waiting change' ).toEqual( [ cover ] );
+	expect( () => wp( 'option get freewp_flight_candidates_dirty' ) ).toThrow();
 	wp( `post update ${ paid } --post_status=publish` );
-	expect( listed( await manifest( request ) ) ).toEqual( [ paid, cover ].sort() );
+	expect( listed() ).toEqual( [ paid, cover ].sort() );
 } );
 
-test( 'the time comes from the server, and a flight starts on its second against an older manifest', async ( { page } ) => {
-	const now = Math.floor( Date.now() / 1000 );
-	let requests = 0;
-	await page.route( ADDRESS, ( route ) => {
-		requests++;
-		return route.fulfill( {
-			status: 200,
-			contentType: 'application/json',
-			headers: { date: new Date( now * 1000 ).toUTCString(), 'cache-control': 'public, max-age=60' },
-			body: JSON.stringify( written( now, [ entry( {} ), entry( { id: 2, creative: 2, tier: 'paid', from: now + 120, fields: { sponsored: 'Starts later' } } ) ] ) ),
-		} );
-	} );
-
-	// The reader's clock is years off; the server's time is used.
-	await page.clock.install( { time: new Date( '2031-05-05T10:00:00Z' ) } );
+test( 'the page asks once for the zones near the screen, in order, and says nothing about the reader', async ( { page } ) => {
+	const headers = [];
+	page.on( 'request', ( one ) => DECIDING.test( one.url() ) && headers.push( one.headers() ) );
+	const asked = await answering( page, ( zone, index ) => drawn( index + 1 ) );
 	await page.goto( '/' );
-	const first = page.locator( '[data-flight-zone="test-header"]' ).first();
-	await expect( first ).toHaveAttribute( 'data-flight-id', '1' );
-
-	const arrive = () =>
-		page.evaluate( () => {
-			const zone = document.querySelector( '[data-flight-zone="test-header"]' );
-			const later = zone.cloneNode( false );
-			later.removeAttribute( 'data-flight-state' );
-			later.removeAttribute( 'data-flight-id' );
-			later.append( zone.querySelector( 'template' ).cloneNode( true ) );
-			document.body.append( later );
-		} );
-
-	// One second before it starts, a zone that arrives later still gets the House cover.
-	await page.clock.fastForward( 119000 );
-	await arrive();
-	await expect( page.locator( '[data-flight-zone="test-header"]' ).nth( 1 ) ).toHaveAttribute( 'data-flight-id', '1' );
-
-	// On its first second it shows, from the same copy of the manifest.
-	await page.clock.fastForward( 1000 );
-	await arrive();
-	const third = page.locator( '[data-flight-zone="test-header"]' ).nth( 2 );
-	await expect( third ).toHaveAttribute( 'data-flight-id', '2' );
-	await expect( third.locator( '[data-flight="sponsored"]' ) ).toHaveText( 'Starts later' );
-	// A field the creative leaves empty, and a link with no address, are not drawn.
-	await expect( third.locator( '[data-flight="desc"]' ) ).toHaveCount( 0 );
-	expect( requests ).toBe( 1 );
-
-	// A zone already filled keeps its creative.
-	await expect( first ).toHaveAttribute( 'data-flight-id', '1' );
-
-	// A copy more than five minutes old is fetched again before a zone is filled.
-	await page.clock.fastForward( 5 * 60 * 1000 );
-	await arrive();
-	await expect( page.locator( '[data-flight-zone="test-header"]' ).nth( 3 ) ).toHaveAttribute( 'data-flight-state', 'filled' );
-	expect( requests ).toBe( 2 );
+	await expect( page.locator( '[data-flight-zone="test-footer"]' ) ).toHaveAttribute( 'data-flight-id', '2' );
+	expect( asked ).toEqual( [ { zones: [ { zone: 'test-header', target: 'any' }, { zone: 'test-footer', target: 'any' } ], shown: [] } ] );
+	expect( headers[ 0 ].cookie ).toBeUndefined();
 } );
 
-test( 'the same creative shows once per page while another can', async ( { page } ) => {
-	const now = Math.floor( Date.now() / 1000 );
-	await page.route( ADDRESS, ( route ) =>
-		route.fulfill( {
-			status: 200,
-			contentType: 'application/json',
-			body: JSON.stringify( written( now, [ entry( { id: 1, creative: 1 } ), entry( { id: 2, creative: 2 } ), entry( { id: 3, creative: 1, zone: 'test-footer' } ), entry( { id: 4, creative: 2, zone: 'test-footer' } ) ] ) ),
-		} )
-	);
-
-	for ( let visit = 0; visit < 6; visit++ ) {
-		await page.goto( '/' );
-		const header = page.locator( '[data-flight-zone="test-header"]' );
-		const footer = page.locator( '[data-flight-zone="test-footer"]' );
-		await expect( header ).toHaveAttribute( 'data-flight-state', 'filled' );
-		await expect( footer ).toHaveAttribute( 'data-flight-state', 'filled' );
-		const shown = [ await header.getAttribute( 'data-flight-id' ), await footer.getAttribute( 'data-flight-id' ) ];
-		expect( [ [ '1', '4' ], [ '2', '3' ] ] ).toContainEqual( shown );
-	}
-} );
-
-test( 'a CDN that keeps the manifest too long is asked by the minute, in the path', async ( { page } ) => {
-	const asked = [];
-	await page.route( ADDRESS, ( route ) => {
-		asked.push( route.request().url() );
-		return route.fulfill( {
-			status: 200,
-			contentType: 'application/json',
-			headers: asked.length === 1 ? { age: '86400' } : {},
-			body: JSON.stringify( written( Math.floor( Date.now() / 1000 ), [ entry( {} ) ] ) ),
-		} );
-	} );
-
+test( 'a zone more than a screen away is not decided until the reader gets near it, and is told what is already up', async ( { page } ) => {
+	await page.addInitScript( () => document.addEventListener( 'DOMContentLoaded', () => document.querySelector( '[data-flight-zone="test-footer"]' ).insertAdjacentHTML( 'beforebegin', '<div style="height:5000px"></div>' ) ) );
+	const asked = await answering( page, ( zone, index, turn ) => drawn( turn ) );
 	await page.goto( '/' );
-	await expect( page.locator( '[data-flight-zone="test-header"]' ) ).toHaveAttribute( 'data-flight-state', 'filled' );
-	expect( asked ).toHaveLength( 2 );
-	expect( decodeURIComponent( asked[ 1 ] ) ).toMatch( /\/freewp-flight\/v1\/manifest\/\d{8,}$/ );
-	expect( asked[ 1 ] ).not.toMatch( /[?&](minute|t|ver|_)=/ );
+	const footer = page.locator( '[data-flight-zone="test-footer"]' );
+	await expect( page.locator( '[data-flight-zone="test-header"]' ) ).toHaveAttribute( 'data-flight-id', '1' );
+	await page.waitForTimeout( 500 );
+	expect( asked ).toHaveLength( 1 );
+	await expect( footer ).toHaveAttribute( 'data-flight-state', 'pending' );
+
+	await page.evaluate( () => window.scrollTo( 0, 4300 ) );
+	await expect( footer ).toHaveAttribute( 'data-flight-id', '2' );
+	expect( asked[ 1 ] ).toEqual( { zones: [ { zone: 'test-footer', target: 'any' } ], shown: [ 'token-1' ] } );
 } );
 
-test( 'a flight whose time runs out while the page is open leaves its zone', async ( { page } ) => {
-	await page.route( ADDRESS, ( route ) => {
-		const now = Math.floor( Date.now() / 1000 );
-		return route.fulfill( {
-			status: 200,
-			contentType: 'application/json',
-			body: JSON.stringify( written( now, [ entry( { to: now + 2 } ) ] ) ),
-		} );
-	} );
+test( 'an open page asks again: what may stay stays, what may not is replaced or closed', async ( { page } ) => {
+	await page.clock.install();
+	// Asked again: first both stay, then the header is replaced and the footer closes.
+	const answers = [ [ drawn( 1 ), drawn( 2 ) ], [ { keep: true }, { keep: true } ], [ drawn( 3 ), { keep: false } ] ];
+	const asked = await answering( page, ( zone, index, turn ) => answers[ turn - 1 ][ index ] );
+	await page.goto( '/' );
+	const header = page.locator( '[data-flight-zone="test-header"]' );
+	const footer = page.locator( '[data-flight-zone="test-footer"]' );
+	await page.clock.runFor( 1000 );
+	await expect( footer ).toHaveAttribute( 'data-flight-id', '2' );
 
+	await page.clock.runFor( 300000 );
+	await expect.poll( () => asked.length ).toBe( 2 );
+	expect( asked[ 1 ].zones.map( ( zone ) => zone.token ) ).toEqual( [ 'token-1', 'token-2' ] );
+	await expect( header ).toHaveAttribute( 'data-flight-id', '1' );
+	await expect( footer ).toHaveAttribute( 'data-flight-id', '2' );
+
+	await page.clock.runFor( 301000 );
+	await expect( header ).toHaveAttribute( 'data-flight-id', '3' );
+	await expect( header.locator( '[data-flight="sponsored"]' ) ).toHaveText( 'House 3' );
+	await expect( header.locator( '[data-flight="sponsored"]' ) ).toHaveCount( 1 );
+	await expect( footer ).toHaveAttribute( 'data-flight-state', 'closed' );
+	await expect( footer.locator( '[data-flight-drawn]' ) ).toHaveCount( 0 );
+	expect( asked ).toHaveLength( 3 );
+} );
+
+test( 'a flight about to end is asked about when it does, and an answer that fails to come changes nothing shown', async ( { page } ) => {
+	const asked = await answering( page, ( zone, index, turn ) => ( turn === 1 && index === 0 ? drawn( 1 ) : { keep: false } ), { again: 2 } );
 	await page.goto( '/' );
 	const zone = page.locator( '[data-flight-zone="test-header"]' );
 	await expect( zone ).toHaveAttribute( 'data-flight-state', 'filled' );
 	await expect( zone ).toHaveAttribute( 'data-flight-state', 'closed', { timeout: 10000 } );
-	await expect( zone.locator( '[data-flight-drawn]' ) ).toHaveCount( 0 );
+	expect( asked ).toHaveLength( 2 );
+
+	await page.unroute( DECIDING );
+	let turn = 0;
+	await page.route( DECIDING, ( route ) => {
+		turn++;
+		return turn > 1 ? route.abort() : route.fulfill( { status: 200, contentType: 'application/json', body: JSON.stringify( { ok: true, count: false, again: 1, zones: [ drawn( 1 ), { keep: false } ] } ) } );
+	} );
+	await page.goto( '/' );
+	await expect.poll( () => turn, { timeout: 10000 } ).toBe( 2 );
+	await page.waitForTimeout( 300 );
+	await expect( zone ).toHaveAttribute( 'data-flight-id', '1' );
 } );
 
 test( 'a zone the page hides is filled only once it shows', async ( { page } ) => {
-	await page.route( ADDRESS, ( route ) =>
-		route.fulfill( {
-			status: 200,
-			contentType: 'application/json',
-			body: JSON.stringify( written( Math.floor( Date.now() / 1000 ), [ entry( {} ) ] ) ),
-		} )
-	);
-
+	await answering( page, () => drawn( 1 ) );
 	await page.goto( '/' );
 	await expect( page.locator( '[data-flight-zone="test-header"]' ).first() ).toHaveAttribute( 'data-flight-state', 'filled' );
 
@@ -494,21 +521,52 @@ test( 'a zone the page hides is filled only once it shows', async ( { page } ) =
 	await expect( later ).toHaveAttribute( 'data-flight-state', 'pending' );
 
 	await page.evaluate( () => ( document.getElementById( 'flight-later' ).style.display = 'block' ) );
-	await expect( later ).not.toHaveAttribute( 'data-flight-state', 'pending' );
+	await expect( later ).toHaveAttribute( 'data-flight-state', 'filled' );
 } );
 
-test( 'the zones close when the manifest is unreachable or its version is unknown', async ( { page } ) => {
-	await page.route( ADDRESS, ( route ) => route.abort() );
+test( 'a page the browser only prepares decides nothing until it is opened', async ( { page } ) => {
+	await page.addInitScript( () => {
+		window.prepared = true;
+		Object.defineProperty( document, 'prerendering', { get: () => window.prepared } );
+	} );
+	const asked = await answering( page, () => drawn( 1 ) );
 	await page.goto( '/' );
-	await expect( page.locator( '[data-flight-zone="test-header"]' ) ).toHaveAttribute( 'data-flight-state', 'closed' );
-	await expect( page.locator( '[data-flight-zone="test-header"]' ) ).toBeHidden();
+	await page.waitForTimeout( 500 );
+	expect( asked ).toHaveLength( 0 );
+	await page.evaluate( () => {
+		window.prepared = false;
+		document.dispatchEvent( new Event( 'prerenderingchange' ) );
+	} );
+	await expect( page.locator( '[data-flight-zone="test-header"]' ) ).toHaveAttribute( 'data-flight-state', 'filled' );
+} );
 
-	await page.unroute( ADDRESS );
-	await page.route( ADDRESS, ( route ) =>
-		route.fulfill( { status: 200, contentType: 'application/json', body: JSON.stringify( { ...written( Math.floor( Date.now() / 1000 ), [ entry( {} ) ] ), v: 2 } ) } )
-	);
-	await page.goto( '/' );
-	await expect( page.locator( '[data-flight-zone="test-header"]' ) ).toHaveAttribute( 'data-flight-state', 'closed' );
+test( 'the zones close when the server can not be reached, answers nonsense or takes too long, and are not asked about again', async ( { page } ) => {
+	const header = page.locator( '[data-flight-zone="test-header"]' );
+	let asked = 0;
+	const answers = [
+		( route ) => route.abort(),
+		( route ) => route.fulfill( { status: 500, body: 'no' } ),
+		( route ) => route.fulfill( { status: 200, contentType: 'application/json', body: '{"ok":false}' } ),
+		( route ) => route.fulfill( { status: 200, contentType: 'application/json', body: JSON.stringify( { ok: true, zones: [ drawn( 1 ) ] } ) } ),
+		async ( route ) => {
+			await new Promise( ( resolve ) => setTimeout( resolve, 4000 ) );
+			await route.fulfill( { status: 200, contentType: 'application/json', body: JSON.stringify( { ok: true, count: false, again: 300, zones: [ drawn( 1 ), drawn( 2 ) ] } ) } ).catch( () => {} );
+		},
+	];
+	for ( const answer of answers ) {
+		asked = 0;
+		await page.route( DECIDING, ( route ) => {
+			asked++;
+			return answer( route );
+		} );
+		await page.goto( '/' );
+		await expect( header ).toHaveAttribute( 'data-flight-state', 'closed' );
+		await expect( header ).toBeHidden();
+		await page.unroute( DECIDING, { behavior: 'wait' } );
+		await page.waitForTimeout( 300 );
+		await expect( header ).toHaveAttribute( 'data-flight-state', 'closed' );
+		expect( asked ).toBe( 1 );
+	}
 } );
 
 test( 'with scripts off a zone takes no space', async ( { browser } ) => {
@@ -522,9 +580,11 @@ test( 'with scripts off a zone takes no space', async ( { browser } ) => {
 	await context.close();
 } );
 
-test( 'the hourly rebuild is scheduled and the status line reports the manifest', () => {
-	expect( wp( 'cron event list --fields=hook,recurrence --format=csv' ) ).toContain( 'blockstudio_cron_freewp_flight_zone_manifest,"1 hour"' );
-	wp( 'cron event run blockstudio_cron_freewp_flight_zone_manifest' );
-	expect( wp( 'flight status' ) ).toMatch( /Manifest\s+ok\s+Built 0 minutes ago\. 2 flights live or starting within three hours\./ );
-	expect( wp( 'flight deploy' ) ).toContain( 'The manifest is rebuilt.' );
+test( 'the hourly jobs are scheduled and the status line reports the list', () => {
+	const jobs = wp( 'cron event list --fields=hook,recurrence --format=csv' );
+	expect( jobs ).toContain( 'blockstudio_cron_freewp_flight_zone_candidates,"1 hour"' );
+	expect( jobs ).toContain( 'blockstudio_cron_freewp_flight_zone_tokens,"1 hour"' );
+	wp( 'cron event run blockstudio_cron_freewp_flight_zone_candidates' );
+	expect( wp( 'flight status' ) ).toMatch( /Candidate list\s+ok\s+Built 0 minutes ago\. 2 flights live or starting within three hours\./ );
+	expect( wp( 'flight deploy' ) ).toContain( 'The candidate list is rebuilt.' );
 } );

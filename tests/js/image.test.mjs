@@ -1,4 +1,4 @@
-// The image ad in the script: which manifest images it will place.
+// The image ad in the script: which images it will place.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isImage } from '../../blocks/zone/zone.view.js';

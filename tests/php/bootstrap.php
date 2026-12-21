@@ -7,6 +7,9 @@
  */
 
 define( 'ABSPATH', __DIR__ . '/' );
+// WordPress's own, which Flight's constants are made from.
+define( 'HOUR_IN_SECONDS', 3600 );
+define( 'DAY_IN_SECONDS', 86400 );
 
 require_once dirname( __DIR__, 2 ) . '/vendor/autoload.php';
 
@@ -22,7 +25,10 @@ require_once $freewp_flight_root . '/inc/orders/namespace.php';
 require_once $freewp_flight_root . '/inc/schedule/namespace.php';
 require_once $freewp_flight_root . '/inc/creative/namespace.php';
 require_once $freewp_flight_root . '/inc/creative/custom/namespace.php';
-require_once $freewp_flight_root . '/inc/manifest/namespace.php';
+require_once $freewp_flight_root . '/inc/candidates/namespace.php';
+require_once $freewp_flight_root . '/inc/engine/namespace.php';
+require_once $freewp_flight_root . '/inc/tokens/namespace.php';
+require_once $freewp_flight_root . '/inc/decisions/namespace.php';
 require_once $freewp_flight_root . '/inc/delivery/namespace.php';
 require_once $freewp_flight_root . '/inc/counting/namespace.php';
 require_once $freewp_flight_root . '/inc/preview/namespace.php';

@@ -10,7 +10,8 @@
  * wp-admin, never on a visitor's request.
  *
  * Steps only add: no column or stored value is renamed or removed, so the
- * previous version still runs after a rollback.
+ * previous version still runs after a rollback. (0.24.0 removes the old
+ * public manifest, which an older version builds again by itself.)
  *
  * @package freewp-flight
  */
@@ -66,8 +67,9 @@ function bootstrap(): void {
  */
 function steps(): array {
 	return [
-		'0.6.0' => 'Freewp\\Flight\\Counting\\install',
+		'0.6.0'  => 'Freewp\\Flight\\Counting\\install',
 		'0.18.9' => 'Freewp\\Flight\\Creative\\Custom\\prepare_all',
+		'0.24.0' => 'Freewp\\Flight\\Counting\\install_tokens',
 	];
 }
 

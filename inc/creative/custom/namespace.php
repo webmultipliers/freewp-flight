@@ -8,7 +8,7 @@
  * ALLOWED and the classes in CLASSES, keeps a link only when it goes to a
  * web address and marks it rel="sponsored nofollow noopener", keeps an
  * image only from the site's media library, and stores the result under
- * Creative\HTML for the manifest. A change to what is kept comes with an
+ * Creative\HTML for decisions. A change to what is kept comes with an
  * upgrade step that prepares every one again (Upgrade\steps()); a change to
  * an image one shows prepares that one again. No page view renders a block for Flight.
  * The zone script checks the same list again before it places anything.
@@ -18,8 +18,8 @@
 
 namespace Freewp\Flight\Creative\Custom;
 
+use Freewp\Flight\Candidates;
 use Freewp\Flight\Creative;
-use Freewp\Flight\Manifest;
 use Freewp\Flight\Records;
 use WP_Post;
 
@@ -94,8 +94,8 @@ function prepare_all(): void {
 
 /**
  * An image in the media library changed or went: prepare again each custom
- * creative that shows it, and rebuild the manifest, which carries image ads'
- * images too.
+ * creative that shows it, and rebuild the candidate list, since an image ad
+ * without its image can't show.
  *
  * @param int $attachment_id The image.
  */
@@ -109,7 +109,7 @@ function image_changed( int $attachment_id ): void {
 			}
 		}
 	}
-	Manifest\mark();
+	Candidates\mark();
 }
 
 /**
@@ -129,7 +129,7 @@ function prepare_saved( int $post_id, WP_Post $post ): void {
 	} else {
 		delete_post_meta( $post_id, Creative\HTML );
 	}
-	Manifest\mark();
+	Candidates\mark();
 }
 
 /**
