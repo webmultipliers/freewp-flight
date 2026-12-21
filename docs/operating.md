@@ -92,7 +92,7 @@ nothing.
 | Weight | The flight's share among live flights of the same tier, zone and target |
 | Dates | First and last day the flight may show, in the site's time zone. Inside its order's term only |
 | Frequency cap | Stored, not enforced. A reader sees the same creative at most once per page when another can fill the zone; limits across pages would need storage on the reader's device, which Flight never uses |
-| Goal | Impressions to deliver. Shown as progress on the Report's Orders tab; it does not stop the flight |
+| Goal | Served impressions to deliver. Once the flight has served that many, it stops showing at the next manifest rebuild, within the hour, and is listed as a problem until you raise the goal or end it. Progress shows on the Report's Orders tab. Empty means it runs to its end date |
 | Payment state | A record for you. Never changes what shows |
 
 ## Counting

@@ -9,8 +9,11 @@
  * and served from one address the CDN may keep for a minute, so no page
  * view decides anything on the server and no flight needs a cache purge.
  *
- * entries(), verdict() and window() are pure: they take values and return
- * values, and the tests fix the time.
+ * A flight with a goal leaves the manifest once its served impressions
+ * reach it (reached()), at the next rebuild: within the hour.
+ *
+ * entries(), verdict(), reached() and window() are pure: they take values
+ * and return values, and the tests fix the time.
  *
  * @package freewp-flight
  */
@@ -25,6 +28,7 @@ use Freewp\Flight\Creative;
 use Freewp\Flight\Dependencies;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
+use Freewp\Flight\Report;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Zones;
 use WP_Post;
@@ -154,9 +158,10 @@ function window( string $starts, string $ends, DateTimeZone $zone ): ?array {
  * @param array<int, string> $targets Taxonomy of each term a flight may name, by term ID.
  * @param DateTimeZone       $zone    The site's time zone.
  * @param int                $now     Unix time.
- * @return string draft, creative, order, zone, target, tier, weight, dates, ended, later, kind, format, sponsor, or empty.
+ * @param array<int, true>   $reached The flights whose goal is reached, by ID (from reached()).
+ * @return string draft, creative, order, zone, target, tier, weight, dates, ended, later, goal, kind, format, sponsor, or empty.
  */
-function verdict( array $flight, ?array $creative, array $zones, array $targets, DateTimeZone $zone, int $now ): string {
+function verdict( array $flight, ?array $creative, array $zones, array $targets, DateTimeZone $zone, int $now, array $reached = [] ): string {
 	if ( 'publish' !== $flight['status'] ) {
 		return 'draft';
 	}
@@ -193,6 +198,9 @@ function verdict( array $flight, ?array $creative, array $zones, array $targets,
 	if ( $window['from'] > $now + AHEAD ) {
 		return 'later';
 	}
+	if ( isset( $reached[ $flight['id'] ] ) ) {
+		return 'goal';
+	}
 
 	if ( null === $creative ) {
 		return 'kind';
@@ -224,16 +232,17 @@ function verdict( array $flight, ?array $creative, array $zones, array $targets,
  * @param array<int, string> $targets Taxonomy of each term a flight may name, by term ID.
  * @param DateTimeZone       $zone    The site's time zone.
  * @param int                $now     Unix time.
+ * @param array<int, true>   $reached The flights whose goal is reached, by ID (from reached()).
  * @return list<array{id: int, zone: string, target: int|string, from: int, to: int, tier: string, weight: int, creative: int, sponsor: string, name: string, format: string, fields?: array<string, string>, html?: string, images?: array<string, array{src: string, width: int, height: int, alt: string}>}>
  */
-function entries( array $flights, array $creatives, array $zones, array $targets, DateTimeZone $zone, int $now ): array {
+function entries( array $flights, array $creatives, array $zones, array $targets, DateTimeZone $zone, int $now, array $reached = [] ): array {
 	$entries = [];
 
 	foreach ( $flights as $flight ) {
 		$creative = $creatives[ $flight['parent'] ] ?? null;
 		$days     = Schedule\running( $flight );
 		$window   = window( $days['starts'], $days['ends'], $zone );
-		if ( null === $creative || null === $window || '' !== verdict( $flight, $creative, $zones, $targets, $zone, $now ) ) {
+		if ( null === $creative || null === $window || '' !== verdict( $flight, $creative, $zones, $targets, $zone, $now, $reached ) ) {
 			continue;
 		}
 
@@ -264,6 +273,78 @@ function entries( array $flights, array $creatives, array $zones, array $targets
 	}
 
 	return $entries;
+}
+
+/**
+ * The flights whose served impressions have reached their goal. A flight
+ * with no goal (0 or none) never does. Pure.
+ *
+ * @param array<int, int> $goals  Each flight's goal, by flight ID.
+ * @param array<int, int> $served Served impressions so far, by flight ID.
+ * @return array<int, true> By flight ID.
+ */
+function reached( array $goals, array $served ): array {
+	$reached = [];
+	foreach ( $goals as $id => $goal ) {
+		if ( $goal > 0 && ( $served[ $id ] ?? 0 ) >= $goal ) {
+			$reached[ $id ] = true;
+		}
+	}
+
+	return $reached;
+}
+
+/**
+ * Each of these flights' goal, by flight ID, leaving out those with none.
+ *
+ * @param list<flight_array> $flights The flights.
+ * @return array<int, int>
+ */
+function goals( array $flights ): array {
+	$goals = [];
+	foreach ( $flights as $flight ) {
+		$goal = absint( Schedule\meta( $flight['id'], Schedule\KEYS['goal'] ) );
+		if ( $goal > 0 ) {
+			$goals[ $flight['id'] ] = $goal;
+		}
+	}
+
+	return $goals;
+}
+
+/**
+ * Which of these flights have reached their goal, read now. Served
+ * impressions are summed over the flight's whole life; the read is cached
+ * for five minutes. Without a goal among them nothing is read.
+ *
+ * @param list<flight_array> $flights The flights.
+ * @return array<int, true> By flight ID.
+ */
+function goals_reached( array $flights ): array {
+	$goals = goals( $flights );
+	if ( [] === $goals ) {
+		return [];
+	}
+
+	$served = [];
+	foreach ( Report\read( [ 'flight_id' ], '1000-01-01', '9999-12-31', 0, Report\Orders\ALL ) as $row ) {
+		$served[ (int) ( $row['keys']['flight_id'] ?? 0 ) ] = $row['served'];
+	}
+
+	return reached( $goals, $served );
+}
+
+/**
+ * The problem a flight that reached its goal is listed with.
+ *
+ * @param int $goal Its goal.
+ */
+function goal_problem( int $goal ): string {
+	return sprintf(
+		/* translators: %s: the goal, a number of impressions. */
+		__( 'Its goal of %s served impressions is reached, so it no longer shows. Raise the goal to run it on, or end it.', 'freewp-flight' ),
+		number_format_i18n( $goal )
+	);
 }
 
 /**
@@ -346,7 +427,7 @@ function build( int $now ): array {
 		'key'     => key( $now ),
 		// The counting switch: false tells the script to fill zones and send nothing.
 		'count'   => Counting\on(),
-		'flights' => entries( $flights, $creatives, Zones\all(), Schedule\targets(), wp_timezone(), $now ),
+		'flights' => entries( $flights, $creatives, Zones\all(), Schedule\targets(), wp_timezone(), $now, goals_reached( $flights ) ),
 	];
 }
 

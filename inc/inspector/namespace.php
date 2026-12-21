@@ -214,9 +214,10 @@ function schedule( int $at ): array {
 	$zones    = Zones\all();
 	$targets  = Schedule\targets();
 	$timezone = wp_timezone();
+	$reached  = Manifest\goals_reached( $flights );
 	$left_out = [];
 	foreach ( $flights as $flight ) {
-		$reason = Manifest\verdict( $flight, $creatives[ $flight['parent'] ] ?? null, $zones, $targets, $timezone, $at );
+		$reason = Manifest\verdict( $flight, $creatives[ $flight['parent'] ] ?? null, $zones, $targets, $timezone, $at, $reached );
 		if ( '' !== $reason ) {
 			$left_out[] = [
 				'id'     => $flight['id'],
@@ -230,7 +231,7 @@ function schedule( int $at ): array {
 
 	return [
 		'at'       => $at,
-		'flights'  => Manifest\entries( $flights, $creatives, $zones, $targets, $timezone, $at ),
+		'flights'  => Manifest\entries( $flights, $creatives, $zones, $targets, $timezone, $at, $reached ),
 		'left_out' => $left_out,
 	];
 }

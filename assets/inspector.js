@@ -39,6 +39,7 @@
 		dates: __( 'Its dates aren’t valid', 'freewp-flight' ),
 		ended: __( 'Ended', 'freewp-flight' ),
 		later: __( 'Starts more than three hours later', 'freewp-flight' ),
+		goal: __( 'Reached its goal', 'freewp-flight' ),
 		kind: __( 'Its creative isn’t a standard creative', 'freewp-flight' ),
 		format: __( 'This zone has no style for its format', 'freewp-flight' ),
 		sponsor: __( 'Its creative needs exactly one sponsor', 'freewp-flight' ),

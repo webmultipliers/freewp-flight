@@ -432,7 +432,7 @@ function flight_fields(): array {
 			'name' => __( 'Goal', 'freewp-flight' ),
 			'type' => 'number',
 			'min'  => 1,
-			'desc' => __( 'Impressions to deliver. Stored now, used once pacing is built.', 'freewp-flight' ),
+			'desc' => __( 'Served impressions to deliver. Once it has served this many, the flight stops showing, within the hour. Leave it empty to run to the end date.', 'freewp-flight' ),
 		],
 	];
 }

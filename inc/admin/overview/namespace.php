@@ -19,6 +19,7 @@ namespace Freewp\Flight\Admin\Overview;
 use Freewp\Flight\Admin;
 use Freewp\Flight\Changes;
 use Freewp\Flight\Creative;
+use Freewp\Flight\Manifest;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use Freewp\Flight\Report;
@@ -379,8 +380,14 @@ function problems(): array {
 			'problem' => __( 'No live House flight on Any page, so the zone closes when nothing else is live.', 'freewp-flight' ),
 		];
 	}
+	$goals   = Manifest\goals( $flights );
+	$reached = Manifest\goals_reached( $flights );
 	foreach ( $flights as $flight ) {
-		foreach ( Schedule\problems( $flight, $flights, $zones, $targets ) as $problem ) {
+		$problems = Schedule\problems( $flight, $flights, $zones, $targets );
+		if ( isset( $reached[ $flight['id'] ] ) ) {
+			$problems[] = Manifest\goal_problem( $goals[ $flight['id'] ] ?? 0 );
+		}
+		foreach ( $problems as $problem ) {
 			$found[] = [
 				'kind'    => 'flight',
 				'id'      => $flight['id'],
