@@ -27,10 +27,10 @@ namespace Freewp\Flight\Candidates;
 
 use DateTimeImmutable;
 use DateTimeZone;
-use Freewp\Flight;
 use Freewp\Flight\Counting;
 use Freewp\Flight\Creative;
 use Freewp\Flight\Dependencies;
+use Freewp\Flight\Locks;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
@@ -577,7 +577,7 @@ function rebuild(): bool {
 	if ( ! Dependencies\ready() ) {
 		return false;
 	}
-	$token = Flight\take_lock( LOCK, LOCK_FOR );
+	$token = Locks\take( LOCK, LOCK_FOR );
 	if ( '' === $token ) {
 		return false;
 	}
@@ -586,11 +586,9 @@ function rebuild(): bool {
 		$now = time();
 		update_option( OPTION, build( $now ), false );
 		// A change marked while this one was building waits for the next.
-		if ( dirty() < $now ) {
-			delete_option( DIRTY );
-		}
+		Locks\unmark( DIRTY, $now );
 	} finally {
-		Flight\release_lock( LOCK, $token );
+		Locks\release( LOCK, $token );
 	}
 
 	return true;
@@ -716,7 +714,7 @@ function flush(): void {
 	if ( ! rebuild() && Dependencies\ready() ) {
 		// Another rebuild held the lock and may have read the records before
 		// this change: the next decision, or the next flush, rebuilds.
-		update_option( DIRTY, (string) time(), false );
+		Locks\mark( DIRTY, time() );
 	}
 }
 

@@ -19,6 +19,7 @@
 namespace Freewp\Flight\Upgrade;
 
 use Freewp\Flight;
+use Freewp\Flight\Locks;
 use RuntimeException;
 use Throwable;
 
@@ -130,7 +131,7 @@ function run(): array {
 		return $result;
 	}
 
-	$token = Flight\take_lock( LOCK, LOCK_TIMEOUT );
+	$token = Locks\take( LOCK, LOCK_TIMEOUT );
 	if ( '' === $token ) {
 		$result['status'] = 'busy';
 		return $result;
@@ -160,7 +161,7 @@ function run(): array {
 		update_option( ERROR, $result['error'], false );
 		update_option( FAILED_AT, (string) time(), false );
 	} finally {
-		Flight\release_lock( LOCK, $token );
+		Locks\release( LOCK, $token );
 	}
 
 	return $result;

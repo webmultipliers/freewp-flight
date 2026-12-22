@@ -3,6 +3,17 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.28.0
+
+Two rare races closed, both when several requests do the same thing at the same moment.
+
+- **One holder for a lock.** The upgrade and the candidate list each run under a lock, so only one request does the work. WordPress's `add_option()` replaces a row another request has just added and still reports success, so in tests two to four of four processes got the same lock. Flight now takes, takes over and releases a lock with one database statement each, and exactly one request wins.
+- **A change made during a rebuild is never lost.** When the candidate list is being rebuilt, another change leaves a mark so the next request rebuilds again. That mark could be deleted or never written because of a cached copy, and the change then waited up to an hour. Now only a mark older than the rebuild is removed.
+
+Checked: `composer check`, `npm run test:unit` and the browser checks, with a new one in which ten processes ask for one lock at the same moment, first when it is free and then when its holder died.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.27.0
 
 Goals and sponsors, made safer.
