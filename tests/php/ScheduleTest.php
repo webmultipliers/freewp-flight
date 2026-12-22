@@ -189,4 +189,27 @@ final class ScheduleTest extends TestCase {
 		$this->assertSame( [ 413 ], array_column( Schedule\exclusive_conflicts( $one, [ $one, $two, $draft ] ), 'id' ) );
 		$this->assertSame( [], Schedule\exclusive_conflicts( $two, [ $two ] ), 'Never itself.' );
 	}
+
+	public function test_a_paid_flight_an_exclusive_one_takes_every_page_from_is_named_on_both(): void {
+		$paid      = $this->flight();
+		$exclusive = $this->flight( [ 'id' => 9, 'title' => 'Contoso', 'tier' => 'exclusive', 'target' => 'any' ] );
+		$others    = [ $paid, $exclusive ];
+
+		$this->assertStringContainsString( 'Exclusive flight "Contoso" (#9)', Schedule\problems( $paid, $others, self::ZONES, self::TARGETS )[0] );
+		$this->assertStringContainsString( 'keeps the Paid flight', Schedule\problems( $exclusive, $others, self::ZONES, self::TARGETS )[0] );
+		$this->assertCount( 1, Schedule\shut_out( $paid, [ $this->flight( [ 'id' => 9, 'tier' => 'exclusive' ] ) ] ), 'The same target.' );
+
+		$harmless = [
+			'another page'  => [ 'target' => '7' ],
+			'another zone'  => [ 'zone' => 'footer' ],
+			'not published' => [ 'status' => 'draft' ],
+			'order stopped' => [ 'gate' => 'unauthorized' ],
+			'other days'    => [ 'order_starts' => '2027-03-01', 'order_ends' => '2027-03-31', 'starts' => '2027-02-01', 'ends' => '2027-03-31' ],
+		];
+		foreach ( $harmless as $why => $changes ) {
+			$this->assertSame( [], Schedule\shut_out( $paid, [ array_merge( $exclusive, $changes ) ] ), $why );
+		}
+		$this->assertSame( [], Schedule\shut_out( $this->flight( [ 'target' => 'any' ] ), [ $this->flight( [ 'id' => 9, 'tier' => 'exclusive' ] ) ] ), 'A Paid flight on Any still shows on other pages.' );
+		$this->assertSame( [], Schedule\shut_out( $this->flight( [ 'tier' => 'house' ] ), [ $exclusive ] ), 'House gives way by design.' );
+	}
 }

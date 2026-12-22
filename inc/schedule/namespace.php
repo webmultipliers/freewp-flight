@@ -157,7 +157,41 @@ function exclusive_conflicts( array $flight, array $others ): array {
 }
 
 /**
- * What is wrong with a flight: one sentence per problem. Pure.
+ * The Paid and Exclusive flights that can't both show: for a Paid flight,
+ * the Exclusive ones that take every page it aims at on some of its days;
+ * for an Exclusive one, the Paid flights it takes them from. An Exclusive
+ * flight on Any takes every page of its zone. Only published flights their
+ * order lets run count, on the days they can show. Pure.
+ *
+ * @param flight_array       $flight The flight.
+ * @param list<flight_array> $others Every flight.
+ * @return list<flight_array>
+ */
+function shut_out( array $flight, array $others ): array {
+	if ( 'publish' !== $flight['status'] || '' !== $flight['gate'] || '' === $flight['zone'] || '' === $flight['target'] || ! in_array( $flight['tier'], [ 'paid', 'exclusive' ], true ) ) {
+		return [];
+	}
+
+	return array_values(
+		array_filter(
+			$others,
+			static function ( array $other ) use ( $flight ): bool {
+				if ( $other['id'] === $flight['id'] || 'publish' !== $other['status'] || '' !== $other['gate'] || $other['zone'] !== $flight['zone'] ) {
+					return false;
+				}
+				[ $paid, $exclusive ] = 'paid' === $flight['tier'] ? [ $flight, $other ] : [ $other, $flight ];
+
+				return 'paid' === $paid['tier'] && 'exclusive' === $exclusive['tier']
+					&& in_array( $exclusive['target'], [ 'any', $paid['target'] ], true )
+					&& overlap( running( $flight ), running( $other ) );
+			}
+		)
+	);
+}
+
+/**
+ * What is wrong with a flight: one sentence per problem. Its creative, its
+ * format and its goal are checked in Candidates\standing(). Pure.
  *
  * @param flight_array $flight  The flight.
  * @param list<flight_array> $others Every other flight.
@@ -226,6 +260,13 @@ function problems( array $flight, array $others, array $zones, array $targets ):
 			/* translators: 1: other flight's title, 2: its ID. */
 			$problems[] = sprintf( __( 'Two Exclusive flights share this zone, target and dates: this one and "%1$s" (#%2$d). Only one can show at a time.', 'freewp-flight' ), $other['title'], $other['id'] );
 		}
+	}
+	foreach ( shut_out( $flight, $others ) as $other ) {
+		$problems[] = 'paid' === $flight['tier']
+			/* translators: 1: other flight's title, 2: its ID. */
+			? sprintf( __( 'The Exclusive flight "%1$s" (#%2$d) takes this zone and target on some of these days, so this one doesn\'t show then.', 'freewp-flight' ), $other['title'], $other['id'] )
+			/* translators: 1: other flight's title, 2: its ID. */
+			: sprintf( __( 'It keeps the Paid flight "%1$s" (#%2$d) from showing on the days they share.', 'freewp-flight' ), $other['title'], $other['id'] );
 	}
 
 	return $problems;

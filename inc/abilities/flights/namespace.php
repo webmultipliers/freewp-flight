@@ -16,7 +16,6 @@ use Freewp\Flight\Candidates;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
-use Freewp\Flight\Zones;
 use WP_Error;
 use WP_Post;
 
@@ -177,18 +176,19 @@ function find_flight( mixed $input ): WP_Post|WP_Error {
 /**
  * One flight as an ability returns it, with its state today and problems.
  *
- * @param WP_Post                 $post    The flight.
- * @param list<flight_array>|null $flights Every flight, when already read.
+ * @param WP_Post                                            $post   The flight.
+ * @param array{state: string, problems: list<string>}|null $review Its state and problems, when already worked out.
  * @return array<string, mixed>
  */
-function flight_data( WP_Post $post, ?array $flights = null ): array {
-	$flight = Schedule\from_post( $post );
+function flight_data( WP_Post $post, ?array $review = null ): array {
+	$flight   = Schedule\from_post( $post );
+	$review ??= Candidates\review( [ $flight ], Schedule\load() )[ $flight['id'] ];
 
 	return [
 		'id'       => $flight['id'],
 		'title'    => $flight['title'],
 		'status'   => $flight['status'],
-		'state'    => Schedule\state( $flight, Schedule\today() ),
+		'state'    => $review['state'],
 		'creative' => $flight['parent'],
 		'zone'     => $flight['zone'],
 		'target'   => $flight['target'],
@@ -197,7 +197,7 @@ function flight_data( WP_Post $post, ?array $flights = null ): array {
 		'tier'     => $flight['tier'],
 		'weight'   => $flight['weight'],
 		'order'    => $flight['order'],
-		'problems' => Schedule\problems( $flight, $flights ?? Schedule\load(), Zones\all(), Schedule\targets() ),
+		'problems' => $review['problems'],
 	];
 }
 
@@ -209,10 +209,10 @@ function flight_data( WP_Post $post, ?array $flights = null ): array {
  */
 function list_flights( mixed $input = [] ): array {
 	$input   = is_array( $input ) ? $input : [];
-	$all     = Schedule\load();
+	$review  = Candidates\review( Schedule\load() );
 	$flights = [];
 	foreach ( Abilities\records( Records\PLACEMENT ) as $post ) {
-		$flight = flight_data( $post, $all );
+		$flight = flight_data( $post, $review[ $post->ID ] ?? null );
 		foreach ( [ 'zone', 'target', 'state' ] as $filter ) {
 			if ( isset( $input[ $filter ] ) && is_string( $input[ $filter ] ) && '' !== $input[ $filter ] && $flight[ $filter ] !== $input[ $filter ] ) {
 				continue 2;

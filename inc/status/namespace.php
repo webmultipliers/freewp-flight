@@ -30,11 +30,10 @@ use Freewp\Flight\Zones;
 function facts(): array {
 	$found   = Dependencies\found();
 	$flights = Schedule\load();
-	$targets = Schedule\targets();
 	$zones   = Zones\all();
 	$broken  = 0;
-	foreach ( $flights as $flight ) {
-		if ( [] !== Schedule\problems( $flight, $flights, $zones, $targets ) ) {
+	foreach ( Candidates\review( $flights ) as $review ) {
+		if ( [] !== $review['problems'] ) {
 			++$broken;
 		}
 	}

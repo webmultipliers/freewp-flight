@@ -38,13 +38,13 @@ const AHEAD = 14;
  *
  * @param list<flight_array> $flights Every flight.
  * @param array<int, string> $zones   The registered zones' slugs.
- * @param string             $today   Today, Y-m-d.
+ * @param array<int, array{state: string, problems: list<string>}> $review Each flight's state, by ID (Candidates\review()).
  * @return array<string, list<flight_array>>
  */
-function live( array $flights, array $zones, string $today ): array {
+function live( array $flights, array $zones, array $review ): array {
 	$live = array_fill_keys( $zones, [] );
 	foreach ( $flights as $flight ) {
-		if ( isset( $live[ $flight['zone'] ] ) && 'live' === Schedule\state( $flight, $today ) ) {
+		if ( isset( $live[ $flight['zone'] ] ) && 'live' === ( $review[ $flight['id'] ]['state'] ?? '' ) ) {
 			$live[ $flight['zone'] ][] = $flight;
 		}
 	}
@@ -258,7 +258,8 @@ function render_status(): void {
  * Print what is live in each zone today.
  */
 function render_live(): void {
-	$live = live( Schedule\load(), array_keys( Zones\all() ), Schedule\today() );
+	$flights = Schedule\load();
+	$live    = live( $flights, array_keys( Zones\all() ), Candidates\review( $flights ) );
 	$open = uncovered( $live );
 	$tier = Schedule\tier_labels();
 
@@ -367,12 +368,12 @@ function print_coming( array $coming ): void {
  */
 function problems(): array {
 	$flights = Schedule\load();
+	$review  = Candidates\review( $flights );
 	$zones   = Zones\all();
-	$targets = Schedule\targets();
 	$today   = Schedule\today();
 	$found   = [];
 
-	foreach ( uncovered( live( $flights, array_keys( $zones ), $today ) ) as $zone ) {
+	foreach ( uncovered( live( $flights, array_keys( $zones ), $review ) ) as $zone ) {
 		$found[] = [
 			'kind'    => 'zone',
 			'id'      => 0,
@@ -380,14 +381,8 @@ function problems(): array {
 			'problem' => __( 'No live House flight on Any page, so the zone closes when nothing else is live.', 'freewp-flight' ),
 		];
 	}
-	$goals   = Candidates\goals( $flights );
-	$reached = Candidates\goals_reached( $goals );
 	foreach ( $flights as $flight ) {
-		$problems = Schedule\problems( $flight, $flights, $zones, $targets );
-		if ( isset( $reached[ $flight['id'] ] ) ) {
-			$problems[] = Candidates\goal_problem( $goals[ $flight['id'] ] ?? 0 );
-		}
-		foreach ( $problems as $problem ) {
+		foreach ( $review[ $flight['id'] ]['problems'] ?? [] as $problem ) {
 			$found[] = [
 				'kind'    => 'flight',
 				'id'      => $flight['id'],

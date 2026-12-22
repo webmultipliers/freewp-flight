@@ -81,7 +81,8 @@ test.beforeAll( () => {
 	sponsor = id( wp( 'term create flight_brand "Rocket e2e" --porcelain' ) );
 	other = id( wp( 'term create flight_brand "Other e2e" --porcelain' ) );
 	made.terms.push( [ 'flight_brand', sponsor ], [ 'flight_brand', other ] );
-	message = id( wp( 'post create --post_type=flight_creative --post_status=publish --post_title="Rocket text ad e2e" --porcelain' ) );
+	// A complete text ad: a flight whose creative can't fill a zone is never live.
+	message = id( wp( `post create --post_type=flight_creative --post_status=publish --post_title="Rocket text ad e2e" --post_content='<!-- wp:freewp-flight/text {"blockstudio":{"attributes":{"sponsored":"Northwind","desc":"Managed WordPress hosting.","ctatext":"See Northwind","url":"https://northwind.example/"}}} /-->' --porcelain` ) );
 	made.messages.push( message );
 	wp( `post term set ${ message } flight_brand ${ sponsor } --by=id` );
 } );

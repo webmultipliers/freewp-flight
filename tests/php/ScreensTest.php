@@ -69,7 +69,20 @@ final class ScreensTest extends TestCase {
 				),
 			],
 			[ 'header', 'footer' ],
-			self::TODAY
+			[
+				1 => [
+					'state'    => 'live',
+					'problems' => [],
+				],
+				2 => [
+					'state'    => 'scheduled',
+					'problems' => [],
+				],
+				3 => [
+					'state'    => 'live',
+					'problems' => [],
+				],
+			]
 		);
 
 		$this->assertSame( [ 'header', 'footer' ], array_keys( $live ) );
