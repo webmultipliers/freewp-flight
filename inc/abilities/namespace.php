@@ -20,6 +20,7 @@
  * - Flights (`flights/`): the schedule, read and written;
  * - Orders (`orders/`): orders, read and written;
  * - Report (`report/`): the report, read;
+ * - Availability (`availability/`): what a flight could expect, read;
  * - Previews (`previews/`): a sponsor's preview link, made and turned off;
  * - Decisions (`decisions/`): why a zone shows what it shows, read;
  * - Changes (`changes/`): who changed a flight or an order, read;
@@ -96,6 +97,7 @@ function register_abilities(): void {
 	Flights\register_abilities();
 	Orders\register_abilities();
 	Report\register_abilities();
+	Availability\register_abilities();
 	Previews\register_abilities();
 	Decisions\register_abilities();
 	Changes\register_abilities();

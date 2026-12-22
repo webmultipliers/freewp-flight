@@ -17,6 +17,26 @@ wrong as a warning: on the record's own edit screen after saving, in the
 Problems column of its list, and on the Overview's Problems tab. Check the
 Problems tab after any booking.
 
+## Check availability first
+
+Flight, Zones, Check availability: enter the zone, the page (Any, or one
+category), the dates, the tier and the weight you have in mind. Nothing is
+saved or booked. You get:
+
+- **An estimate** of the viewable impressions the flight would get over those
+  dates, and its share of the page. It comes from a typical day: the middle
+  one of the last 28, so a single busy day doesn't raise it.
+- **What stands in the way,** such as an Exclusive already booked there.
+- **Who is booked** on those days, with each one's share now and with the new
+  flight, so you know whose falls. Drafts, and flights their order holds
+  back, are listed apart: they are not booked.
+
+It is an estimate from past traffic, not a promise, so don't write it into an
+agreement as a guarantee. With fewer than 7 counted days it gives no number.
+Readers who find a zone empty are counted from 0.31.0 on; before that, a day
+when nothing showed is left out. The page names other sponsors, so keep it to
+yourself.
+
 ## Book a sponsor
 
 1. **Sponsor.** Flight, Sponsors: add the sponsor once, with its website.

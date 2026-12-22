@@ -55,7 +55,9 @@ overrides that with a term's ID or `any`.
 
 A zone closes when nothing can show in it. Give each one a House flight, your
 own message with no end date, so it never does:
-[Running Flight](operating.md#house-cover).
+[Running Flight](operating.md#house-cover). While counting is on, the script
+sends one short message for each zone that stays empty, so you can see what an
+unsold zone is worth.
 
 With Flight switched off, or a zone that isn't registered, the block prints
 nothing and the page works as before.

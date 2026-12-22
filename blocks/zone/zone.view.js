@@ -50,6 +50,17 @@ export function shows( one ) {
 	return !! one && typeof one === 'object' && Number.isInteger( one.flight ) && one.flight > 0 && typeof one.format === 'string';
 }
 
+/**
+ * The token that says a zone stayed empty, handed back so the site knows how
+ * many readers its unsold zones get. Pure.
+ *
+ * @param {*} one One zone's answer.
+ * @return {string} The token; '' when the zone was filled, or there is none.
+ */
+export function emptyToken( one ) {
+	return !! one && typeof one === 'object' && one.keep === false && ! ( 'flight' in one ) && typeof one.token === 'string' ? one.token : '';
+}
+
 /** How long at least half a creative must stay in view to count as seen. */
 export const SEEN_AFTER = 1000;
 
@@ -887,6 +898,7 @@ function show( zone, one, answer, due = Infinity ) {
 	if ( ! showing || ! draw( zone, one, showing ) ) {
 		close( zone );
 		explained( zone, null, answer, one );
+		count( zone, { token: emptyToken( one ), count: !! answer && answer.count === true, sent: {}, queue: null }, 'served' );
 		return;
 	}
 	page.showings.set( zone, showing );

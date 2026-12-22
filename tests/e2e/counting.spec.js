@@ -13,6 +13,7 @@ test.describe.configure( { mode: 'serial' } );
 
 const COUNT = '/?rest_route=/blockstudio/v1/fn/freewp-flight/zone/count';
 // The counting address as the script posts to it, with or without pretty permalinks.
+// Another zone on the page may stay empty and say so (`empty.` tokens): availability.spec.js checks those.
 const COUNTING = /blockstudio(\/|%2F)v1(\/|%2F)fn(\/|%2F)freewp-flight(\/|%2F)zone(\/|%2F)count/;
 const id = ( out ) => out.trim();
 const made = { flights: [], creatives: [], terms: [] };
@@ -144,7 +145,7 @@ test( 'deploy made the tables, and a decision says counting is on', async ( { re
 test( 'a drawn creative is served, then seen after a second in view, then clicked once; the page view stays anonymous', async ( { page } ) => {
 	const sent = [];
 	page.on( 'request', ( request ) => {
-		if ( COUNTING.test( request.url() ) ) {
+		if ( COUNTING.test( request.url() ) && ! request.postDataJSON().params.token.startsWith( 'empty.' ) ) {
 			sent.push( { body: request.postDataJSON(), cookie: request.headers().cookie || '' } );
 		}
 	} );
@@ -187,7 +188,7 @@ test( 'a drawn creative is served, then seen after a second in view, then clicke
 test( 'a click before the one-second rule sends seen with it', async ( { page } ) => {
 	const before = totals()[ 0 ];
 	const sent = [];
-	page.on( 'request', ( request ) => COUNTING.test( request.url() ) && sent.push( request.postDataJSON().params.k ) );
+	page.on( 'request', ( request ) => COUNTING.test( request.url() ) && ! request.postDataJSON().params.token.startsWith( 'empty.' ) && sent.push( request.postDataJSON().params.k ) );
 	await page.route( 'https://counted.example/**', ( route ) => route.fulfill( { status: 200, body: 'ok' } ) );
 	await page.goto( '/' );
 	const zone = page.locator( '[data-flight-zone="test-header"]' );
@@ -203,6 +204,10 @@ test( 'a click while the served message is still on its way waits for it, so it 
 	const before = totals()[ 0 ];
 	const events = [];
 	await page.route( COUNTING, async ( route ) => {
+		if ( route.request().postDataJSON().params.token.startsWith( 'empty.' ) ) {
+			await route.continue();
+			return;
+		}
 		const kinds = route.request().postDataJSON().params.k;
 		events.push( `sent ${ kinds }` );
 		if ( kinds.includes( 'served' ) ) {

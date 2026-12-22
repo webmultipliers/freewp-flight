@@ -1,6 +1,7 @@
 <?php
 /**
- * Zones: the Zones screen, one row per zone the theme registers.
+ * Zones: the Zones screen. Its first tab has one row per zone the theme
+ * registers; its second checks availability (inc/availability/screen/).
  *
  * Its label and slug, what it aims at, the formats it has a style for, its
  * size, what is live in it, whether it has House cover, its inventory
@@ -19,6 +20,7 @@ namespace Freewp\Flight\Zones\Screen;
 
 use Freewp\Flight\Admin;
 use Freewp\Flight\Admin\Overview;
+use Freewp\Flight\Availability;
 use Freewp\Flight\Candidates;
 use Freewp\Flight\Report;
 use Freewp\Flight\Schedule;
@@ -175,6 +177,27 @@ function render(): void {
 		return;
 	}
 
+	$tabs = [
+		'zones'        => __( 'Zones', 'freewp-flight' ),
+		'availability' => __( 'Check availability', 'freewp-flight' ),
+	];
+	$tab  = Overview\current_tab( $tabs );
+
+	echo '<div class="wrap" id="flight-zones">';
+	echo '<h1>' . esc_html__( 'Zones', 'freewp-flight' ) . '</h1>';
+	Overview\tab_bar( SLUG, $tabs, $tab );
+	if ( 'availability' === $tab ) {
+		Availability\Screen\render( SLUG, $tab );
+	} else {
+		render_zones();
+	}
+	echo '</div>';
+}
+
+/**
+ * Print the Zones tab: every zone, and what is booked by page.
+ */
+function render_zones(): void {
 	$zones     = Zones\all();
 	$flights   = Schedule\load();
 	$today     = Schedule\today();
@@ -182,11 +205,9 @@ function render(): void {
 	$open      = Overview\uncovered( $live );
 	$inventory = inventory();
 
-	echo '<div class="wrap" id="flight-zones">';
-	echo '<h1>' . esc_html__( 'Zones', 'freewp-flight' ) . '</h1>';
 	echo '<p>' . esc_html__( 'The zones the active theme registers. A zone\'s slug never changes; its label is the plain name reports and CSVs use.', 'freewp-flight' ) . '</p>';
 	if ( [] === $zones ) {
-		echo '<p>' . esc_html__( 'The active theme registers no zones.', 'freewp-flight' ) . '</p></div>';
+		echo '<p>' . esc_html__( 'The active theme registers no zones.', 'freewp-flight' ) . '</p>';
 		return;
 	}
 
@@ -233,7 +254,6 @@ function render(): void {
 	echo '</tbody></table>';
 
 	render_by_target( $zones, $flights, $today );
-	echo '</div>';
 }
 
 /**

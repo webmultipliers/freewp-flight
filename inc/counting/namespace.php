@@ -10,7 +10,8 @@
  * can be counted, and each token counts once for each kind. The result is
  * added to a row of Flight's own totals table: one row per day, flight, zone
  * and target shown. A message the checks refuse is counted too, by reason,
- * so a report can show what was left out and why.
+ * so a report can show what was left out and why. A zone that stayed empty
+ * comes back the same way and is counted on its own (inc/empties/).
  *
  * One showing in one zone is one served impression. The same flight shown in
  * two places on a page is two.
@@ -29,6 +30,7 @@
 namespace Freewp\Flight\Counting;
 
 use Freewp\Flight\Dependencies;
+use Freewp\Flight\Empties;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use Freewp\Flight\Tokens;
@@ -318,16 +320,18 @@ function count_message( array $params, int $now ): string {
 		return 'unreadable';
 	}
 
+	$facts = [
+		'now'     => $now,
+		'site'    => header_value( 'HTTP_SEC_FETCH_SITE' ),
+		'purpose' => header_value( 'HTTP_SEC_PURPOSE' ) . ' ' . header_value( 'HTTP_PURPOSE' ),
+	];
+	// A zone that stayed empty has its own token and its own table.
+	if ( str_starts_with( $message['token'], Empties\PREFIX ) ) {
+		return Empties\count_message( $message, $facts, $day );
+	}
+
 	$showing = Tokens\read( $message['token'] );
-	$reason  = verdict(
-		$message['kinds'],
-		$showing,
-		[
-			'now'     => $now,
-			'site'    => header_value( 'HTTP_SEC_FETCH_SITE' ),
-			'purpose' => header_value( 'HTTP_SEC_PURPOSE' ) . ' ' . header_value( 'HTTP_PURPOSE' ),
-		]
-	);
+	$reason  = verdict( $message['kinds'], $showing, $facts );
 	$flight  = $showing['flight'] ?? 0;
 	if ( '' === $reason && too_many() ) {
 		$reason = 'repeat';

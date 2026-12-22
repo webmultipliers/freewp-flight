@@ -255,7 +255,7 @@ test( 'what a zone shows is kept while its flight may show, replaced when it may
 	wp( `post update ${ paid } --post_status=draft` );
 	expect( ( await decided( request, { ...here, token: first.token } ) ).flight, 'replaced' ).toBe( Number( cover ) );
 	wp( `post update ${ cover } --post_status=draft` );
-	expect( await decided( request, { ...here, token: first.token } ), 'closed' ).toEqual( { keep: false } );
+	expect( ( await decided( request, { ...here, token: first.token } ) ).flight, 'closed' ).toBeUndefined();
 	wp( `post update ${ paid } --post_status=publish` );
 	wp( `post update ${ cover } --post_status=publish` );
 } );
