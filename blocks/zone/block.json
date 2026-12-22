@@ -4,12 +4,11 @@
 	"title": "Flight zone",
 	"category": "widgets",
 	"icon": "align-wide",
-	"description": "A named zone the theme places. It prints empty, the same for every visitor: Flight's script asks the server what it shows and fills it in. A theme restyles it by overriding this block.",
+	"description": "A place on the page where a sponsored message can show. Make zones under Flight > Zones.",
 	"keywords": [ "flight", "zone" ],
 	"supports": {
 		"html": false,
-		"reusable": false,
-		"inserter": false
+		"reusable": false
 	},
 	"blockstudio": {
 		"attributes": [
@@ -17,7 +16,7 @@
 				"id": "zone",
 				"type": "text",
 				"label": "Zone",
-				"description": "The slug of a zone the theme registered.",
+				"description": "The zone's slug, from Flight > Zones.",
 				"default": ""
 			},
 			{

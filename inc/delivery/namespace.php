@@ -64,7 +64,8 @@ function target( string $aims, string $given, string $taxonomy, int $term_id ): 
 
 /**
  * Everything the zone block's template prints, or null when it prints
- * nothing: Flight isn't running, or no such zone is registered.
+ * nothing: Flight isn't running, no such zone is registered, or it is
+ * switched off.
  *
  * @param string $slug  The zone's slug.
  * @param string $given The target the theme passed, or empty.
@@ -72,7 +73,7 @@ function target( string $aims, string $given, string $taxonomy, int $term_id ): 
  */
 function zone( string $slug, string $given ): ?array {
 	$zone = Dependencies\ready() ? Zones\get( $slug ) : null;
-	if ( null === $zone ) {
+	if ( null === $zone || Zones\is_off( $zone ) ) {
 		return null;
 	}
 

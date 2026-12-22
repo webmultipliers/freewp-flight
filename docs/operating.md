@@ -5,8 +5,9 @@ why behind every rule is in the [spec](spec.md). Apart from adding sponsors
 and changing Settings, everything here can also be done by a program, over
 the [abilities](abilities.md).
 
-Before the first booking, your theme needs at least one
-[zone](themes.md), and each zone needs [House cover](#house-cover).
+Before the first booking, your site needs at least one [zone](zones.md), and
+each zone needs [House cover](#house-cover). On a new site, the Overview's
+"Get started" tab makes both.
 
 A flight or a creative that is live, or that already has counts, says so on
 its edit screen. A new message is a new creative, and a new place or order is
@@ -48,8 +49,8 @@ House flight. It covers one zone and one target, never the whole site: an
 Exclusive on the category page header for Hosting says nothing about any
 other category or zone.
 
-- Before booking, open Flight, Zones: "Booked by page" names any Exclusive
-  already booked for each zone and page in the coming months.
+- Before booking, open Flight, Zones and the zone: its months name any
+  Exclusive already booked, page by page.
 - In the flight's Schedule panel, choosing Exclusive with a zone, target and
   dates that another published Exclusive flight already has shows a warning
   at once, before saving.

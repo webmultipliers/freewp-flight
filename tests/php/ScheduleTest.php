@@ -134,7 +134,7 @@ final class ScheduleTest extends TestCase {
 	}
 
 	public function test_zone_and_target_problems(): void {
-		$this->assertStringContainsString( 'not registered', $this->problems( [ 'zone' => 'gone' ] )[0] );
+		$this->assertStringContainsString( 'one of this site', $this->problems( [ 'zone' => 'gone' ] )[0] );
 		$this->assertStringContainsString( 'no longer exists', $this->problems( [ 'target' => '999' ] )[0] );
 		$this->assertStringContainsString( 'can aim at', $this->problems( [ 'target' => '7' ] )[0] );
 		$this->assertStringContainsString( 'can aim at', $this->problems( [ 'zone' => 'footer' ] )[0] );

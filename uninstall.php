@@ -43,7 +43,7 @@ if ( $freewp_flight_db instanceof wpdb ) {
 	}
 }
 
-foreach ( [ 'flight_placement', 'flight_order', 'flight_creative' ] as $freewp_flight_type ) {
+foreach ( [ 'flight_placement', 'flight_order', 'flight_creative', 'flight_spot' ] as $freewp_flight_type ) {
 	$freewp_flight_tried = [];
 	do {
 		$freewp_flight_posts = get_posts(
@@ -65,6 +65,9 @@ foreach ( [ 'flight_placement', 'flight_order', 'flight_creative' ] as $freewp_f
 		}
 	} while ( [] !== $freewp_flight_new );
 }
+
+// The choice to keep zones off a post.
+delete_post_meta_by_key( 'flight_spots_off' );
 
 // The taxonomy isn't registered while Flight isn't loaded; register it
 // bare so its terms can be read and deleted.

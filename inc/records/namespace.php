@@ -9,6 +9,8 @@
  *   its schedule in post meta (inc/fields).
  * - An order is a FLIGHT_ORDER post filed under its sponsor, with its terms
  *   in post meta (inc/orders). A flight links to it by ID.
+ * - A zone made in wp-admin is a FLIGHT_SPOT post, with where it goes in
+ *   post meta (inc/spots). A flight names it by its slug.
  *
  * The record type names are permanent and stored in the database. They say
  * "flight" and never "sponsor" or "ad", because blocker lists match those
@@ -51,6 +53,11 @@ const PLACEMENT = 'flight_placement';
  * The order post type.
  */
 const ORDER = 'flight_order';
+
+/**
+ * The post type of a zone made in wp-admin (inc/spots).
+ */
+const SPOT = 'flight_spot';
 
 /**
  * The capability every record needs: administrators only.
@@ -99,7 +106,7 @@ function post_capabilities(): array {
 }
 
 /**
- * Register the sponsor taxonomy and the three post types.
+ * Register the sponsor taxonomy and the four post types.
  */
 function register(): void {
 	$private = [
@@ -190,6 +197,21 @@ function register(): void {
 			'show_in_rest' => false,
 			'supports'     => [ 'title' ],
 			'taxonomies'   => [ BRAND ],
+		]
+	);
+
+	// Zones made in wp-admin have their own screen (inc/zones/screen).
+	register_post_type(
+		SPOT,
+		[ 'show_ui' => false ] + $private + [
+			'labels'       => [
+				'name'          => __( 'Zones', 'freewp-flight' ),
+				'singular_name' => __( 'Zone', 'freewp-flight' ),
+			],
+			'description'  => __( 'A zone made in wp-admin: its name, its formats and where it goes.', 'freewp-flight' ),
+			'show_in_menu' => false,
+			'show_in_rest' => false,
+			'supports'     => [ 'title' ],
 		]
 	);
 

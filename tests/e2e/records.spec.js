@@ -65,10 +65,10 @@ test.afterAll( () => {
 
 test( 'the Flight menu lists Overview, Sponsors, Orders, Creatives, Flights, Zones, Report and Settings', async ( { browser } ) => {
 	const page = await logIn( browser );
-	await page.goto( '/wp-admin/admin.php?page=flight' );
+	await page.goto( '/wp-admin/admin.php?page=flight&tab=status' );
 	const items = page.locator( '#toplevel_page_flight .wp-submenu a' );
 	await expect( items ).toHaveText( [ 'Overview', 'Sponsors', 'Orders', 'Creatives', 'Flights', 'Zones', 'Report', 'Settings' ] );
-	await expect( page.locator( '[data-flight-status="zones"]' ) ).toContainText( '2 registered' );
+	await expect( page.locator( '[data-flight-status="zones"]' ) ).toContainText( '2 switched on' );
 } );
 
 test( 'a flight entered in its fields is saved exactly as chosen', async ( { browser } ) => {
@@ -141,7 +141,7 @@ test( 'saving the panel keeps a value it no longer offers, and empties only what
 	const page = await logIn( browser );
 	await page.goto( `/wp-admin/post.php?post=${ odd }&action=edit` );
 	await expect( page.locator( '#flight_zone' ) ).toHaveValue( 'retired-zone' );
-	await expect( page.locator( '#flight_zone option:checked' ) ).toContainText( 'not registered by the theme' );
+	await expect( page.locator( '#flight_zone option:checked' ) ).toContainText( 'not one of this site' );
 	await expect( page.locator( '#flight_target' ) ).toHaveValue( '999999' );
 	await expect( page.locator( '#flight_cap' ) ).toHaveAttribute( 'type', 'text' );
 	await expect( page.locator( '#flight_cap' ) ).toHaveValue( 'lots' );

@@ -7,7 +7,7 @@
  * under Schedule\KEYS and Orders\KEYS, so they read with get_post_meta().
  * Nothing is filled in: every field starts empty, what is saved is what was
  * chosen, and an emptied field removes its value. A value the panel can no
- * longer offer (a zone the theme stopped registering, a deleted category)
+ * longer offer (a zone that is gone, a deleted category)
  * stays chosen and is kept, so saving never changes a field nobody touched.
  *
  * A flight's creative is its parent post; a flight names its order in
@@ -383,8 +383,8 @@ function flight_fields(): array {
 			'options'     => zone_options(),
 			'placeholder' => __( 'Choose a zone', 'freewp-flight' ),
 			/* translators: %s: zone slug. */
-			'missing'     => __( '%s (not registered by the theme)', 'freewp-flight' ),
-			'desc'        => __( 'The zones the active theme places.', 'freewp-flight' ),
+			'missing'     => __( '%s (not one of this site\'s zones)', 'freewp-flight' ),
+			'desc'        => __( 'Your zones, made under Flight > Zones or placed by your theme.', 'freewp-flight' ),
 		],
 		[
 			'id'          => Schedule\KEYS['target'],

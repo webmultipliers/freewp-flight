@@ -1,16 +1,19 @@
 <?php
 /**
- * Zones: the named places a theme puts on the site.
+ * Zones: the named places a sponsored message can go.
  *
- * A theme registers its zones on the `freewp_flight_zones` action with
+ * Some are made in wp-admin (Spots). Others come from the theme: a theme registers its zones on the `freewp_flight_zones` action with
  * freewp_flight_register_zone(). Flight fires that action once, on `init`,
  * after the theme has loaded, and keeps the zones for the request. A zone's
- * slug is permanent: flights, totals and Fathom events carry it.
+ * slug is permanent: flights, totals and Fathom events carry it. The theme's
+ * zones come first, so one made in wp-admin never takes over a theme's.
  *
  * @package freewp-flight
  */
 
 namespace Freewp\Flight\Zones;
+
+use Freewp\Flight\Spots;
 
 /**
  * Formats Flight knows: `text` and `image`, named for IAB native ads, and
@@ -20,6 +23,11 @@ namespace Freewp\Flight\Zones;
 const FORMATS = [ 'text', 'image', 'custom' ];
 
 /**
+ * What a zone's slug looks like.
+ */
+const SLUG = '/^[a-z][a-z0-9-]{0,39}$/D';
+
+/**
  * Hook in.
  */
 function bootstrap(): void {
@@ -27,7 +35,8 @@ function bootstrap(): void {
 }
 
 /**
- * Ask the theme for its zones, once per request.
+ * Ask the theme for its zones, once per request, then add the ones made in
+ * wp-admin.
  */
 function collect(): void {
 	if ( did_action( 'freewp_flight_zones' ) ) {
@@ -38,12 +47,33 @@ function collect(): void {
 	 * Register zones here with freewp_flight_register_zone().
 	 */
 	do_action( 'freewp_flight_zones' );
+
+	Spots\register_zones();
+}
+
+/**
+ * Whether a zone is switched off: it is on no page and shows nothing, and
+ * its flights and totals stay. Pure.
+ *
+ * @param zone_array $zone The zone.
+ */
+function is_off( array $zone ): bool {
+	return true === ( $zone['off'] ?? false );
+}
+
+/**
+ * The zones that are switched on, by slug.
+ *
+ * @return array<string, zone_array>
+ */
+function open(): array {
+	return array_filter( all(), static fn ( array $zone ): bool => ! is_off( $zone ) );
 }
 
 /**
  * Every registered zone, by slug, in the order registered.
  *
- * @return array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}>
+ * @return array<string, zone_array>
  */
 function all(): array {
 	return Registry::all();
@@ -53,7 +83,7 @@ function all(): array {
  * One zone, or null when none has that slug.
  *
  * @param string $slug The zone's slug.
- * @return array{label: string, target: string, formats: list<string>, landmark: bool, size: string}|null
+ * @return zone_array|null
  */
 function get( string $slug ): ?array {
 	return Registry::all()[ $slug ] ?? null;
@@ -91,12 +121,12 @@ function register( string $slug, array $args ): array {
  * @param string               $slug  The zone's slug.
  * @param array<string, mixed> $args  What the theme passed.
  * @param string[]             $taken Slugs already registered.
- * @return array{zone: array{label: string, target: string, formats: list<string>, landmark: bool, size: string}, problems: list<string>}
+ * @return array{zone: zone_array, problems: list<string>}
  */
 function check( string $slug, array $args, array $taken ): array {
 	$problems = [];
 
-	if ( 1 !== preg_match( '/^[a-z][a-z0-9-]{0,39}$/', $slug ) ) {
+	if ( 1 !== preg_match( SLUG, $slug ) ) {
 		$problems[] = sprintf( 'Zone slug "%s" must be lowercase letters, numbers and dashes, starting with a letter, at most 40 characters.', $slug );
 	}
 	if ( in_array( $slug, $taken, true ) ) {

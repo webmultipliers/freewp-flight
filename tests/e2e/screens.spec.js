@@ -94,19 +94,28 @@ test( 'the Overview is four tabs: status, live now, coming up and problems', asy
 	await expect( page.locator( `[data-flight-problem="creative-${ loose }"]` ).first() ).toContainText( 'exactly one sponsor' );
 } );
 
-test( 'the Zones screen lists each zone with its cover and the months ahead', async ( { browser } ) => {
+test( 'the Zones screen shows the zones beside one zone, with its cover and the months ahead', async ( { browser } ) => {
 	const page = await logIn( browser );
 	await page.goto( '/wp-admin/admin.php?page=flight-zones' );
-	const footer = page.locator( '[data-flight-zone-row="test-footer"]' );
-	await expect( footer ).toContainText( 'Test footer' );
-	await expect( footer ).toContainText( 'test-footer' );
-	await expect( footer.locator( '[data-cover]' ) ).toHaveText( 'Yes' );
-	// The booked flight counts; the one with no order can't run, so it doesn't.
-	await expect( footer.locator( `[data-month="${ shift( 3 ).slice( 0, 7 ) }"]` ) ).toContainText( '1 paid flight' );
-	await expect( page.locator( '[data-flight-zone-row="test-header"] [data-cover]' ) ).toHaveText( 'None' );
+	await expect( page.locator( '[data-flight-zone-row="test-header"]' ) ).toContainText( 'Set by your theme' );
+	await expect( page.locator( '[data-flight-zone-row="test-header"] .flight-state' ) ).toHaveText( 'Empty' );
 
+	await page.click( '[data-flight-zone-row="test-footer"]' );
+	await expect( page.locator( '#flight-zone-title' ) ).toHaveText( 'Test footer' );
+	await expect( page.locator( '[data-cover]' ) ).toHaveText( 'Yes' );
+	// The booked flight counts; the one with no order can't run, so it doesn't.
+	const month = `[data-month="${ shift( 3 ).slice( 0, 7 ) }"]`;
+	await expect( page.locator( `[data-flight-booked="test-footer"] ${ month }` ) ).toContainText( '1 paid flight' );
 	// The same months for each page with a booking.
-	await expect( page.locator( `[data-flight-booked="test-footer:any"] [data-month="${ shift( 3 ).slice( 0, 7 ) }"]` ) ).toContainText( '1 paid flight' );
+	await expect( page.locator( `[data-flight-booked="test-footer:any"] ${ month }` ) ).toContainText( '1 paid flight' );
+
+	// A theme's zone is changed in the theme.
+	await page.click( '[data-flight-tab="settings"]' );
+	await expect( page.locator( '.flight-panes__detail' ) ).toContainText( 'changed in the theme' );
+	await expect( page.locator( '#flight-zone-form' ) ).toHaveCount( 0 );
+
+	await page.goto( '/wp-admin/admin.php?page=flight-zones&zone=test-header' );
+	await expect( page.locator( '[data-cover]' ) ).toHaveText( 'None' );
 } );
 
 test( 'the Schedule panel warns, before saving, when another Exclusive has the zone, target and days', async ( { browser } ) => {

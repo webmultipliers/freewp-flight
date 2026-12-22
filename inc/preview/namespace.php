@@ -28,6 +28,7 @@ use Freewp\Flight\Counting;
 use Freewp\Flight\Creative;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
+use Freewp\Flight\Spots;
 use Freewp\Flight\Zones;
 use WP_Post;
 use WP_REST_Request;
@@ -311,8 +312,13 @@ function page( int $creative_id ): string {
 
 	foreach ( $aims as $aim ) {
 		$zone = $zones[ $aim['zone'] ] ?? null;
-		if ( null === $zone ) {
+		if ( null === $zone || Zones\is_off( $zone ) ) {
 			continue;
+		}
+		$spot = Spots\all()[ $aim['zone'] ] ?? null;
+		if ( null !== $spot ) {
+			$url = Spots\Insert\page_with( $spot );
+			return '' === $url ? home_url( '/' ) : $url;
 		}
 		$taxonomy = Zones\taxonomy( $zone['target'] );
 		if ( '' === $taxonomy ) {

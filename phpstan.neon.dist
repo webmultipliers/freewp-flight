@@ -14,6 +14,10 @@ parameters:
 		- vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php
 	treatPhpDocTypesAsCertain: false
 	typeAliases:
+		# A registered zone (Zones\Registry). `source` is theme, or site for one made in wp-admin; `off` is switched off.
+		zone_array: 'array{label: string, target: string, formats: list<string>, landmark: bool, size: string, source?: string, off?: bool}'
+		# A zone made in wp-admin, as Spots\from_post() reads it.
+		spot_array: 'array{id: int, slug: string, name: string, on: bool, formats: list<string>, where: string, number: int, pages: list<string>, rule: string, terms: list<int>, min: int}'
 		# A flight as Schedule\from_post() reads it. `order` is the linked order's ID, or 0;
 		# `gate` is why its order stops it showing (Orders\gate()), or ''.
 		flight_array: 'array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string, order: int, gate: string, order_starts: string, order_ends: string}'

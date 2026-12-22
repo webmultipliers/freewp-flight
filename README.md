@@ -30,8 +30,8 @@ next; what a theme or program relies on may still change, and the
 - [Blockstudio](https://blockstudio.dev) 7.7.15 or later, the free, open
   source block framework Flight's blocks are built with. The bundled download
   includes it
-- A theme, or a small plugin of your own, that registers and places
-  [zones](docs/themes.md)
+- Any theme. You make [zones](docs/zones.md) in wp-admin, and a theme can
+  [register its own](docs/themes.md)
 
 ## Install
 
@@ -49,9 +49,9 @@ Flight uses that copy and leaves its own alone.
 1. In wp-admin, open Plugins > Add New > Upload Plugin, upload the zip and
    activate it. The bundled zip is about 15 MB; if your host refuses it, raise
    the upload limit or unpack it into `wp-content/plugins/`.
-2. [Register and place a zone](docs/themes.md) in your theme.
-3. Open Flight in wp-admin. The Overview says what is missing, if anything.
-4. [Book your first sponsor](docs/operating.md).
+2. Open Flight in wp-admin. "Get started" makes your first
+   [zone](docs/zones.md) and puts a message of your own in it, with no code.
+3. [Book your first sponsor](docs/operating.md).
 
 ### Update
 
@@ -78,7 +78,7 @@ same way: they replace each other, and your data stays.
 ## How it fits together
 
 ```
-Sponsor ──> Creative ──> Flight ──> Zone (placed by your theme)
+Sponsor ──> Creative ──> Flight ──> Zone (a place on your site)
    │                       │
    └──────> Order <────────┘
 ```
@@ -91,7 +91,7 @@ Sponsor ──> Creative ──> Flight ──> Zone (placed by your theme)
 - **Flight:** one creative in one zone, between two dates, at a tier
   (Exclusive, then Paid, then House) and a weight, optionally aimed at one
   category.
-- **Zone:** a named place your theme registers and prints.
+- **Zone:** a named place on your site, made in wp-admin or by your theme.
 
 ## What it does
 
@@ -130,6 +130,7 @@ text for your privacy policy is added to Settings > Privacy.
 | Guide | For |
 | --- | --- |
 | [Running Flight](docs/operating.md) | Whoever books sponsors in wp-admin |
+| [Zones](docs/zones.md) | Whoever makes zones in wp-admin |
 | [Zones in your theme](docs/themes.md) | Theme developers |
 | [Hosting and caching](docs/hosting.md) | Whoever runs the site: page caches, CDNs, optimisers, cron, commands |
 | [Abilities](docs/abilities.md) | Programs, the REST API and MCP clients |

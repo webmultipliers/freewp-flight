@@ -115,6 +115,11 @@ jobs:
         run: |
           cp -r "$GITHUB_WORKSPACE/tests/theme/flight-test" "$WP_PATH/wp-content/themes/flight-test"
           wp theme activate flight-test --path="$WP_PATH"
+      # Zones made in wp-admin are checked on a classic theme too; WordPress
+      # brings the block one. Only the bundled zip runs without the test theme.
+      - name: A classic theme
+        if: matrix.package == 'freewp-flight-bundled'
+        run: wp theme install twentytwentyone --version=2.9 --path="$WP_PATH"
       - name: Blockstudio in the theme (as freewp-theme bundles it)
         if: matrix.package == 'freewp-flight'
         run: composer install --working-dir="$WP_PATH/wp-content/themes/flight-test" --no-dev --no-interaction --no-progress --prefer-dist

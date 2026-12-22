@@ -195,7 +195,7 @@ function shut_out( array $flight, array $others ): array {
  *
  * @param flight_array $flight  The flight.
  * @param list<flight_array> $others Every other flight.
- * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones Registered zones by slug.
+ * @param array<string, zone_array> $zones Registered zones by slug.
  * @param array<int, string> $targets Taxonomy of each term a flight may name, by term ID.
  * @return list<string>
  */
@@ -215,9 +215,13 @@ function problems( array $flight, array $others, array $zones, array $targets ):
 		$problems[] = __( 'No zone is chosen.', 'freewp-flight' );
 	} elseif ( ! isset( $zones[ $flight['zone'] ] ) ) {
 		/* translators: %s: zone slug. */
-		$problems[] = sprintf( __( 'Zone "%s" is not registered by the active theme, so it never shows.', 'freewp-flight' ), $flight['zone'] );
+		$problems[] = sprintf( __( 'Zone "%s" isn\'t one of this site\'s zones, so it never shows.', 'freewp-flight' ), $flight['zone'] );
 	} else {
 		$zone = $zones[ $flight['zone'] ];
+		if ( Zones\is_off( $zone ) ) {
+			/* translators: %s: zone name. */
+			$problems[] = sprintf( __( 'Its zone "%s" is switched off, so it doesn\'t show.', 'freewp-flight' ), $zone['label'] );
+		}
 	}
 
 	if ( '' === $flight['target'] ) {

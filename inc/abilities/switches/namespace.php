@@ -25,10 +25,12 @@ const OPTION = 'freewp_flight_abilities';
  * The abilities that can be switched, by name without `freewp-flight/`, and
  * whether each is on before anyone chooses: every one that changes
  * something, so switching one off closes that door whichever way it is
- * reached (writing a flight, a creative or an order, publishing, minting a
+ * reached (writing a zone, a flight, a creative or an order, publishing, minting a
  * preview link, the deploy). Those that only read are always on.
  */
 const SWITCHABLE = [
+	'create-zone'         => true,
+	'update-zone'         => true,
 	'create-flight'       => true,
 	'update-flight'       => true,
 	'publish-flight'      => true,

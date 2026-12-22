@@ -10,11 +10,12 @@ Flight is FreeWP's own sponsorship engine: a WordPress plugin that keeps
 sponsors, creatives, orders and flights, decides on the server what fills each
 zone the theme places, one request at a time, counts served and viewable impressions and clicks
 first-party, and reports on them. No ad network, no outside script, no
-cookies. The theme (`webmultipliers/freewp-theme`) places zones and styles
-them; Flight owns everything else.
+cookies. Zones are made in wp-admin, where Flight places them (`inc/spots/`),
+or registered, placed and styled by a theme (`webmultipliers/freewp-theme`).
 
 - The guides for people who use Flight are in `docs/` (`docs/README.md`
-  lists them): `operating.md` (booking to renewal), `themes.md` (zones),
+  lists them): `operating.md` (booking to renewal), `zones.md` (zones made in
+  wp-admin), `themes.md` (a theme's zones),
   `hosting.md` (caches, cron, commands), `abilities.md` (programs). They are
   written for any site, not for freewp.com. A change to what their readers see
   or do updates them, in the same pull request.
@@ -35,7 +36,7 @@ them; Flight owns everything else.
   `wp flight`.
   Technical names say "flight", never "sponsor" or "ad", because blocker
   lists match those words.
-- `blocks/zone/` is the zone block a theme places, with the script that
+- `blocks/zone/` is the zone block, with the script that
   fills it, its open addresses (`rpc.php`: decide, count, read) and the hourly
   jobs (`cron.php`) that rebuild the candidate list and delete used tokens.
 - `blocks/` holds Flight's format blocks (Blockstudio folders, names
@@ -69,15 +70,19 @@ them; Flight owns everything else.
 | Change the tokens decisions carry, or how a showing counts only once | `inc/tokens/namespace.php` (`make()` and `open()` are pure; `spend()` settles a repeat in one statement) | `tests/php/TokensTest.php`, `tests/e2e/counting.spec.js` |
 | Change when a zone is asked about, filled, asked about again or closed | `blocks/zone/zone.view.js` | `tests/js/ask.test.mjs` (`npm run test:unit`), `tests/e2e/delivery.spec.js` |
 | Change the inspector or the explain-decision ability | `inc/inspector/namespace.php` (the admin bar switch, the administrators-only address; it decides with `Decisions\zone()`), `assets/inspector.js` and `assets/inspector.css` (it only prints the reasons the server gives), `inc/abilities/decisions/namespace.php` | `tests/e2e/inspector.spec.js`. It never gives out a token, nothing is counted or announced while it is on, and visitors never get it |
+| Change zones made in wp-admin: their fields, problems or slugs | `inc/spots/namespace.php` (`matches()`, `problems()`, `changes()`, `new_slug()`, `page_kinds()` are pure; a spot is registered as a zone after the theme's, so everything else treats both alike), `inc/zones/screen/form/namespace.php` (the form), `inc/abilities/zones/` | `tests/php/SpotsTest.php`, `tests/e2e/zones.spec.js`, `docs/zones.md` |
+| Change where Flight puts a zone in a page | `inc/spots/insert/namespace.php` (the hooks; it holds output only when a zone needs it), `inc/spots/html/namespace.php` (`place()` is pure; zones go only between top-level elements, by byte offsets from `WP_HTML_Tag_Processor`) | `tests/e2e/zones.spec.js` on Twenty Twenty-Five and Twenty Twenty-One |
+| Change the zone blocks in the editor, or the switch that keeps zones off a post | `inc/spots/editor/namespace.php`, `assets/spots-panel.js` | `tests/e2e/zones.spec.js` |
+| Change the first run (the Overview's Get started tab) | `inc/start/namespace.php` (it saves through the abilities' own functions) | the first run test in `tests/e2e/zones.spec.js` |
 | Change what a zone prints into the page | `blocks/zone/index.php`, `inc/delivery/namespace.php` | the spec's appendix, part 2: the `data-flight-*` hooks are the contract with the theme |
 | Change the Flights, Creatives, Orders or Sponsors lists, or the notes above an edit screen (`in_use()`) | `inc/lists/namespace.php` | `tests/e2e/records.spec.js` |
 | Change how a theme registers zones, or what its own zone style reads (`freewp_flight_zone()`, `freewp_flight_label()`) | `inc/zones/namespace.php`, `inc/functions.php` | the spec's appendix; it is the contract with the theme |
-| Change what is counted, what is refused, or the counting switch | `inc/counting/namespace.php` (`read()` and `verdict()` are pure), `blocks/zone/rpc.php` (the open `count` function), `kindsFor()` in `blocks/zone/zone.view.js` | `tests/php/CountingTest.php`, `tests/js/count.test.mjs`, `tests/e2e/counting.spec.js` (runs only on a production site); the spec's Counting and reporting |
-| Add or change an ability (what a program, the MCP connector or REST can do) | `inc/abilities/namespace.php` (registration and the helpers every record shares: find, list, save as a draft, change, publish), then the area's own folder: `creatives/`, `flights/`, `orders/`, `report/`, `previews/`, `decisions/`, `changes/` or `trash/` (each `changes()` is pure); `switches/` holds the ones Settings switches on or off (`SWITCHABLE`, `is_on()`) | `tests/php/AbilitiesTest.php`, `tests/e2e/abilities.spec.js`, `tests/e2e/trash.spec.js`; the spec's Abilities, for MCP. Ability names are permanent |
-| Change the Report screen, the CSV for a sponsor or the order report | `inc/report/namespace.php` (delivery: `dates()`, `with_rates()`, `off_hours()` are pure), `inc/report/orders/namespace.php` (money: `figures()`, `kind_totals()`, `sell_through()` are pure), `inc/report/screen/namespace.php` (the tab bar, the Delivery tab and the CSV: `csv_rows()` is pure), `inc/report/screen/orders/namespace.php` (the Orders and Sell-through tabs) | `tests/php/ReportTest.php`, `tests/e2e/report.spec.js`; the spec's Reporting and Order reporting. A sponsor's CSV never holds a flight, tier, weight or money |
+| Change what is counted, what is refused, or the counting switch | `inc/counting/namespace.php` (`read()` and `verdict()` are pure), `blocks/zone/rpc.php` (the open `count` function), `kindsFor()` in `blocks/zone/zone.view.js` | `tests/php/CountingTest.php`, `tests/js/count.test.mjs`, `tests/e2e/counting.spec.js` (runs only on a production site); the spec's Counting |
+| Add or change an ability (what a program, the MCP connector or REST can do) | `inc/abilities/namespace.php` (registration and the helpers every record shares: find, list, save as a draft, change, publish), then the area's own folder: `zones/`, `creatives/`, `flights/`, `orders/`, `report/`, `previews/`, `decisions/`, `changes/` or `trash/` (each `changes()` is pure); `switches/` holds the ones Settings switches on or off (`SWITCHABLE`, `is_on()`) | `tests/php/AbilitiesTest.php`, `tests/e2e/abilities.spec.js`, `tests/e2e/trash.spec.js`; the spec's Abilities. Ability names are permanent |
+| Change the Report screen, the CSV for a sponsor or the order report | `inc/report/namespace.php` (delivery: `dates()`, `with_rates()`, `off_hours()` are pure), `inc/report/orders/namespace.php` (money: `figures()`, `kind_totals()`, `sell_through()` are pure), `inc/report/screen/namespace.php` (the tab bar, the Delivery tab and the CSV: `csv_rows()` is pure), `inc/report/screen/orders/namespace.php` (the Orders and Sell-through tabs) | `tests/php/ReportTest.php`, `tests/e2e/report.spec.js`; the spec's Reports. A sponsor's CSV never holds a flight, tier, weight or money |
 | Change the Overview (status, live now, coming up, problems) | `inc/admin/overview/namespace.php` (`live()`, `uncovered()`, `coming()`, `ending()` are pure; `tab_bar()` and `current_tab()` draw WordPress's tabs for every Flight screen) | `tests/php/ScreensTest.php`, `tests/e2e/screens.spec.js` |
-| Change the Zones screen | `inc/zones/screen/namespace.php` (`months()` and `by_target()` are pure) | `tests/php/ScreensTest.php`, `tests/e2e/screens.spec.js` |
-| Change sponsor previews (the link, what it shows, how long it works) | `inc/preview/namespace.php` (`parse()`, `matches()`, `days()`, `answer()` are pure; `receive()` answers the zone block's open `read` function in `blocks/zone/rpc.php`), `previewToken()` and `previewCase()` in `blocks/zone/zone.view.js`, `assets/preview-panel.js` (the editor panel, which runs the preview abilities) | `tests/php/PreviewTest.php`, `tests/js/preview.test.mjs`, `tests/e2e/preview.spec.js`; the spec's Sponsor previews. Nothing in a preview is counted or announced |
+| Change the Zones screen | `inc/zones/screen/namespace.php` (`months()` and `by_target()` are pure), `assets/zones.css`, `assets/zones.js` (the panes take the window's room, so the page never scrolls on a laptop) | `tests/php/ScreensTest.php`, `tests/e2e/screens.spec.js` |
+| Change sponsor previews (the link, what it shows, how long it works) | `inc/preview/namespace.php` (`parse()`, `matches()`, `days()`, `answer()` are pure; `receive()` answers the zone block's open `read` function in `blocks/zone/rpc.php`), `previewToken()` and `previewCase()` in `blocks/zone/zone.view.js`, `assets/preview-panel.js` (the editor panel, which runs the preview abilities) | `tests/php/PreviewTest.php`, `tests/js/preview.test.mjs`, `tests/e2e/preview.spec.js`; the spec's Previews and the inspector. Nothing in a preview is counted or announced |
 | Change Settings, or what deleting Flight removes | `inc/settings/namespace.php` (`clean()` is pure), `uninstall.php` | `tests/php/ScreensTest.php`, `tests/e2e/screens.spec.js` |
 | Change the status line (wp-admin and `wp flight status`) | `inc/status/namespace.php` (`items()`, `refused_item()` are pure) | `tests/php/StatusTest.php`; a warning the Overview should list goes in its `problems()` key list |
 | Change what Flight needs, or how the bundled Blockstudio loads | `inc/dependencies/namespace.php` | the versions in `.github/workflows/ci.yml`, `tests/theme/flight-test/composer.json` and `bundled/composer.json` |
@@ -109,16 +114,16 @@ them; Flight owns everything else.
 8. One version everywhere: the plugin header, `Freewp\Flight\VERSION` and
    the top entry of `CHANGELOG.md`. The check fails when they differ.
 9. Names stored in the database never change: post types
-   `flight_creative` (creatives), `flight_placement` (flights) and
-   `flight_order` (orders), taxonomy `flight_brand` (sponsors), the tables
+   `flight_creative` (creatives), `flight_placement` (flights),
+   `flight_order` (orders) and `flight_spot` (zones made in wp-admin), taxonomy `flight_brand` (sponsors), the tables
    `flight_totals`, `flight_filtered` and `flight_used` and their columns, the options
    `freewp_flight_counting`, `freewp_flight_counting_history`,
    `freewp_flight_ceiling`, `freewp_flight_label`, `freewp_flight_showings_since`,
    `freewp_flight_preview_days`, `freewp_flight_remove_data` and
    `freewp_flight_abilities`, the meta
-   keys in `Schedule\KEYS`, `Orders\KEYS`, `Orders\LINK`,
+   keys in `Schedule\KEYS`, `Spots\KEYS`, `Spots\Editor\OFF`, `Orders\KEYS`, `Orders\LINK`,
    `Fields\WEBSITE`, `Creative\HTML`, `Changes\LOG`, `Changes\STATUS_LOG`, `Preview\HASH` and `Preview\EXPIRES`, the values in `Orders\KINDS`, `STATES` and
-   `PAYMENTS`, zone slugs, and ability names (whatever calls them breaks
+   `PAYMENTS`, `Spots\WHERE` and `RULES`, the shortcode `freewp_flight_zone`, zone slugs, and ability names (whatever calls them breaks
    silently).
 10. Problems are warnings, never blocks: no field is required in a way that
     stops a save. `Schedule\problems()` names what is wrong.
@@ -156,7 +161,7 @@ disagree, VIP wins and `phpcs.xml.dist` says so.
   and print.
 - Types on every parameter and return; array shapes in docblocks.
 - Escape at the `echo`; sanitise input where it arrives.
-- No direct SQL except Flight's own tables, totals and used tokens (spec, How Flight is
+- No direct SQL except Flight's own tables, totals and used tokens (spec, How it is
   built), and `inc/locks/`, the one place that writes WordPress's options
   table itself: a lock or a mark several requests write at once goes through
   it, never through `add_option()` or `update_option()`. Options Flight stores are not autoloaded unless every request
@@ -178,7 +183,7 @@ retries. A step must be safe to run twice.
 ## Working rules
 
 1. Branch from `main`, one concern per pull request, following the spec's
-   build plan. Merges to `main` deploy to freewp.com, so every merge must be
+   releases. Merges to `main` deploy to freewp.com, so every merge must be
    safe to ship on its own.
 2. A change that ships code bumps the version in the three places together
    (rule 8) with a new `## x.y.z` entry at the top of `CHANGELOG.md`: what
