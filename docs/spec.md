@@ -2,7 +2,7 @@
 What Flight does and why, in full. It was written to build Flight for
 freewp.com, so it names FreeWP's own zones, theme and plans; the guides in
 this folder are the way in for any other site. To change what it says, open an
-issue first. (Maintainer: this is a copy of a Claude Doc, rev 453,
+issue first. (Maintainer: this is a copy of a Claude Doc, rev 457,
 https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; change both together.)
 -->
 
@@ -19,7 +19,7 @@ A page only knows that a zone is there, so every visitor still gets the same cac
 - **Flight (the plugin) owns:** the records, the rules, the decisions, the zone block and its script, the counting, sponsor previews, the inspector, the admin area, the abilities and the report.
 - **The theme owns:** where zones sit, how a sponsored message looks, and what the site says about sponsorship.
 - **Status:** built and running on freewp.com, released in small versions. Every decision is made except the founding categories and price, which don’t affect the build.
-- **Open source.** Flight is GPL-2.0-or-later and published as GitHub release zips, which a site installs and updates by hand: Flight has no updater of its own. Each release has two: freewp-flight.zip, and freewp-flight-bundled.zip, the same Flight with Blockstudio inside. Any theme can register and place zones; freewp-theme is the first.
+- **Open source.** Flight is GPL-2.0-or-later and published as GitHub release zips. A site installs one by hand, and WordPress then offers it each new release. Each release has two: freewp-flight.zip, and freewp-flight-bundled.zip, the same Flight with Blockstudio inside. Any theme can register and place zones; freewp-theme is the first.
 
 ### Principles
 
@@ -436,7 +436,7 @@ Checked against Blockstudio 7.7.15’s docs and source.
 ### Deploys and upgrades
 
 - **Merges to `main` deploy to the site automatically,** and each release is also cut as a tagged version. A merge reaches sponsors at once, so every merge must be safe to ship.
-- **Other sites update by hand.** They upload each new release zip; WordPress replaces the old version and the upgrade steps run on the next wp-admin visit or `wp flight deploy`. The plugin header’s Update URI keeps WordPress from offering a WordPress.org plugin of the same name in Flight’s place. Flight has no updater of its own.
+- **Other sites update from the Plugins screen.** Flight carries Plugin Update Checker, the library Blockstudio uses, which reads a small file attached to the latest GitHub release and hands it to WordPress. Each of the two zips has its own file, so a site keeps the one it installed. The upgrade steps run on the next wp-admin visit or `wp flight deploy`. A copy deployed from the repository has no library and is never offered an update. The plugin header’s Update URI keeps WordPress from offering a WordPress.org plugin of the same name in Flight’s place.
 - **Every pull request lists the plain `wp` commands to run after it deploys.** Flight provides one command that runs any upgrade steps and rebuilds the candidate list.
 - **Upgrades never rely on activation,** which a deploy doesn’t trigger. Flight stores its data version and runs upgrade steps once, from that command or an administrator’s wp-admin visit, never on a visitor’s request.
 - **Table changes only add.** No column is renamed or removed, so the previous version still runs after a rollback.

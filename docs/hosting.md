@@ -74,6 +74,18 @@ wp flight counting off  # stop counting on production (on starts it again)
 deploying files should run it after each deploy. Without WP-CLI, an
 administrator's next wp-admin visit runs the same upgrade steps.
 
+## Updates
+
+A site that installed a release zip asks GitHub twice a day, from WordPress's
+cron, whether there is a newer release, and again when an administrator opens
+the Plugins or Updates screen. It reads one public file; GitHub sees your
+server's address and what WordPress sends with every request it makes (its
+version and your site's address). No visitor's request ever does this, and
+nothing about visitors is sent. The server must be able to reach `github.com`.
+
+A site that deploys Flight from the repository, or keeps it as a Git checkout,
+is never offered an update: its deploys bring it.
+
 ## Which Blockstudio runs
 
 Flight needs one copy of [Blockstudio](https://blockstudio.dev), and the
