@@ -61,6 +61,7 @@ them; Flight owns everything else.
 | Change a flight's state or problems | `inc/schedule/namespace.php` (pure: what its own record and its order say), `Candidates\standing()` (pure: adds its creative and its goal). Every screen, the status line and the abilities read `Candidates\review()`, never `Schedule\state()` or `problems()` | `tests/php/ScheduleTest.php`, `tests/php/CandidatesTest.php` |
 | Change an order's fields, problems, or what a flight needs from its order | `inc/orders/namespace.php` (`gate()` and `problems()` are pure; `KEYS` names the meta keys), `inc/fields/namespace.php` (the Order panel) | `tests/php/OrdersTest.php`, `tests/e2e/orders.spec.js`; the spec's Orders section |
 | Change which flights are candidates, or when the list is rebuilt | `inc/candidates/namespace.php` (`window()`, `verdict()`, `reached()`, `entries()` and `content()` are pure; `fresh()` reads the winner again from its own records) | `tests/php/CandidatesTest.php`, `tests/e2e/delivery.spec.js`; the spec's The decision |
+| Change how a lock is taken or a mark is left (the upgrade, the candidate list) | `inc/locks/namespace.php` | `tests/e2e/foundation.spec.js` races ten processes for one lock; `tests/php/LocksTest.php` |
 | Change the deciding rules | `inc/engine/namespace.php` (`out_by()`, `explain()`, `pick()` and `decide()`: pure, and the only copy) | `tests/fixtures/explain.json` (one case for each rule: change it with them), `tests/php/EngineTest.php`; a new reason needs its words in `assets/inspector.js` |
 | Change what the decision address takes or answers | `inc/decisions/namespace.php` (`read()` and `until()` are pure), `blocks/zone/rpc.php`, `decide()` and `put()` in `blocks/zone/zone.view.js` | `tests/php/DecisionsTest.php`, `tests/e2e/delivery.spec.js`; the spec's appendix, part 3 |
 | Change the tokens decisions carry, or how a showing counts only once | `inc/tokens/namespace.php` (`make()` and `open()` are pure; `spend()` settles a repeat in one statement) | `tests/php/TokensTest.php`, `tests/e2e/counting.spec.js` |
@@ -153,7 +154,9 @@ disagree, VIP wins and `phpcs.xml.dist` says so.
 - Types on every parameter and return; array shapes in docblocks.
 - Escape at the `echo`; sanitise input where it arrives.
 - No direct SQL except Flight's own tables, totals and used tokens (spec, How Flight is
-  built). Options Flight stores are not autoloaded unless every request
+  built), and `inc/locks/`, the one place that writes WordPress's options
+  table itself: a lock or a mark several requests write at once goes through
+  it, never through `add_option()` or `update_option()`. Options Flight stores are not autoloaded unless every request
   needs them.
 - No filesystem writes. No remote requests on the front end.
 - A wp-admin screen with several parts uses WordPress's tab bar

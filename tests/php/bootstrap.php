@@ -31,6 +31,7 @@ require_once $freewp_flight_root . '/inc/tokens/namespace.php';
 require_once $freewp_flight_root . '/inc/decisions/namespace.php';
 require_once $freewp_flight_root . '/inc/delivery/namespace.php';
 require_once $freewp_flight_root . '/inc/counting/namespace.php';
+require_once $freewp_flight_root . '/inc/locks/namespace.php';
 require_once $freewp_flight_root . '/inc/preview/namespace.php';
 require_once $freewp_flight_root . '/inc/inspector/namespace.php';
 require_once $freewp_flight_root . '/inc/fields/namespace.php';

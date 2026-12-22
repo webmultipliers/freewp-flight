@@ -1,5 +1,9 @@
 // 0.1.0: Flight installs, says whether it can run, upgrades its data from
 // the post-deploy command, and changes nothing a visitor sees.
+const { exec } = require( 'node:child_process' );
+const fs = require( 'node:fs' );
+const os = require( 'node:os' );
+const path = require( 'node:path' );
 const { test, expect } = require( '@playwright/test' );
 const { wp, logIn, closeAdmins, ask } = require( './helpers' );
 
@@ -32,6 +36,35 @@ test( 'the post-deploy command fails while another upgrade holds the lock, and a
 			wp( 'option delete freewp_flight_upgrade_lock' );
 		} catch {}
 		wp( 'flight deploy' );
+	}
+} );
+
+test( 'ten processes ask for one lock at the same moment and one gets it, free or left by a dead holder', async () => {
+	test.setTimeout( 90000 );
+	const file = path.join( os.tmpdir(), `flight-e2e-lock-${ process.pid }.php` );
+	// Each has WordPress loaded and the option read before the moment comes.
+	fs.writeFileSync( file, `<?php
+get_option( 'freewp_flight_e2e_lock' );
+while ( microtime( true ) < (float) $args[0] ) {
+	usleep( 200 );
+}
+echo '' === Freewp\\Flight\\Locks\\take( 'freewp_flight_e2e_lock', 300 ) ? 'refused' : 'taken';
+` );
+	const race = async () => {
+		const at = Date.now() / 1000 + 8;
+		const said = await Promise.all( Array.from( { length: 10 }, () => new Promise( ( resolve, reject ) => {
+			exec( `${ process.env.WP_CLI || 'wp' } eval-file ${ file } ${ at }`, ( error, stdout ) => error ? reject( error ) : resolve( stdout.trim() ) );
+		} ) ) );
+		return said.filter( ( word ) => 'taken' === word ).length;
+	};
+	try {
+		expect( await race(), 'free' ).toBe( 1 );
+		expect( await race(), 'held' ).toBe( 0 );
+		wp( `option update freewp_flight_e2e_lock "someone-else|${ Math.floor( Date.now() / 1000 ) - 3600 }"` );
+		expect( await race(), 'left by a dead holder' ).toBe( 1 );
+	} finally {
+		wp( 'option delete freewp_flight_e2e_lock' );
+		fs.unlinkSync( file );
 	}
 } );
 
