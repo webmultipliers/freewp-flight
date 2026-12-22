@@ -2,7 +2,7 @@
 What Flight does and why, in full. It was written to build Flight for
 freewp.com, so it names FreeWP's own zones, theme and plans; the guides in
 this folder are the way in for any other site. To change what it says, open an
-issue first. (Maintainer: this is a copy of a Claude Doc, rev 471,
+issue first. (Maintainer: this is a copy of a Claude Doc, rev 457,
 https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; change both together.)
 -->
 
@@ -24,7 +24,7 @@ A page only knows that a zone is there, so every visitor still gets the same cac
 ### Principles
 
 - **No sponsored or pinned offer rows.** Sponsors appear only in their own zones, so the order of a list never changes.
-- **A sponsor and a creative are different things.** One is the organization, the other is what is shown. A flight places a creative in a zone under rules. A sponsorship is a share of a place for a term, not a number of views, so a site with no traffic can sell, book and record one. A goal of impressions is optional, and views are supporting numbers.
+- **A sponsor and a creative are different things.** One is the organization, the other is what is shown. A flight places a creative in a zone under rules.
 - **We build our own engine,** with impressions and the advanced features. What this document describes is built, except what Later names.
 - **It is driven by our own JavaScript.** The cached page only knows there is a zone.
 - **Blocks are for the creative; meta box fields are for what is managed.** A creative is block editor content. A flight’s schedule and a sponsor’s details are fields, never block fields.
@@ -220,7 +220,6 @@ Sources: Google Ad Manager’s [custom native ad formats](https://support.google
 - **The token** names the flight, creative, zone, target and moment of the decision, with a random number, signed with a secret of the site. It is what counting messages carry, and what proves to the next request what a page already shows. It says nothing about the reader and is kept only in the page’s memory.
 - **A page left open** asks again after five minutes, or the second a flight on it ends when that is sooner, and only while its tab is in view. The server answers for each zone: keep what is there while its flight may still show, replace it, or close the zone. A higher tier that has come up since doesn’t push out what is showing.
 - **When the answer doesn’t come,** within three seconds, or can’t be read, the zones asked about close and aren’t asked about again on that page view. A zone already filled keeps what it shows.
-- **A zone nothing can show in** gets a token of its own, naming only the zone and the target, and only while counting is on. The script hands it back once, so an unsold zone’s readers are known (Checking availability). Deciding still writes nothing.
 - **A page the browser only prepares** (prerendering) decides nothing until the reader opens it. A zone the page hides (one for another screen size) is decided, and counted, only once it shows.
 
 ### The zone in the page
@@ -278,7 +277,6 @@ The browser’s name isn’t used, because it isn’t reliably there behind the 
 - **Used tokens** are remembered in a second table, only as a hash with the time and which kinds counted, and deleted after 25 hours by an hourly job.
 - **The day** is the site-time day in which the server received the message. Changing the site time zone doesn’t rewrite past rows.
 - **Each row records the sponsor, creative, target and order as they were** at the first count of that day, so a report still reads true after a flight is edited or removed.
-- **Empty zones** are counted in a table of their own, by day, zone and target. They are never in a report, a CSV or a sponsor’s numbers, and a refused one isn’t in the filtered counts.
 - **Filtered counts** are kept by day and reason, with the flight added only when the message named a real one. A refusal never creates a row from a value the sender made up.
 - **No visitor is identified,** nothing is stored about a person, and no cookie is set.
 - **Counting runs only in production.** On staging and local copies the inspector still works, nothing is counted, no Fathom event fires, and the status line says counting is off.
@@ -300,17 +298,6 @@ Flights and zones report delivery; orders report money. Every figure is worked o
 - **House value.** Valued House campaigns are separate orders per zone and category; the evergreen Any House flight stays unvalued. A House vCPM is always labelled “Implied vCPM at assigned value”, so it is never read as a market rate.
 - **Category sell-through** compares paid delivery with valued House delivery in each category, to inform pricing.
 - **Internal only.** Amounts, rates and assigned values never appear in a CSV meant for a sponsor. Financial exports stay in wp-admin.
-
-### Checking availability
-
-Before promising a sponsor anything, you enter a zone, a page, dates, a tier and a weight, and Flight says what share such a flight would get. A sponsorship is a share of what a zone shows for a term, not a number of views, so the share leads and needs no traffic. Nothing is saved or booked.
-
-- **What it answers:** the flight’s share and the sponsors it would share with; every Paid or Exclusive flight booked on those days, with its sponsor and its share before and after; conflicts (an Exclusive already booked, a flight that could never show); and drafts, apart, as not booked. When there is enough history, a supporting estimate of viewable impressions, with a typical day.
-- **A typical day** is the median of the last 28 full days, whoever was showing, so one busy day can’t raise it. Readers who found the zone empty count too, at the zone’s usual viewable rate. Days when counting was off are left out.
-- **Every day is walked** with the flights booked on it, and the share comes from the same code that decides for visitors. A flight with a goal gives its share back once the goal would be used up.
-- **Booked** means published, with an order that allows it. A creative that isn’t ready yet doesn’t free the days.
-- **The views are an estimate from past traffic, not a promise,** and says so. With fewer than 7 counted days there is no estimate of views, and the share still stands.
-- **Where:** the Check availability tab on the Zones screen, and `freewp-flight/check-availability`. Both print the same answer, and both are internal, because they name other sponsors.
 
 ## Sponsor previews
 
@@ -348,7 +335,7 @@ Everything sits under one top-level **Flight** menu, not scattered across the de
 | Creatives | What is shown |
 | Sponsors | The organizations |
 | Orders | The commercial agreements |
-| Zones | Every registered zone: its label, what it aims at, the formats it has a style for, its live flights, its House cover, its inventory (viewable impressions over the last 30 days for each target, counted from House messages too), what is unsold in the coming months, and the same months for each page with a booking (Exclusive named). A second tab checks availability |
+| Zones | Every registered zone: its label, what it aims at, the formats it has a style for, its live flights, its House cover, its inventory (viewable impressions over the last 30 days for each target, counted from House messages too), what is unsold in the coming months, and the same months for each page with a booking (Exclusive named) |
 | Report | Totals and the CSV |
 | Settings | The label’s wording, the counting switch, the daily counting ceiling, preview link lifetime, which abilities are switched on, and whether removing Flight removes its data |
 
@@ -375,7 +362,6 @@ Flight registers its actions with WordPress’s [Abilities API](https://develope
 | `freewp-flight/explain-decision` | For a zone, target and time: the same explanation the inspector shows | Read | Yes |
 | `freewp-flight/get-status` | The candidate list’s health and every open problem; `freewp-flight/deploy` runs what `wp flight deploy` runs (upgrade, candidate list rebuild) and returns the same | Read | Yes |
 | `freewp-flight/get-report` | Totals by sponsor, creative, zone, page or day for a range of days, with the filtered counts and when counting was off; with `orders`, the internal order report too (each order’s figures, the three totals, category sell-through); freewp-flight/get-change-log returns a flight’s change log, or an order’s status log and change log, newest first | Read | Yes |
-| `freewp-flight/check-availability` | What a flight would get before it is booked: its share, who is booked, what stands in the way and an estimate of views | Read | Yes |
 | `freewp-flight/create-creative`, `freewp-flight/update-creative` | Write a creative as block content, saved as a draft; freewp-flight/publish-creative publishes it so its flights can show | Write | Yes, and can be switched off |
 | `freewp-flight/create-flight`, `freewp-flight/update-flight` | Schedule a flight, saved as a draft | Write | Yes, and can be switched off |
 | `freewp-flight/create-preview-link`, `freewp-flight/revoke-preview-link` | Preview links | Write | Yes, and can be switched off |
@@ -441,7 +427,7 @@ Checked against Blockstudio 7.7.15’s docs and source.
 | Lists in wp-admin | WordPress’s own list screens under one Flight menu, with a sortable column for every key field | DataViews where a screen clearly gains from it |
 | Zone block | `freewp-flight/zone`, with its script beside it | Blockstudio adds a block’s assets only to pages that render it |
 | Decision, counting and preview addresses | Blockstudio `rpc.php`, three open functions: `decide`, which answers what each zone shows, `count`, which takes a token and what happened, and `read`, which answers a preview link | Open functions need no token, so a beacon works from a cached page. The script posts straight to the address and never uses Blockstudio’s own helper, which a browser can drop when a click leaves the page. Blockstudio adds a very small inline script to every page once any block has such a function |
-| Totals, empty zones and used tokens | Flight’s own tables, one atomic statement per count | Flight talks to the database directly only here and for its locks |
+| Totals and used tokens | Flight’s own tables, one atomic statement per count | Flight talks to the database directly only here and for its locks |
 | Candidate list | One stored value that isn’t autoloaded and has no address. No file is written anywhere | Rebuilt whole; the winner of every decision is read again from its own records |
 | Scheduled jobs | Blockstudio `cron.php`: hourly rebuild of the candidate list, hourly tidy-up of used tokens | Switching Flight off unschedules its own jobs by name. Blockstudio’s own clean-up runs only when Blockstudio is switched off and would take the theme’s jobs too |
 | Abilities | WordPress’s Abilities API |  |
@@ -458,14 +444,14 @@ Checked against Blockstudio 7.7.15’s docs and source.
 
 ### What is kept, and removal
 
-- **Kept until you delete them:** the records, their revisions and change logs, the totals table, the counts of empty zones, the filtered counts, the counting switch history and the settings.
+- **Kept until you delete them:** the records, their revisions and change logs, the totals table, the filtered counts, the counting switch history and the settings.
 - **Kept for about a day:** the hashes of used tokens. **For minutes, in the object cache only, when there is one:** repeat markers.
 - **Switching Flight off** leaves the site working and the data in place.
 - **Removing Flight** deletes its data only if you chose that in Settings: the table, the records, the sponsor terms, the settings and its scheduled jobs, and nothing of the theme’s.
 
 ### Privacy
 
-Nothing personal is collected and nothing is stored on a reader’s device, so no consent banner change is expected. The privacy policy in iubenda should gain a line: sponsored messages, and places left empty, are counted in total, the counting requests appear in ordinary server logs, Fathom records sponsor clicks by name, and daily totals are kept until deleted. If an object cache is added, a shortened network address is also used for a few minutes to limit repeats and is never stored.
+Nothing personal is collected and nothing is stored on a reader’s device, so no consent banner change is expected. The privacy policy in iubenda should gain a line: sponsored messages are counted in total, the counting requests appear in ordinary server logs, Fathom records sponsor clicks by name, and daily totals are kept until deleted. If an object cache is added, a shortened network address is also used for a few minutes to limit repeats and is never stored.
 
 Other properties: translatable from day one; no build step; the repository gets this spec, a changelog and an `AGENTS.md` with the first commit.
 
@@ -493,7 +479,7 @@ Flight is held to WordPress VIP’s platform rules and Human Made’s (Altis) en
 | Cached pages are the same for everyone; never vary on person, device or address | Already the core of the design |
 | No PHP sessions and no cookies for visitors | None are used |
 | Custom tables: site prefix, created by an upgrade routine, indexes matched to the queries, prepared statements, cached reads | The tables are made by an upgrade routine; the totals have one unique key on day, flight, zone and target shown and an index by flight for goals; report queries are cached |
-| Direct database access is flagged for review | Three areas do it, with each ignore naming the rule and the reason: totals and empty zones, used tokens, and the locks and marks several requests write at once, which WordPress’s own option functions can’t keep to one holder |
+| Direct database access is flagged for review | Three areas do it, with each ignore naming the rule and the reason: totals, used tokens, and the locks and marks several requests write at once, which WordPress’s own option functions can’t keep to one holder |
 | Queries are bounded, skip counts they don’t need, and never filter front-end lists by a field’s value | Flight looks for flights only when a record is saved or on a schedule. A decision reads one stored list and the winner by its ID, and never searches |
 | Stored values aren’t autoloaded unless every page needs them | The candidate list and settings are not autoloaded |
 | Requests end within 60 seconds; longer work goes to scheduled jobs | List rebuilds and tidy-ups are small scheduled jobs; the CSV is streamed and capped |
@@ -503,7 +489,7 @@ Flight is held to WordPress VIP’s platform rules and Human Made’s (Altis) en
 | Never put HTML into the page as a string from JavaScript | Standard formats are filled in as text only. The one stated exception, with its own tests, is a custom creative: HTML that Flight itself prepared and cleaned on the server. The script never joins strings into the page; it parses the creative inertly, keeps only allowed tags and attributes, and then places it |
 | Use WordPress’s time zone, never change PHP’s | All date work goes through WordPress’s own time zone |
 | No remote requests on the front end | Flight makes none at all |
-| Sending mail is flagged for review | Flight sends no mail |
+| Sending mail is flagged for review | Only the later renewal email, sent from a scheduled job |
 
 ### How it is enforced
 
@@ -571,6 +557,7 @@ Built after the plan above, when a sponsor needs one of them.
 - **Sponsor accounts:** a user account for a sponsor with read access to the numbers of one or more sponsors.
 - **Competitor separation:** two sponsors marked as competitors never share a page, as Google’s exclusion labels do.
 - **Time in view, and days and hours** on a flight.
+- **A renewal email** to you before a flight ends.
 - **Frequency caps:** the field is stored on every flight from the start and stays unenforced. Enforcing it beyond one page view needs storage on the reader’s device, which needs consent, so it waits for that decision.
 - **Batching counts through an object cache,** if volume ever asks for it.
 - **Impressions and clicks in the Flights and Sponsors lists,** a link from the Zones screen to a page with each zone, and a browser check with a common ad blocker.
@@ -676,7 +663,7 @@ and is answered, never cached:
 ```
 
 - **In the question,** `target` is a term’s number or `"any"`. `token` is what a zone already shows, when it is asked about again. `shown` holds the tokens of what the page’s other zones show, up to 60.
-- **In the answer,** the zones are in the order asked. `{"keep": true}` leaves a zone as it is, `{"keep": false}` with no flight closes it (its `token`, when it has one, is only for counting that it stayed empty), and `{"keep": false}` with a flight fills it. `count` is the counting switch: when it is false the script fills zones and sends nothing. `again` is how many seconds to leave what is shown before asking again, 300 at most. `{"ok": false}` closes the zones.
+- **In the answer,** the zones are in the order asked. `{"keep": true}` leaves a zone as it is, `{"keep": false}` alone closes it, and `{"keep": false}` with a flight fills it. `count` is the counting switch: when it is false the script fills zones and sends nothing. `again` is how many seconds to leave what is shown before asking again, 300 at most. `{"ok": false}` closes the zones.
 - **Zones are never retargeted in place:** when a pill is picked the list prints new zones carrying the new target, and Flight fills them as it does any zone that arrives later. Each page event carries the flight’s number, the zone, the target and the sponsor’s slug.
 - **An image ad** also carries its images under `images`: for img and icon, the address (the library’s large size for the main image, medium for the icon), width, height and alternative text. A custom creative carries its prepared HTML under `html`, in place of `fields`.
 - **A counting message** is `{"params": {"token": "…", "k": ["served"]}}` and nothing else. It is trusted only as far as the server checks listed under Counting.

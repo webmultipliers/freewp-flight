@@ -73,9 +73,7 @@ them; Flight owns everything else.
 | Change the Flights, Creatives, Orders or Sponsors lists, or the notes above an edit screen (`in_use()`) | `inc/lists/namespace.php` | `tests/e2e/records.spec.js` |
 | Change how a theme registers zones, or what its own zone style reads (`freewp_flight_zone()`, `freewp_flight_label()`) | `inc/zones/namespace.php`, `inc/functions.php` | the spec's appendix; it is the contract with the theme |
 | Change what is counted, what is refused, or the counting switch | `inc/counting/namespace.php` (`read()` and `verdict()` are pure), `blocks/zone/rpc.php` (the open `count` function), `kindsFor()` in `blocks/zone/zone.view.js` | `tests/php/CountingTest.php`, `tests/js/count.test.mjs`, `tests/e2e/counting.spec.js` (runs only on a production site); the spec's Counting and reporting |
-| Change the availability check (the estimate, who counts as booked, the conflicts) | `inc/availability/namespace.php` (everything from `booked()` to `conflicts()` is pure; `walk()` takes its shares from `Engine\explain()`, never a second copy), `inc/availability/screen/namespace.php` (the Zones screen's tab), `inc/abilities/availability/namespace.php` | `tests/php/AvailabilityTest.php` (examples worked by hand), `tests/e2e/availability.spec.js`; the spec's Checking availability |
-| Change how empty zones are counted | `inc/empties/namespace.php` (`make()` and `open()` are pure), `Decisions\answer()`, `emptyToken()` in `blocks/zone/zone.view.js` | `tests/php/EmptiesTest.php`, `tests/js/ask.test.mjs`, `tests/e2e/availability.spec.js`. Never in a report, a CSV or the refused counts |
-| Add or change an ability (what a program, the MCP connector or REST can do) | `inc/abilities/namespace.php` (registration and the helpers every record shares: find, list, save as a draft, change, publish), then the area's own folder: `creatives/`, `flights/`, `orders/`, `report/`, `availability/`, `previews/`, `decisions/`, `changes/` or `trash/` (each `changes()` is pure); `switches/` holds the ones Settings switches on or off (`SWITCHABLE`, `is_on()`) | `tests/php/AbilitiesTest.php`, `tests/e2e/abilities.spec.js`, `tests/e2e/trash.spec.js`; the spec's Abilities, for MCP. Ability names are permanent |
+| Add or change an ability (what a program, the MCP connector or REST can do) | `inc/abilities/namespace.php` (registration and the helpers every record shares: find, list, save as a draft, change, publish), then the area's own folder: `creatives/`, `flights/`, `orders/`, `report/`, `previews/`, `decisions/`, `changes/` or `trash/` (each `changes()` is pure); `switches/` holds the ones Settings switches on or off (`SWITCHABLE`, `is_on()`) | `tests/php/AbilitiesTest.php`, `tests/e2e/abilities.spec.js`, `tests/e2e/trash.spec.js`; the spec's Abilities, for MCP. Ability names are permanent |
 | Change the Report screen, the CSV for a sponsor or the order report | `inc/report/namespace.php` (delivery: `dates()`, `with_rates()`, `off_hours()` are pure), `inc/report/orders/namespace.php` (money: `figures()`, `kind_totals()`, `sell_through()` are pure), `inc/report/screen/namespace.php` (the tab bar, the Delivery tab and the CSV: `csv_rows()` is pure), `inc/report/screen/orders/namespace.php` (the Orders and Sell-through tabs) | `tests/php/ReportTest.php`, `tests/e2e/report.spec.js`; the spec's Reporting and Order reporting. A sponsor's CSV never holds a flight, tier, weight or money |
 | Change the Overview (status, live now, coming up, problems) | `inc/admin/overview/namespace.php` (`live()`, `uncovered()`, `coming()`, `ending()` are pure; `tab_bar()` and `current_tab()` draw WordPress's tabs for every Flight screen) | `tests/php/ScreensTest.php`, `tests/e2e/screens.spec.js` |
 | Change the Zones screen | `inc/zones/screen/namespace.php` (`months()` and `by_target()` are pure) | `tests/php/ScreensTest.php`, `tests/e2e/screens.spec.js` |
@@ -113,9 +111,9 @@ them; Flight owns everything else.
 9. Names stored in the database never change: post types
    `flight_creative` (creatives), `flight_placement` (flights) and
    `flight_order` (orders), taxonomy `flight_brand` (sponsors), the tables
-   `flight_totals`, `flight_filtered`, `flight_used` and `flight_empty` and their columns, the options
+   `flight_totals`, `flight_filtered` and `flight_used` and their columns, the options
    `freewp_flight_counting`, `freewp_flight_counting_history`,
-   `freewp_flight_ceiling`, `freewp_flight_label`, `freewp_flight_showings_since`, `freewp_flight_empties_since`,
+   `freewp_flight_ceiling`, `freewp_flight_label`, `freewp_flight_showings_since`,
    `freewp_flight_preview_days`, `freewp_flight_remove_data` and
    `freewp_flight_abilities`, the meta
    keys in `Schedule\KEYS`, `Orders\KEYS`, `Orders\LINK`,
@@ -129,8 +127,7 @@ them; Flight owns everything else.
     reference is a plain ID; `Orders\reference()` drops a link). Nothing
     about an order ever reaches a decision's answer, a page, an event or Fathom,
     and the payment state never decides whether a flight shows.
-12. A decision answers with the creative that won and nothing else (a zone
-    nothing can show in gets only a token that names it, for counting). What
+12. A decision answers with the creative that won and nothing else. What
     else could show, and any tier, weight, date or goal, never leaves the
     server, and no address lists it. A new key in the answer is a
     decision, not a convenience. Every answer is `no-store`.
@@ -159,7 +156,7 @@ disagree, VIP wins and `phpcs.xml.dist` says so.
   and print.
 - Types on every parameter and return; array shapes in docblocks.
 - Escape at the `echo`; sanitise input where it arrives.
-- No direct SQL except Flight's own tables, totals, empty zones and used tokens (spec, How Flight is
+- No direct SQL except Flight's own tables, totals and used tokens (spec, How Flight is
   built), and `inc/locks/`, the one place that writes WordPress's options
   table itself: a lock or a mark several requests write at once goes through
   it, never through `add_option()` or `update_option()`. Options Flight stores are not autoloaded unless every request

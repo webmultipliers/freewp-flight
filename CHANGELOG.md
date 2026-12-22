@@ -3,22 +3,6 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
-## 0.31.0
-
-See what share of a zone a flight would get before you promise it to a sponsor.
-
-- **Check availability,** a second tab on the Zones screen. Enter a zone, a page, dates, a tier and a weight, and it says what share of the zone such a flight would get. It names the Paid and Exclusive flights booked on those days, whose share would fall and to what, and anything in the way, such as an Exclusive already booked. Nothing is saved or booked.
-- **The share comes first and needs no traffic,** because a sponsorship is a share of what's there, not a number of views. A new or quiet site gets the same answer as a busy one.
-- **Views are a supporting line,** shown only when there is enough history. The number comes from the middle day of the last 28, so one busy day can't raise it, and each day is worked out with the flights booked on it by the same code that decides for visitors. It says it is an estimate and not a promise, and fewer than 7 counted days give no number.
-- **Empty zones are counted.** Until now a zone with nothing in it looked like a page nobody read. The script now sends one short message when a zone stays empty, so the check can tell what an unsold zone is worth. These counts sit in a new table of their own and never reach a report, a CSV or a sponsor's numbers. Earlier empty days can't be recovered, so they are left out of the estimate.
-- **`freewp-flight/check-availability`** gives a program the same answer. It only reads.
-- **The suggested privacy policy text** says that empty places are counted. Nothing about a visitor is kept, as before.
-- **The spec** has a section on this, and no longer plans a renewal email.
-
-Checked with new unit tests on examples worked out by hand (a shared page, an Exclusive already booked, goals that run out part-way through a day, days with counting off, too few days), and in a browser: a zone with no traffic still gives its share, an empty zone counts once and never as a showing, nothing is sent with counting off, the screen and the ability give the same numbers, and booking the flight then gives it the share the check gave. The whole browser suite passes.
-
-After it deploys: `wp flight deploy`, which makes the new table. Until it runs, empty zones aren't counted.
-
 ## 0.30.0
 
 Flight updates from the Plugins screen, like any other plugin.

@@ -34,7 +34,7 @@ if ( 'yes' !== get_option( 'freewp_flight_remove_data' ) ) {
 
 $freewp_flight_db = $GLOBALS['wpdb'] ?? null;
 if ( $freewp_flight_db instanceof wpdb ) {
-	foreach ( [ 'flight_totals', 'flight_filtered', 'flight_used', 'flight_empty' ] as $freewp_flight_table ) {
+	foreach ( [ 'flight_totals', 'flight_filtered', 'flight_used' ] as $freewp_flight_table ) {
 		$freewp_flight_sql = $freewp_flight_db->prepare( 'DROP TABLE IF EXISTS %i', $freewp_flight_db->prefix . $freewp_flight_table );
 		if ( is_string( $freewp_flight_sql ) ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.NotPrepared -- Removes Flight's own tables, as the administrator chose; prepared above.
@@ -81,6 +81,6 @@ foreach ( is_array( $freewp_flight_terms ) ? $freewp_flight_terms : [] as $freew
 	wp_delete_term( (int) $freewp_flight_term, 'flight_brand' );
 }
 
-foreach ( [ 'freewp_flight_counting', 'freewp_flight_counting_history', 'freewp_flight_ceiling', 'freewp_flight_label', 'freewp_flight_preview_days', 'freewp_flight_candidates', 'freewp_flight_showings_since', 'freewp_flight_empties_since', 'freewp_flight_data_version', 'freewp_flight_remove_data', 'freewp_flight_abilities' ] as $freewp_flight_option ) {
+foreach ( [ 'freewp_flight_counting', 'freewp_flight_counting_history', 'freewp_flight_ceiling', 'freewp_flight_label', 'freewp_flight_preview_days', 'freewp_flight_candidates', 'freewp_flight_showings_since', 'freewp_flight_data_version', 'freewp_flight_remove_data', 'freewp_flight_abilities' ] as $freewp_flight_option ) {
 	delete_option( $freewp_flight_option );
 }

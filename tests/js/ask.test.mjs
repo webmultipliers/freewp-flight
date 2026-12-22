@@ -2,7 +2,7 @@
 // what counts as something to draw.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askAgainAfter, emptyToken, fnAddress, inView, shows } from '../../blocks/zone/zone.view.js';
+import { askAgainAfter, fnAddress, inView, shows } from '../../blocks/zone/zone.view.js';
 
 const PRETTY = 'https://site.example/wp-json/blockstudio/v1/fn/freewp-flight/zone/decide';
 const PLAIN = 'http://127.0.0.1:8890/wp/?rest_route=/blockstudio/v1/fn/freewp-flight/zone/decide';
@@ -41,11 +41,4 @@ test( 'half a zone in view, or half the screen for one taller than the screen', 
 	assert.equal( inView( 400, 2000, 800 ), true, 'A tall zone filling half the screen.' );
 	assert.equal( inView( 399, 2000, 800 ), false );
 	assert.equal( inView( 0, 0, 800 ), false, 'Nothing laid out.' );
-} );
-
-test( 'only a zone nothing can show in hands back a token of its own', () => {
-	assert.equal( emptyToken( { keep: false, token: 'empty.x' } ), 'empty.x' );
-	for ( const other of [ { keep: false }, { keep: true, token: 'a' }, { keep: false, flight: 7, format: 'odd', token: 'a' }, { keep: false, token: 7 }, null, undefined, 'x' ] ) {
-		assert.equal( emptyToken( other ), '', JSON.stringify( other ) );
-	}
 } );

@@ -25,7 +25,6 @@ namespace Freewp\Flight\Decisions;
 
 use Freewp\Flight\Candidates;
 use Freewp\Flight\Counting;
-use Freewp\Flight\Empties;
 use Freewp\Flight\Engine;
 use Freewp\Flight\Records;
 use Freewp\Flight\Tokens;
@@ -147,7 +146,6 @@ function answer( array $request, int $now ): array {
 	}
 
 	$again   = ASK_AGAIN;
-	$count   = Counting\on();
 	$answers = [];
 
 	// What stays, first: the rest is chosen around it.
@@ -174,8 +172,7 @@ function answer( array $request, int $now ): array {
 
 		$decided = zone( $flights, $asked['zone'], $asked['target'], $now, $shown, $out );
 		if ( null === $decided['shows'] ) {
-			// The token is only for counting that the zone stayed empty.
-			$answers[ $index ] = [ 'keep' => false ] + ( $count && Empties\ready() && null !== Zones\get( $asked['zone'] ) ? [ 'token' => Empties\issue( $asked['zone'], $asked['target'], $now ) ] : [] );
+			$answers[ $index ] = [ 'keep' => false ];
 			continue;
 		}
 
@@ -202,7 +199,7 @@ function answer( array $request, int $now ): array {
 	return [
 		'ok'    => true,
 		// The counting switch: false tells the script to fill zones and send nothing.
-		'count' => $count,
+		'count' => Counting\on(),
 		'again' => $again,
 		'zones' => array_values( $answers ),
 	];
