@@ -2,7 +2,7 @@
 What Flight does and why, in full. It was written to build Flight for
 freewp.com, so it names FreeWP's own zones, theme and plans; the guides in
 this folder are the way in for any other site. To change what it says, open an
-issue first. (Maintainer: this is a copy of a Claude Doc, rev 470,
+issue first. (Maintainer: this is a copy of a Claude Doc, rev 471,
 https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; change both together.)
 -->
 
@@ -24,7 +24,7 @@ A page only knows that a zone is there, so every visitor still gets the same cac
 ### Principles
 
 - **No sponsored or pinned offer rows.** Sponsors appear only in their own zones, so the order of a list never changes.
-- **A sponsor and a creative are different things.** One is the organization, the other is what is shown. A flight places a creative in a zone under rules.
+- **A sponsor and a creative are different things.** One is the organization, the other is what is shown. A flight places a creative in a zone under rules. A sponsorship is a share of a place for a term, not a number of views, so a site with no traffic can sell, book and record one. A goal of impressions is optional, and views are supporting numbers.
 - **We build our own engine,** with impressions and the advanced features. What this document describes is built, except what Later names.
 - **It is driven by our own JavaScript.** The cached page only knows there is a zone.
 - **Blocks are for the creative; meta box fields are for what is managed.** A creative is block editor content. A flight’s schedule and a sponsor’s details are fields, never block fields.

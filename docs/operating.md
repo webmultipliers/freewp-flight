@@ -43,6 +43,9 @@ yourself.
 
 ## Book a sponsor
 
+None of this needs traffic. An order records the agreement and its term, and a
+flight its place and weight; a goal of impressions is optional.
+
 1. **Sponsor.** Flight, Sponsors: add the sponsor once, with its website.
    Its slug locks at the first counted impression; its name can always change.
 2. **Order.** Flight, Orders: one order per agreement, filed under that
