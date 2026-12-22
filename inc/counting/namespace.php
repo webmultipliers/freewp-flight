@@ -553,18 +553,19 @@ function busiest( array $flights ): array {
 }
 
 /**
- * Whether anything was ever counted for a sponsor.
+ * Whether anything was ever counted for a sponsor, or for a creative.
  *
- * @param int $sponsor The sponsor's term ID.
+ * @param int    $id     The sponsor's term ID, or the creative's ID.
+ * @param string $column brand_id or creative_id.
  */
-function has_counted( int $sponsor ): bool {
+function has_counted( int $id, string $column = 'brand_id' ): bool {
 	if ( ! ready() ) {
 		return false;
 	}
 	$wpdb = db();
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Flight's own totals table, read only when a sponsor is edited; the first count must lock the slug at once.
-	return null !== $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE brand_id = %d LIMIT 1', table( TABLE ), $sponsor ) );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Flight's own totals table, read only when a sponsor or a creative is edited; the first count must lock the slug at once.
+	return null !== $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE %i = %d LIMIT 1', table( TABLE ), $column, $id ) );
 }
 
 /**

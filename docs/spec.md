@@ -2,7 +2,7 @@
 What Flight does and why, in full. It was written to build Flight for
 freewp.com, so it names FreeWP's own zones, theme and plans; the guides in
 this folder are the way in for any other site. To change what it says, open an
-issue first. (Maintainer: this is a copy of a Claude Doc, rev 430,
+issue first. (Maintainer: this is a copy of a Claude Doc, rev 453,
 https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; change both together.)
 -->
 
@@ -25,7 +25,7 @@ A page only knows that a zone is there, so every visitor still gets the same cac
 
 - **No sponsored or pinned offer rows.** Sponsors appear only in their own zones, so the order of a list never changes.
 - **A sponsor and a creative are different things.** One is the organization, the other is what is shown. A flight places a creative in a zone under rules.
-- **We build our own engine,** with impressions and the advanced features. The full scope in this document is built; nothing is trimmed.
+- **We build our own engine,** with impressions and the advanced features. What this document describes is built, except what Later names.
 - **It is driven by our own JavaScript.** The cached page only knows there is a zone.
 - **Blocks are for the creative; meta box fields are for what is managed.** A creative is block editor content. A flight’s schedule and a sponsor’s details are fields, never block fields.
 - **What you enter is what is saved and shown.** No fallback creative, no generated words, no default zone, target or tier. The one stated default is the label, which reads Sponsored until you change it in Settings.
@@ -69,7 +69,7 @@ Flight needs no field plugin: the panels on flights and orders are its own, draw
 
 ### Development only
 
-Composer, PHPCS, Blockstudio’s PHPStan preset, PHPUnit, Playwright with axe, and GitHub Actions: the same set the theme uses. End-to-end browser tests run against a small test theme kept inside the Flight repository, which registers zones and styles them, so Flight’s tests need no access to `freewp-theme`. They run on MySQL or MariaDB, as production does, and include a run with a common ad blocker.
+Composer, PHPCS, PHPStan at its strictest level, PHPUnit, Playwright with axe, and GitHub Actions. End-to-end browser tests run against a small test theme kept inside the Flight repository, which registers zones and styles them, so Flight’s tests need no access to `freewp-theme`. They run on MySQL or MariaDB, as production does.
 
 ### Deliberately not used
 
@@ -137,7 +137,7 @@ An order is a private record under the Flight menu, with its fields in Flight’
 
 ### When a flight is eligible
 
-A flight can show only when all of these hold: the flight is published, its creative is published, its zone is registered, the zone has a style for the creative’s format, its target exists, its dates include now, now is within its order’s term when it has an order, and its order allows it. Scheduled, Live and Ended are worked out from those and never stored. The Flights list is the schedule.
+A flight can show only when all of these hold: the flight is published, its creative is published, its zone is registered, the zone has a style for the creative’s format, its target exists, its dates include now, now is within its order’s term when it has an order, and its order allows it. Its creative must also be complete and filed under exactly one sponsor, and its goal, if it has one, not yet reached. Scheduled, Live and Ended are worked out from those and never stored, by the same rules the decision uses, so a flight that can’t show is never called Live and never counts as House cover. The Flights list is the schedule.
 
 - **Paid and Exclusive flights need an order.** They show only while linked to an Authorized order of kind Paid or Comp. One with no order is flagged and never shows, so nothing is delivered free by accident.
 - **House flights can run without one.** A House flight may link to an Authorized House order, and only a House order, to put a value on that inventory. With no order it still shows, as unvalued cover. A flight whose tier isn’t one of the three runs under no order.
@@ -152,7 +152,7 @@ A flight can show only when all of these hold: the flight is published, its crea
 
 ### Rules for records
 
-- **Problems are warnings, never blocks:** two Exclusive flights for the same zone and target, an end before a start, a creative with no link, link words that say nothing (“click here”), a placed zone with no live House flight, a flight whose zone has no style for its format, an edit to a flight or creative that is live or already has counts, a flight whose dates run outside its order’s term (it shows only within the term), and a change to a flight’s order once it has counts. Conflicts are also shown on the Flights list and the status line, not only on the edit screen, and the Schedule panel warns of an Exclusive conflict as dates are picked, before saving. A creative that is missing a field its format needs, whose link is not a web address, or a custom one with nothing left to see, saves with a warning but never fills a zone or counts.
+- **Problems are warnings, never blocks:** two Exclusive flights for the same zone and target, an end before a start, a creative with no link, link words that say nothing (“click here”), a placed zone with no live House flight, a flight whose zone has no style for its format, a flight whose creative is incomplete or not filed under exactly one sponsor, an Exclusive flight that keeps a Paid one from showing (on both), a goal that is reached or was mostly served in one day, and a flight whose dates run outside its order’s term (it shows only within the term). Conflicts are also shown on the Flights list and the status line, not only on the edit screen, and the Schedule panel warns of an Exclusive conflict as dates are picked, before saving. A creative that is missing a field its format needs, whose link is not a web address, or a custom one with nothing left to see, saves with a warning but never fills a zone or counts. A flight or a creative that is live or already has counts says so where it is edited, with what a change does to its numbers; that is a note, not a problem.
 - **One message per creative.** Different words for another zone are a second creative, so nothing ever rewrites or shortens your work. A changed message is a new creative, so each message keeps its own numbers.
 - **Flight doesn’t dictate links.** A web link is served exactly as entered, tracking tags and affiliate links included. The one safety rule: a link that isn’t a web address, such as a script address, is left out of what is served, your saved content is not changed, and the edit screen shows a warning naming it.
 - **House messages are creatives too,** filed under FreeWP itself at the House tier. One House flight with target Any covers every category, so a new category needs no upkeep.
@@ -165,7 +165,7 @@ These are written into stored data or outside systems on first use, so they are 
 
 | Name | Why it can’t change |
 | --- | --- |
-| A sponsor’s slug | Locked once used in a count or a Fathom event, so a rebrand can’t split its history |
+| A sponsor’s slug | Locked at its first count, so a rebrand can’t split its history |
 | A zone’s slug | Locked the same way. Totals rows, flights and Fathom event names carry it, and Fathom can’t rename an event |
 | A flight’s number | It is the permanent ID. Totals move between sites only with a full database copy, not an export and import |
 | Format names (text, image) and field names (sponsored, title, desc, ctatext, url, img for the main image, icon), from IAB OpenRTB Native 1.2 | Stored creatives, decisions and every theme style read them |
@@ -188,10 +188,10 @@ A creative opens in the block editor, and what is built on that canvas is what F
 - **A block template starts it.** A new creative opens with a text ad laid out and every field empty. It is a starting layout, not a default: nothing is filled in for you.
 - **Formats.** Formats and their fields take the names in IAB Tech Lab’s OpenRTB Native 1.2 standard. The text ad has sponsored by (sponsored), description (desc), call to action (ctatext) and link (url). The image ad adds a title, a main image (img) and an icon, picked from the media library; its description and icon are optional, its icon is square and its image 1.91 to 1, the IAB’s shapes, and the editor warns when an image is far from its shape or the main image has no alternative text. Every field has a type, a limit, a required flag and help text. The limits are sponsored by 25 characters, title 90, description 140 and call to action 25, at or above what the IAB’s native ad standard recommends. They stop as you type, so nothing is ever cut.
 - **Standard or custom.** A canvas holding exactly one format block and nothing else is a standard creative. Anything else is a custom creative, and the edit screen says which it is before saving.
-- **Styles belong to zones and to the theme.** A zone lists the formats it has a style for. The same standard creative can fly in any zone that has a style for its format, each laying out the same fields its own way, and a restyle never touches a creative. A field with no place in a zone’s style isn’t shown there, and the editor’s preview of that zone shows it missing.
+- **Styles belong to zones and to the theme.** A zone lists the formats it has a style for. The same standard creative can fly in any zone that has a style for its format, each laying out the same fields its own way, and a restyle never touches a creative. A field with no place in a zone’s style isn’t shown there.
 - **Standard formats are served as fields.** The script fills the zone’s style with them as text, never as HTML. An image ad’s images are served apart from its fields, each with its address, width, height and alternative text from the media library, and set as properties of the style’s image slots.
 - **Custom creatives** are for what no format fits. The canvas then takes paragraph, heading, image, buttons and group. When it is saved Flight renders those blocks to HTML once (any other block, a text ad or image ad among them, is left out with what it holds and named as a problem, whoever wrote the content), keeps only allowed tags and attributes and WordPress’s own classes, keeps an image only from the site’s media library, marks every link `rel="sponsored nofollow noopener"`, and stores the result for decisions to answer with. It is prepared again when an image it shows changes, and an upgrade prepares every one again whenever what is kept changes. A custom creative is made for one zone: flights in two zones are a warning. It flies only in zones that list custom among their formats, and is styled with plain CSS: the core blocks’ classes are kept for the theme’s styles, and no other class, so a creative can’t borrow the theme’s classes to look like something else.
-- **Responsive, with no fixed pixel size.** Zones and creatives are responsive units. The theme’s CSS reserves the zone’s room at each width so the page doesn’t jump, and the editor previews the creative at phone and desktop width in each zone it can fly in, warning when it is taller than the room reserved.
+- **Responsive, with no fixed pixel size.** Zones and creatives are responsive units. The theme’s CSS reserves the zone’s room at each width so the page doesn’t jump. A preview link shows the creative in its real zones at any width.
 - **Images** come from the media library and carry their width and height, so nothing shifts when they load.
 - **What you see is what is served.** No page view renders a block for Flight.
 - **Clicks.** A standard format has one click-through. In a custom creative every link counts as a click for its flight.
@@ -216,7 +216,7 @@ Sources: Google Ad Manager’s [custom native ad formats](https://support.google
 - **Nothing public.** No address lists what is running, what is about to, or what it is up against. Someone who watches a page sees what any reader sees.
 - **The candidate list** is one private stored value: the flights that can show now or within three hours, with their exact times, tier, weight, target and goal, and no creative content. It only saves reading every flight at each request. It is rebuilt when a creative, flight or order is saved, trashed, restored or deleted, or an order’s status changes; when a sponsor term is edited; when a target category is deleted; when the site time zone changes; when Flight is upgraded; every hour; and when it is needed and more than 90 minutes old. Only one rebuild runs at a time, behind a short lock. Because the winner is read again before it is answered, a list a moment behind a change can’t put up something that may not show.
 - **Times, not dates.** Flight turns “both days included, site time zone” into exact times, checked against the server’s clock at each decision. The reader’s clock is never used.
-- **Goals are live.** Each decision reads what a flight with a goal has served so far.
+- **Goals are live.** Each decision reads what a flight with a goal has served so far. Without a limit on senders a script can use a goal up, so the advice is no goal on a Paid flight unless the sponsor bought a number, and a flight that served half its goal in one day is listed as a problem.
 - **The token** names the flight, creative, zone, target and moment of the decision, with a random number, signed with a secret of the site. It is what counting messages carry, and what proves to the next request what a page already shows. It says nothing about the reader and is kept only in the page’s memory.
 - **A page left open** asks again after five minutes, or the second a flight on it ends when that is sooner, and only while its tab is in view. The server answers for each zone: keep what is there while its flight may still show, replace it, or close the zone. A higher tier that has come up since doesn’t push out what is showing.
 - **When the answer doesn’t come,** within three seconds, or can’t be read, the zones asked about close and aren’t asked about again on that page view. A zone already filled keeps what it shows.
@@ -229,7 +229,7 @@ Sources: Google Ad Manager’s [custom native ad formats](https://support.google
 - **Zones that arrive later.** A list that loads more rows brings more zones, and Flight fills each as it arrives. A zone already filled keeps its creative. Zones are never retargeted in place: when a category pill is picked the list prints new zones carrying the new target. A page that can receive zones later renders at least one zone, or the zone block’s assets, in its first response, with the classes the zone’s styles use, because a fetched batch can’t bring scripts or compiled styles with it.
 - **No repeats while there is a choice.** The same creative shows once per page until every eligible one has been shown; after that it may repeat, and each place it shows counts as its own showing.
 - **Landmarks.** A zone registered as a landmark prints as a labelled `aside`. Any other zone prints as a plain `div`, so a long list doesn’t fill a screen reader’s landmark list with one repeated name.
-- **Plain technical names.** File names, addresses, class names and data attributes say “flight”, never “sponsor”, “ad” or “banner”, because blocker lists match those words even on first-party pages. The label a reader sees and the link marking can’t avoid them, so the tests run with a common ad blocker and check that a filled zone stays visible.
+- **Plain technical names.** File names, addresses, class names and data attributes say “flight”, never “sponsor”, “ad” or “banner”, because blocker lists match those words even on first-party pages. The label a reader sees and the link marking can’t avoid them, so a blocker may still hide a zone; the numbers never include those visitors.
 
 ## Counting and reporting
 
@@ -335,7 +335,7 @@ Everything sits under one top-level **Flight** menu, not scattered across the de
 | Creatives | What is shown |
 | Sponsors | The organizations |
 | Orders | The commercial agreements |
-| Zones | Every registered zone: its label, where the theme places it, the formats it has a style for, its live flights, its House cover, its inventory (viewable impressions over the last 30 days for each target, counted from House messages too), what is unsold in the coming months, the same months for each page with a booking (Exclusive named), and a link that opens the inspector on a page that has it |
+| Zones | Every registered zone: its label, what it aims at, the formats it has a style for, its live flights, its House cover, its inventory (viewable impressions over the last 30 days for each target, counted from House messages too), what is unsold in the coming months, and the same months for each page with a booking (Exclusive named) |
 | Report | Totals and the CSV |
 | Settings | The label’s wording, the counting switch, the daily counting ceiling, preview link lifetime, which abilities are switched on, and whether removing Flight removes its data |
 
@@ -343,10 +343,10 @@ The lists have a sortable, filterable column for every key field, so the whole s
 
 | List | Columns |
 | --- | --- |
-| Flights | Sponsor, creative, zone, target, tier, weight, starts, ends, status, impressions, clicks, last changed by and when |
+| Flights | Sponsor, creative, order, zone, target, tier, weight, starts, ends, state, problems, last changed by and when. Impressions and clicks are in the Report |
 | Creatives | Sponsor, a preview, standard or custom, flights (live, scheduled, ended), preview link state, last changed by and when |
 | Orders | Sponsor, kind, amount and currency, status, payment state and due date, term, flights, reference, last changed by and when |
-| Sponsors | Slug and whether it is locked, creatives, live flights, impressions and clicks to date |
+| Sponsors | Slug, website and creatives. The edit form says when the slug is locked |
 
 **Change history:** creatives keep WordPress revisions, so every version of a creative can be read and restored, and each flight keeps a change log of who changed what, when, from which value to which, including changes made over MCP. Each order keeps a change log of every other field (kind, amount, currency, payment, due date, term, reference, sponsor, title), and a log of its status changes, each with its required reason. Only changes that were saved are logged. A change saved without one is still saved, and the order lists it as a problem. Both logs show on the record's own screen and through freewp-flight/get-change-log.
 
@@ -356,9 +356,9 @@ Flight registers its actions with WordPress’s [Abilities API](https://develope
 
 | Ability | What it does | Kind | On by default |
 | --- | --- | --- | --- |
-| `freewp-flight/list-zones` | Registered zones with formats, placement and House cover | Read | Yes |
+| `freewp-flight/list-zones` | Registered zones with what each aims at, its formats and its size | Read | Yes |
 | `freewp-flight/list-sponsors`, `freewp-flight/list-creatives`, `freewp-flight/get-creative` | The records, including a creative’s prepared content | Read | Yes |
-| `freewp-flight/list-flights` | The schedule, filtered by zone, target, status or dates | Read | Yes |
+| `freewp-flight/list-flights` | The schedule, filtered by zone, target or state | Read | Yes |
 | `freewp-flight/explain-decision` | For a zone, target and time: the same explanation the inspector shows | Read | Yes |
 | `freewp-flight/get-status` | The candidate list’s health and every open problem; `freewp-flight/deploy` runs what `wp flight deploy` runs (upgrade, candidate list rebuild) and returns the same | Read | Yes |
 | `freewp-flight/get-report` | Totals by sponsor, creative, zone, page or day for a range of days, with the filtered counts and when counting was off; with `orders`, the internal order report too (each order’s figures, the three totals, category sell-through); freewp-flight/get-change-log returns a flight’s change log, or an order’s status log and change log, newest first | Read | Yes |
@@ -427,18 +427,18 @@ Checked against Blockstudio 7.7.15’s docs and source.
 | Lists in wp-admin | WordPress’s own list screens under one Flight menu, with a sortable column for every key field | DataViews where a screen clearly gains from it |
 | Zone block | `freewp-flight/zone`, with its script beside it | Blockstudio adds a block’s assets only to pages that render it |
 | Decision, counting and preview addresses | Blockstudio `rpc.php`, three open functions: `decide`, which answers what each zone shows, `count`, which takes a token and what happened, and `read`, which answers a preview link | Open functions need no token, so a beacon works from a cached page. The script posts straight to the address and never uses Blockstudio’s own helper, which a browser can drop when a click leaves the page. Blockstudio adds a very small inline script to every page once any block has such a function |
-| Totals and used tokens | Flight’s own tables, one atomic statement per count | The only place Flight talks to the database directly |
+| Totals and used tokens | Flight’s own tables, one atomic statement per count | Flight talks to the database directly only here and for its locks |
 | Candidate list | One stored value that isn’t autoloaded and has no address. No file is written anywhere | Rebuilt whole; the winner of every decision is read again from its own records |
 | Scheduled jobs | Blockstudio `cron.php`: hourly rebuild of the candidate list, hourly tidy-up of used tokens | Switching Flight off unschedules its own jobs by name. Blockstudio’s own clean-up runs only when Blockstudio is switched off and would take the theme’s jobs too |
 | Abilities | WordPress’s Abilities API |  |
-| Checks | VIP coding standards with Human Made’s structure rules, Blockstudio PHPStan, unit tests, browser tests | Heavy unit tests on the one deciding function, written so tests can fix the random draw |
+| Checks | VIP coding standards with Human Made’s structure rules, PHPStan, unit tests, browser tests | Heavy unit tests on the one deciding function, written so tests can fix the random draw |
 
 ### Deploys and upgrades
 
 - **Merges to `main` deploy to the site automatically,** and each release is also cut as a tagged version. A merge reaches sponsors at once, so every merge must be safe to ship.
 - **Other sites update by hand.** They upload each new release zip; WordPress replaces the old version and the upgrade steps run on the next wp-admin visit or `wp flight deploy`. The plugin header’s Update URI keeps WordPress from offering a WordPress.org plugin of the same name in Flight’s place. Flight has no updater of its own.
 - **Every pull request lists the plain `wp` commands to run after it deploys.** Flight provides one command that runs any upgrade steps and rebuilds the candidate list.
-- **Upgrades never rely on activation,** which a deploy doesn’t trigger. Flight stores its data version and runs upgrade steps once, from that command, wp-admin or cron, never on a visitor’s request.
+- **Upgrades never rely on activation,** which a deploy doesn’t trigger. Flight stores its data version and runs upgrade steps once, from that command or an administrator’s wp-admin visit, never on a visitor’s request.
 - **Table changes only add.** No column is renamed or removed, so the previous version still runs after a rollback.
 - **Any order is safe.** The theme without Flight renders nothing in a zone; Flight without zones does nothing; a cached page that names an address Flight no longer has closes its zones until the page cache turns over.
 
@@ -467,7 +467,7 @@ Flight is held to WordPress VIP’s platform rules and Human Made’s (Altis) en
 - **Named callbacks, never anonymous functions, on hooks,** so any hook can be found and removed.
 - **Type declarations everywhere they are safe,** short arrays, declared visibility, and docblocks written as instructions (“Build the list”).
 - **Blockstudio’s own files** (`init.php`, `rpc.php`, `cron.php`, block templates) are the stated exception: they stay a few lines long and call into the namespaces.
-- **JavaScript:** modern modules, `const` by default, no `var`, no jQuery, no library. Linted with Human Made’s ESLint config, as a check only; there is still no build step.
+- **JavaScript:** modern modules, `const` by default, no `var`, no jQuery, no library and no build step.
 
 ### Platform rules (WordPress VIP and Altis)
 
@@ -479,7 +479,7 @@ Flight is held to WordPress VIP’s platform rules and Human Made’s (Altis) en
 | Cached pages are the same for everyone; never vary on person, device or address | Already the core of the design |
 | No PHP sessions and no cookies for visitors | None are used |
 | Custom tables: site prefix, created by an upgrade routine, indexes matched to the queries, prepared statements, cached reads | The tables are made by an upgrade routine; the totals have one unique key on day, flight, zone and target shown and an index by flight for goals; report queries are cached |
-| Direct database access is flagged for review | Two files do it, for totals and used tokens only, with each ignore naming the rule and the reason |
+| Direct database access is flagged for review | Three areas do it, with each ignore naming the rule and the reason: totals, used tokens, and the locks and marks several requests write at once, which WordPress’s own option functions can’t keep to one holder |
 | Queries are bounded, skip counts they don’t need, and never filter front-end lists by a field’s value | Flight looks for flights only when a record is saved or on a schedule. A decision reads one stored list and the winner by its ID, and never searches |
 | Stored values aren’t autoloaded unless every page needs them | The candidate list and settings are not autoloaded |
 | Requests end within 60 seconds; longer work goes to scheduled jobs | List rebuilds and tidy-ups are small scheduled jobs; the CSV is streamed and capped |
@@ -494,7 +494,7 @@ Flight is held to WordPress VIP’s platform rules and Human Made’s (Altis) en
 ### How it is enforced
 
 - **PHPCS** with the `WordPress-VIP-Go` standard, as in the theme, where warnings fail too, plus Human Made’s `HM` ruleset for the structure rules. Where the two disagree, VIP wins and the exception is written down.
-- **Blockstudio’s PHPStan preset** with no baseline: findings are fixed, not recorded.
+- **PHPStan at its strictest level,** with no baseline: findings are fixed, not recorded.
 - **A small repository check,** like the theme’s, for what no tool knows: every `bootstrap()` is called, no anonymous functions on hooks, the Blockstudio files stay thin.
 - **No check is ever loosened to get green,** and no ignore goes in without naming the rule and saying why.
 - **`AGENTS.md`** in the repository carries these rules, so every later change is held to them.
@@ -560,6 +560,7 @@ Built after the plan above, when a sponsor needs one of them.
 - **A renewal email** to you before a flight ends.
 - **Frequency caps:** the field is stored on every flight from the start and stays unenforced. Enforcing it beyond one page view needs storage on the reader’s device, which needs consent, so it waits for that decision.
 - **Batching counts through an object cache,** if volume ever asks for it.
+- **Impressions and clicks in the Flights and Sponsors lists,** a link from the Zones screen to a page with each zone, and a browser check with a common ad blocker.
 
 ### Email zones
 

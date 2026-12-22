@@ -126,6 +126,24 @@ test( 'a goal mostly served in one day is listed as a problem', async ( { browse
 	wp( `post meta delete ${ flight } flight_starts` );
 } );
 
+test( 'a flight and a creative with counts say so where they are edited', async ( { browser } ) => {
+	const page = await logIn( browser );
+	await page.goto( `/wp-admin/post.php?post=${ flight }&action=edit` );
+	await expect( page.locator( '[data-flight-in-use]' ) ).toContainText( 'This flight has counts' );
+
+	await page.goto( `/wp-admin/post.php?post=${ creative }&action=edit` );
+	await page.waitForFunction( () => window.wp?.data?.select( 'core/editor' )?.getCurrentPostId() );
+	expect( await page.evaluate( () => window.flightCreative.inUse ) ).toContain( 'This creative has counts' );
+	await page.evaluate( () => window.wp.data.dispatch( 'core/preferences' ).set( 'core/edit-post', 'welcomeGuide', false ) );
+	await page.locator( '.editor-sidebar [role="tab"]' ).first().click();
+	const panel = page.locator( '.flight-creative-panel' );
+	const toggle = panel.getByRole( 'button', { name: 'Format' } );
+	if ( 'false' === await toggle.getAttribute( 'aria-expanded' ) ) {
+		await toggle.click();
+	}
+	await expect( panel.locator( '[data-flight-in-use]' ) ).toContainText( 'This creative has counts' );
+} );
+
 test( 'a sponsor with counts keeps its slug, and its form says so', async ( { browser } ) => {
 	const page = await logIn( browser );
 	const slug = () => wp( `term get flight_brand ${ sponsor } --field=slug` ).trim();

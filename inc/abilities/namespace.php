@@ -16,10 +16,13 @@
  * - this one: registration, the schemas and helpers every record shares
  *   (find, list, save as a draft, change, publish), and the site's own
  *   abilities (zones, status, deploy);
- * - Creatives (`creatives/`): sponsors and creatives, read;
+ * - Creatives (`creatives/`): sponsors, read, and creatives, read and written;
  * - Flights (`flights/`): the schedule, read and written;
  * - Orders (`orders/`): orders, read and written;
  * - Report (`report/`): the report, read;
+ * - Previews (`previews/`): a sponsor's preview link, made and turned off;
+ * - Decisions (`decisions/`): why a zone shows what it shows, read;
+ * - Changes (`changes/`): who changed a flight or an order, read;
  * - Trash (`trash/`): flights and creatives moved to the trash;
  * - Switches (`switches/`): the abilities Settings switches on or off.
  *

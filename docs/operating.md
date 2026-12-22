@@ -1,11 +1,16 @@
 # Running Flight day to day
 
 How to do the common jobs in wp-admin, and what each field really does. The
-why behind every rule is in the [spec](spec.md). Everything here can also be
-done by a program, over the [abilities](abilities.md).
+why behind every rule is in the [spec](spec.md). Apart from adding sponsors
+and changing Settings, everything here can also be done by a program, over
+the [abilities](abilities.md).
 
 Before the first booking, your theme needs at least one
 [zone](themes.md), and each zone needs [House cover](#house-cover).
+
+A flight or a creative that is live, or that already has counts, says so on
+its edit screen. A new message is a new creative, and a new place or order is
+a new flight, so each keeps its own numbers.
 
 Problems never stop a save. Flight saves what you enter and lists what is
 wrong as a warning: on the record's own edit screen after saving, in the

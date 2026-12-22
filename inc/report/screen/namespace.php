@@ -17,6 +17,7 @@
 namespace Freewp\Flight\Report\Screen;
 
 use Freewp\Flight\Admin;
+use Freewp\Flight\Admin\Overview;
 use Freewp\Flight\Fields;
 use Freewp\Flight\Records;
 use Freewp\Flight\Report;
@@ -196,22 +197,6 @@ function tabs(): array {
 }
 
 /**
- * The address of a tab, keeping the days chosen.
- *
- * @param string                $tab  A key of tabs().
- * @param array<string, string> $args More query arguments.
- */
-function tab_url( string $tab, array $args = [] ): string {
-	return add_query_arg(
-		[
-			'page' => SLUG,
-			'tab'  => $tab,
-		] + $args,
-		admin_url( 'admin.php' )
-	);
-}
-
-/**
  * Print the Report screen: the tab bar, then the chosen tab.
  */
 function render(): void {
@@ -224,18 +209,7 @@ function render(): void {
 
 	echo '<div class="wrap" id="flight-report">';
 	echo '<h1>' . esc_html__( 'Flight report', 'freewp-flight' ) . '</h1>';
-	printf( '<nav class="nav-tab-wrapper wp-clearfix" aria-label="%s">', esc_attr__( 'Report sections', 'freewp-flight' ) );
-	foreach ( tabs() as $slug => $name ) {
-		printf(
-			'<a href="%1$s" class="nav-tab%2$s" data-flight-tab="%3$s"%4$s>%5$s</a>',
-			esc_url( tab_url( $slug, $dates ) ),
-			$slug === $tab ? ' nav-tab-active' : '',
-			esc_attr( $slug ),
-			$slug === $tab ? ' aria-current="page"' : '',
-			esc_html( $name )
-		);
-	}
-	echo '</nav>';
+	Overview\tab_bar( SLUG, tabs(), $tab, $dates );
 
 	if ( 'orders' === $tab ) {
 		Orders\render();

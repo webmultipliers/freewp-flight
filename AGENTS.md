@@ -68,7 +68,7 @@ them; Flight owns everything else.
 | Change when a zone is asked about, filled, asked about again or closed | `blocks/zone/zone.view.js` | `tests/js/ask.test.mjs` (`npm run test:unit`), `tests/e2e/delivery.spec.js` |
 | Change the inspector or the explain-decision ability | `inc/inspector/namespace.php` (the admin bar switch, the administrators-only address; it decides with `Decisions\zone()`), `assets/inspector.js` and `assets/inspector.css` (it only prints the reasons the server gives), `inc/abilities/decisions/namespace.php` | `tests/e2e/inspector.spec.js`. It never gives out a token, nothing is counted or announced while it is on, and visitors never get it |
 | Change what a zone prints into the page | `blocks/zone/index.php`, `inc/delivery/namespace.php` | the spec's appendix, part 2: the `data-flight-*` hooks are the contract with the theme |
-| Change the Flights, Creatives, Orders or Sponsors lists | `inc/lists/namespace.php` | `tests/e2e/records.spec.js` |
+| Change the Flights, Creatives, Orders or Sponsors lists, or the notes above an edit screen (`in_use()`) | `inc/lists/namespace.php` | `tests/e2e/records.spec.js` |
 | Change how a theme registers zones, or what its own zone style reads (`freewp_flight_zone()`, `freewp_flight_label()`) | `inc/zones/namespace.php`, `inc/functions.php` | the spec's appendix; it is the contract with the theme |
 | Change what is counted, what is refused, or the counting switch | `inc/counting/namespace.php` (`read()` and `verdict()` are pure), `blocks/zone/rpc.php` (the open `count` function), `kindsFor()` in `blocks/zone/zone.view.js` | `tests/php/CountingTest.php`, `tests/js/count.test.mjs`, `tests/e2e/counting.spec.js` (runs only on a production site); the spec's Counting and reporting |
 | Add or change an ability (what a program, the MCP connector or REST can do) | `inc/abilities/namespace.php` (registration and the helpers every record shares: find, list, save as a draft, change, publish), then the area's own folder: `creatives/`, `flights/`, `orders/`, `report/`, `previews/`, `decisions/`, `changes/` or `trash/` (each `changes()` is pure); `switches/` holds the ones Settings switches on or off (`SWITCHABLE`, `is_on()`) | `tests/php/AbilitiesTest.php`, `tests/e2e/abilities.spec.js`, `tests/e2e/trash.spec.js`; the spec's Abilities, for MCP. Ability names are permanent |
@@ -184,7 +184,8 @@ retries. A step must be safe to run twice.
 3. Every pull request lists the commands to run after deploy, even when it
    is only `wp flight deploy`.
 4. Each merge to `main` with a new version becomes a tagged GitHub release
-   with both installable zips (`.github/workflows/release.yml`). Flight has
+   with both installable zips (`.github/workflows/release.yml`), once CI has
+   passed on that commit. Flight has
    no updater of its own: a site installs each new zip by hand. The
    plugin header's `Update URI` only keeps WordPress from offering a
    WordPress.org plugin of the same name in its place.
@@ -197,7 +198,7 @@ retries. A step must be safe to run twice.
 | --- | --- |
 | `composer repo-check` | `scripts/check.php`: one version everywhere, every `inc/` file loaded, every `bootstrap()` called, hooks only in `bootstrap()`, no closures on hooks |
 | `composer lint` | PHPCS: WordPress VIP plus Human Made. Warnings fail |
-| `composer analyse` | PHPStan at level max with WordPress's types. Blockstudio's PHPStan preset joins once Flight ships blocks |
+| `composer analyse` | PHPStan at level max with WordPress's types |
 | `composer test` | PHPUnit on the pure functions, with Brain Monkey for WordPress functions |
 | `npm run test:unit` | Node's test runner on the pure functions in `blocks/zone/zone.view.js`. It is not part of `composer check` |
 

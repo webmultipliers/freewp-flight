@@ -18,6 +18,7 @@
 namespace Freewp\Flight\Creative;
 
 use Freewp\Flight;
+use Freewp\Flight\Lists;
 use Freewp\Flight\Records;
 
 /**
@@ -589,6 +590,7 @@ function editor_assets(): void {
 		Flight\VERSION,
 		true
 	);
+	$post = get_post();
 	wp_localize_script(
 		'flight-creative-panel',
 		'flightCreative',
@@ -600,6 +602,7 @@ function editor_assets(): void {
 			'titles'   => array_combine( array_keys( FORMATS ), array_map( __NAMESPACE__ . '\\title', array_keys( FORMATS ) ) ),
 			'labels'   => array_combine( array_keys( FORMATS['image'] ), array_map( __NAMESPACE__ . '\\label', array_keys( FORMATS['image'] ) ) ),
 			'vague'    => VAGUE,
+			'inUse'    => $post instanceof \WP_Post ? Lists\in_use( $post ) : '',
 		]
 	);
 	wp_set_script_translations( 'flight-creative-panel', 'freewp-flight' );

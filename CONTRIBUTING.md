@@ -91,9 +91,9 @@ what changed for a site and why, in plain words, how it was checked, and the
 commands to run after it deploys (at least `wp flight deploy`). Changes to
 docs, tests or CI alone need no version.
 
-Each new version on `main` becomes a GitHub release with both zips and
-their checksums (`.github/workflows/release.yml`), and `main` also deploys to
-freewp.com, so every merge must be safe to ship on its own.
+Each new version on `main` becomes a GitHub release with both zips and their
+checksums once CI has passed on it (`.github/workflows/release.yml`), and
+`main` also deploys to freewp.com, so every merge must be safe to ship on its own.
 
 If you'd rather not pick a version number, say so in the pull request and
 the maintainer will.

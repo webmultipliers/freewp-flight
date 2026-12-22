@@ -3,6 +3,21 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.29.0
+
+The docs, the spec and the code say the same thing again, after an audit found where they had drifted.
+
+- **A note before you edit something in use.** A flight or a creative that is live, or that has counts, says so on its edit screen: what a change does to the numbers, and when to make a new one instead. The spec promised this and nothing did it.
+- **The spec no longer promises what isn't built:** impressions and clicks in the Flights and Sponsors lists, previews inside the editor at set widths, an inspector link and placement on the Zones screen, a date filter on `list-flights`, ESLint, Blockstudio's PHPStan preset and a run with an ad blocker. Its list of later work names the ones worth building.
+- **The guides are exact about programs.** Adding a sponsor and changing Settings are done in wp-admin only.
+- **Two error codes got Flight's prefix:** `freewp_flight_reason_needed` and `freewp_flight_not_found`. A program that checks for the old ones needs the new names.
+- **The suggested privacy policy text** covers sponsor preview links, which keep a scrambled sender mark for up to five minutes.
+- **A release waits for its checks.** The zips are published only after every check has passed on that commit.
+
+Checked: `composer check`, `npm run test:unit` and the browser checks, with a new one for the note.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.28.0
 
 Two rare races closed, both when several requests do the same thing at the same moment.

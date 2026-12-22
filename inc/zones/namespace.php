@@ -13,9 +13,9 @@
 namespace Freewp\Flight\Zones;
 
 /**
- * Formats Flight knows, named for IAB native ads: `text` (text-only) and
- * `image` (with a title and images, later). A zone lists the ones it has a
- * style for.
+ * Formats Flight knows: `text` and `image`, named for IAB native ads, and
+ * `custom`, a creative built freely on the canvas. A zone lists the ones it
+ * has a style for.
  */
 const FORMATS = [ 'text', 'image', 'custom' ];
 

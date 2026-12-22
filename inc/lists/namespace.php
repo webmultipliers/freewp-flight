@@ -14,6 +14,7 @@ namespace Freewp\Flight\Lists;
 
 use Freewp\Flight\Candidates;
 use Freewp\Flight\Changes;
+use Freewp\Flight\Counting;
 use Freewp\Flight\Creative;
 use Freewp\Flight\Fields;
 use Freewp\Flight\Orders;
@@ -585,6 +586,36 @@ function brand_cell( string $content, string $column, int $term_id ): string {
 }
 
 /**
+ * What to know before editing a flight or a creative that is live or was
+ * ever counted, or an empty string for any other. A note, not a problem:
+ * nothing is wrong until the change is.
+ *
+ * @param \WP_Post $post The flight or creative.
+ */
+function in_use( \WP_Post $post ): string {
+	if ( Records\PLACEMENT === $post->post_type ) {
+		if ( [] !== Counting\served( [ $post->ID ] ) ) {
+			return __( 'This flight has counts. A change applies from now on, and what is already counted stays under the creative, target and order it was counted with. For another order or another place, make a new flight.', 'freewp-flight' );
+		}
+
+		return 'live' === reviewed( Schedule\from_post( $post ) )['state'] ? __( 'This flight is live: a change reaches visitors at once.', 'freewp-flight' ) : '';
+	}
+	if ( Records\CREATIVE !== $post->post_type ) {
+		return '';
+	}
+	if ( Counting\has_counted( $post->ID, 'creative_id' ) ) {
+		return __( 'This creative has counts. If you change its message, the old and the new one share the same numbers. For a new message, make a new creative.', 'freewp-flight' );
+	}
+	foreach ( context()['flights'] as $flight ) {
+		if ( $flight['parent'] === $post->ID && 'live' === reviewed( $flight )['state'] ) {
+			return __( 'This creative is live: a change reaches visitors at once.', 'freewp-flight' );
+		}
+	}
+
+	return '';
+}
+
+/**
  * Problems above a flight's, creative's or order's edit screen.
  */
 function edit_screen_notice(): void {
@@ -595,6 +626,10 @@ function edit_screen_notice(): void {
 	$post = get_post();
 	if ( ! $post instanceof \WP_Post || 'auto-draft' === $post->post_status ) {
 		return;
+	}
+
+	if ( Records\PLACEMENT === $screen->post_type && '' !== in_use( $post ) ) {
+		echo '<div class="notice notice-info" data-flight-in-use><p>' . esc_html( in_use( $post ) ) . '</p></div>';
 	}
 
 	$problems = [];
