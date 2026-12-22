@@ -3,6 +3,22 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.30.0
+
+Flight updates from the Plugins screen, like any other plugin.
+
+- **New releases show in wp-admin.** A site that installed either release zip is offered the next one, with WordPress's own Update button and its automatic updates switch. It works the way Blockstudio's updates do: the same library (Plugin Update Checker) reads a small file attached to the latest GitHub release.
+- **Each site keeps the download it has.** The plain and bundled zips have a file each, so a site with the bundled one gets the next bundled one, with its Blockstudio.
+- **A site that deploys from the repository, as freewp.com does, is never offered an update.** The library is in the release zips only, and a Git checkout is left alone.
+- **Nothing on visitors' pages changes.** The check runs twice a day from cron and in wp-admin, and Flight sends no details of the site with it beyond what WordPress adds to every request.
+- **One last upload by hand.** Versions before this one don't check, so a site on 0.29.0 or older uploads this zip once.
+
+Vinny's call, 2026-12-22; it replaces the 2026-12-20 choice of no updater.
+
+Checked: `composer check` with a new `UpdatesTest`, `npm run test:unit` and the browser checks on both zips, with a new one for what is offered and what is asked for. On a local WordPress 7.1.5, each zip went from 0.29.0 to this version by upload, then to a made-up 0.31.0 with the Update button: the version, the stored data and the right download were in place afterwards, and the PHP log was empty.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.29.0
 
 The docs, the spec and the code say the same thing again, after an audit found where they had drifted.

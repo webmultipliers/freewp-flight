@@ -18,6 +18,7 @@ $freewp_flight_root = dirname( __DIR__, 2 );
 require_once $freewp_flight_root . '/inc/namespace.php';
 require_once $freewp_flight_root . '/inc/dependencies/namespace.php';
 require_once $freewp_flight_root . '/inc/upgrade/namespace.php';
+require_once $freewp_flight_root . '/inc/updates/namespace.php';
 require_once $freewp_flight_root . '/inc/zones/class-registry.php';
 require_once $freewp_flight_root . '/inc/zones/namespace.php';
 require_once $freewp_flight_root . '/inc/records/namespace.php';

@@ -55,12 +55,17 @@ Flight uses that copy and leaves its own alone.
 
 ### Update
 
-Flight doesn't update itself. Download the new zip and upload it the same
-way, choosing "Replace current with uploaded". Then run `wp flight deploy`, or
-open wp-admin as an administrator, so stored data is brought up to date.
+A new release shows on the Plugins screen, and you update Flight there like any
+other plugin. WordPress checks for one twice a day; "Check for updates" beside
+Flight checks now. Then run `wp flight deploy`, or open wp-admin as an
+administrator, so stored data is brought up to date. If you turn on automatic
+updates, that last step waits for the next time an administrator opens wp-admin.
 
-You can switch between the two downloads the same way: they replace each
-other, and your data stays.
+Versions before 0.30.0 don't check for updates. Upload a newer zip once,
+choosing "Replace current with uploaded", and the next ones show by themselves.
+
+A site keeps the download it has. To switch to the other one, upload it the
+same way: they replace each other, and your data stays.
 
 - **The bundled Blockstudio is updated only with Flight.** With the bundled
   download, new Flight releases bring new Blockstudio versions.

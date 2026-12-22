@@ -63,6 +63,13 @@ Blockstudio inside. CI and the release run the same script
 one with the oldest Blockstudio Flight supports, the bundled one with the copy
 it carries.
 
+Beside each zip the script writes a small `.json` file. Sites with that
+download read the latest release's copy to learn of an update
+(`inc/updates/`), so a release without those files reaches nobody. The library
+that reads them, Plugin Update Checker, is Flight's only Composer requirement
+outside development; raising its minor version also means changing its
+namespace in `inc/updates/namespace.php`, which PHPStan points out.
+
 To bundle a newer Blockstudio, run
 `composer update --no-install --working-dir=bundled` and commit
 `bundled/composer.lock`. That changes what ships, so it needs a version.
@@ -91,8 +98,8 @@ what changed for a site and why, in plain words, how it was checked, and the
 commands to run after it deploys (at least `wp flight deploy`). Changes to
 docs, tests or CI alone need no version.
 
-Each new version on `main` becomes a GitHub release with both zips and their
-checksums once CI has passed on it (`.github/workflows/release.yml`), and
+Each new version on `main` becomes a GitHub release with both zips, their
+checksums and their update files once CI has passed on it (`.github/workflows/release.yml`), and
 `main` also deploys to freewp.com, so every merge must be safe to ship on its own.
 
 If you'd rather not pick a version number, say so in the pull request and

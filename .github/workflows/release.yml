@@ -6,7 +6,9 @@ name: Release
 #
 # scripts/package.sh builds both: freewp-flight.zip, Flight alone, and
 # freewp-flight-bundled.zip, the same with Blockstudio inside. CI tests what
-# that script builds. Merges to main also reach freewp.com by the host's own
+# that script builds. The two .json files beside them are what sites read to
+# learn of the release (inc/updates/): without them no site is offered it. gh
+# publishes the release only once every file is up. Merges to main also reach freewp.com by the host's own
 # deploy; the tag and zips are the record of what shipped and the way to roll
 # back. Versions with a suffix (0.2.0-beta.1) are pre-releases.
 
@@ -88,4 +90,4 @@ jobs:
         run: |
           flags=(--latest)
           [ "$PRERELEASE" = true ] && flags=(--prerelease)
-          gh release create "$TAG" build/freewp-flight-bundled.zip build/freewp-flight-bundled.zip.sha256 build/freewp-flight.zip build/freewp-flight.zip.sha256 --target "$COMMIT" --title "$TAG" --notes-file notes.md "${flags[@]}"
+          gh release create "$TAG" build/freewp-flight-bundled.zip build/freewp-flight-bundled.zip.sha256 build/freewp-flight.zip build/freewp-flight.zip.sha256 build/freewp-flight-bundled.json build/freewp-flight.json --target "$COMMIT" --title "$TAG" --notes-file notes.md "${flags[@]}"

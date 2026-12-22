@@ -27,6 +27,8 @@ them; Flight owns everything else.
 - Each release has two zips with the same Flight, both built by
   `scripts/package.sh`: `freewp-flight.zip`, and `freewp-flight-bundled.zip`
   with Blockstudio in `bundled/vendor/` (pinned in `bundled/composer.lock`).
+  Both carry Plugin Update Checker in `vendor/` (pinned in `composer.lock`); a
+  copy deployed from the repository doesn't, so it is never offered an update.
 - PHP namespace `Freewp\Flight\`, text domain `freewp-flight`, hook and
   option names `freewp_flight_`, block and ability names `freewp-flight/`
   (never a bare `flight/`: the prefix keeps them from clashing), WP-CLI
@@ -79,6 +81,7 @@ them; Flight owns everything else.
 | Change Settings, or what deleting Flight removes | `inc/settings/namespace.php` (`clean()` is pure), `uninstall.php` | `tests/php/ScreensTest.php`, `tests/e2e/screens.spec.js` |
 | Change the status line (wp-admin and `wp flight status`) | `inc/status/namespace.php` (`items()`, `refused_item()` are pure) | `tests/php/StatusTest.php`; a warning the Overview should list goes in its `problems()` key list |
 | Change what Flight needs, or how the bundled Blockstudio loads | `inc/dependencies/namespace.php` | the versions in `.github/workflows/ci.yml`, `tests/theme/flight-test/composer.json` and `bundled/composer.json` |
+| Change how a site learns of a new release | `inc/updates/namespace.php` (`feed()` is pure), `scripts/update-feed.php` (the file beside each zip), `.github/workflows/release.yml` (attaches it) | `tests/php/UpdatesTest.php`, `tests/e2e/updates.spec.js`. The two files' names and addresses never change: installed sites read them |
 | Change what a release ships, or bundle a newer Blockstudio | `scripts/package.sh`, `.gitattributes`, `bundled/` | `composer package`; CONTRIBUTING, The two downloads |
 | Change the text Flight suggests for the privacy policy | `inc/privacy/namespace.php` | It must match what `inc/counting/` really does |
 | Change the post-deploy command | `inc/cli/class-command.php` | `docs/hosting.md`, Commands |
@@ -185,9 +188,10 @@ retries. A step must be safe to run twice.
    is only `wp flight deploy`.
 4. Each merge to `main` with a new version becomes a tagged GitHub release
    with both installable zips (`.github/workflows/release.yml`), once CI has
-   passed on that commit. Flight has
-   no updater of its own: a site installs each new zip by hand. The
-   plugin header's `Update URI` only keeps WordPress from offering a
+   passed on that commit. Sites
+   that installed a zip are offered it on the Plugins screen, from the update
+   file beside their zip (`inc/updates/`). The
+   plugin header's `Update URI` keeps WordPress from offering a
    WordPress.org plugin of the same name in its place.
 
 ## Checks

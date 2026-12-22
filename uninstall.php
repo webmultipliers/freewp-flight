@@ -6,7 +6,8 @@
  * Settings > Data (the option `freewp_flight_remove_data` is `yes`).
  * Otherwise deleting the plugin leaves everything in place, so reinstalling
  * it brings the schedule and the numbers back, and only Flight's own
- * bookkeeping (its locks, its upgrade error, its hourly jobs) goes. Only
+ * bookkeeping (its locks, its upgrade error, its scheduled jobs, what its last update
+ * check found) goes. Only
  * the site it runs on is cleaned: on a network, each site's own data stays. Nothing of the theme's is touched.
  *
  * Flight's code isn't loaded here, so the names below are written out:
@@ -23,6 +24,9 @@ foreach ( [ 'freewp_flight_upgrade_lock', 'freewp_flight_upgrade_error', 'freewp
 // The hourly jobs run Flight's code, which is gone.
 wp_clear_scheduled_hook( 'blockstudio_cron_freewp_flight_zone_candidates' );
 wp_clear_scheduled_hook( 'blockstudio_cron_freewp_flight_zone_tokens' );
+// What the update checker keeps.
+wp_clear_scheduled_hook( 'puc_cron_check_updates-freewp-flight' );
+delete_site_option( 'external_updates-freewp-flight' );
 
 if ( 'yes' !== get_option( 'freewp_flight_remove_data' ) ) {
 	return;

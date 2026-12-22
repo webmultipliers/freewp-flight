@@ -16,6 +16,7 @@ Only the latest release gets security fixes. Flight is released often and
 every release keeps stored data compatible with the one before it, so
 updating is the fix. That includes the copy of Blockstudio inside
 `freewp-flight-bundled.zip`, which is updated only by a Flight release.
+Sites that installed 0.30.0 or later are offered it on the Plugins screen.
 
 ## What is in scope
 
