@@ -373,7 +373,7 @@ function style(): void {
 	if ( [] === array_filter( Spots\all(), static fn ( array $spot ): bool => $spot['on'] && 'block' !== $spot['where'] ) ) {
 		return;
 	}
-	echo '<style id="flight-spots">.flight-spot{margin-block:1.5em;clear:both}.flight-spot-item{list-style:none}.flight-spot:has(>[data-flight-zone][hidden]),.flight-spot-item:has([data-flight-zone][hidden]){display:none}[data-flight-spot="header"],[data-flight-spot="footer"]{box-sizing:border-box;width:100%;max-width:var(--wp--style--global--wide-size,75rem);margin-inline:auto;padding-inline:var(--wp--style--root--padding-left,1rem) var(--wp--style--root--padding-right,1rem)}@media (scripting:none){.flight-spot,.flight-spot-item{display:none}}</style>' . "\n";
+	echo '<style id="flight-spots">.flight-spot{margin-block:1.5em;clear:both;scroll-margin-block:6em}.flight-spot-item{list-style:none}.flight-spot:has(>[data-flight-zone][hidden]),.flight-spot-item:has([data-flight-zone][hidden]){display:none}[data-flight-spot="header"],[data-flight-spot="footer"]{box-sizing:border-box;width:min(100%,100vw - var(--wp--style--root--padding-left,1rem) - var(--wp--style--root--padding-right,1rem));max-width:var(--wp--style--global--wide-size,75rem);margin-inline:auto}[data-flight-spot="list"]{width:min(100%,100vw - 3rem);max-width:var(--wp--style--global--content-size,45rem);margin-inline:auto}@media (scripting:none){.flight-spot,.flight-spot-item{display:none}}</style>' . "\n";
 }
 
 /**

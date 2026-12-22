@@ -21,7 +21,6 @@
 
 /* The one "Show me where" opened. */
 .flight-inspecting .flight-spot:target {
-	scroll-margin-block: 6em;
 	outline: 4px solid #2271b1;
 	outline-offset: 6px;
 }

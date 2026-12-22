@@ -1,8 +1,9 @@
 # Zones in your theme
 
-Flight never decides where sponsored messages go: your theme does. It
-registers each zone, places it in a template and, if you like, gives it your
-site's look. A small plugin of your own can do the same.
+Zones can be made in wp-admin with no code: see [Zones](zones.md). A theme, or
+a small plugin of your own, registers its own when a zone belongs to the
+design: at an exact spot in a template, aimed at the page's category, or with
+your site's look. A theme's zones can't be moved from wp-admin.
 
 ## 1. Register the zone
 
@@ -42,7 +43,11 @@ In a block template:
 In a PHP template:
 
 ```php
-<?php echo do_blocks( '<!-- wp:freewp-flight/zone {"blockstudio":{"attributes":{"zone":"sidebar"}}} /-->' ); ?>
+<?php
+if ( function_exists( 'freewp_flight_print_zone' ) ) {
+	freewp_flight_print_zone( 'sidebar' );
+}
+?>
 ```
 
 The page needs a real `<head>` with `wp_head()`, so the zone's style and
@@ -101,6 +106,10 @@ for a full example. What to keep:
 These hooks are the whole contract between a theme and Flight. The
 [spec's appendix](spec.md#appendix-the-contract-between-flight-and-the-theme)
 gives it in full.
+
+This look is used for every zone, the ones made in wp-admin too. Flight wraps
+those it places itself in `<div class="flight-spot">`, with room above and
+below.
 
 ## Lists that load more
 

@@ -166,7 +166,7 @@ function fields( array $spot ): void {
 			<p class="flight-field">
 				<label for="flight-zone-name"><?php esc_html_e( 'Name', 'freewp-flight' ); ?></label>
 				<input type="text" id="flight-zone-name" name="name" value="<?php echo esc_attr( $spot['name'] ); ?>" maxlength="80" required autocomplete="off">
-				<span class="description"><?php esc_html_e( 'What you, and your sponsors in a report, call it. Such as "In articles".', 'freewp-flight' ); ?></span>
+				<span class="description"><?php esc_html_e( 'Sponsors see it in their report. Such as "In articles".', 'freewp-flight' ); ?></span>
 			</p>
 			<p class="flight-field">
 				<label for="flight-zone-where"><?php esc_html_e( 'Where it goes', 'freewp-flight' ); ?></label>
@@ -177,22 +177,20 @@ function fields( array $spot ): void {
 					<?php endforeach; ?>
 				</select>
 			</p>
-			<p class="flight-field" data-flight-for="<?php echo esc_attr( implode( ' ', Spots\NUMBERED ) ); ?>">
-				<label for="flight-zone-number">
-					<span data-flight-for="paragraph"><?php esc_html_e( 'After paragraph number', 'freewp-flight' ); ?></span>
-					<span data-flight-for="heading"><?php esc_html_e( 'Before heading number', 'freewp-flight' ); ?></span>
-					<span data-flight-for="list"><?php esc_html_e( 'After every how many posts', 'freewp-flight' ); ?></span>
-				</label>
-				<input type="number" class="small-text" id="flight-zone-number" name="number" min="1" max="<?php echo esc_attr( (string) Spots\MOST ); ?>" value="<?php echo $spot['number'] > 0 ? esc_attr( (string) $spot['number'] ) : ''; ?>">
-			</p>
-			<p class="flight-field" data-flight-for="paragraph heading middle">
-				<label for="flight-zone-min"><?php esc_html_e( 'Skip articles shorter than', 'freewp-flight' ); ?></label>
-				<span><input type="number" class="small-text" id="flight-zone-min" name="min" min="0" value="<?php echo $spot['min'] > 0 ? esc_attr( (string) $spot['min'] ) : ''; ?>"> <?php esc_html_e( 'words (empty: none)', 'freewp-flight' ); ?></span>
-			</p>
-			<fieldset class="flight-field">
-				<legend><?php esc_html_e( 'What it can show', 'freewp-flight' ); ?></legend>
-				<div class="flight-checks"><?php checkboxes( 'formats', array_combine( Zones\FORMATS, array_map( 'Freewp\\Flight\\Creative\\title', Zones\FORMATS ) ), $spot['formats'] ); ?></div>
-			</fieldset>
+			<div class="flight-pair">
+				<p class="flight-field" data-flight-for="<?php echo esc_attr( implode( ' ', Spots\NUMBERED ) ); ?>">
+					<label for="flight-zone-number">
+						<span data-flight-for="paragraph"><?php esc_html_e( 'After paragraph number', 'freewp-flight' ); ?></span>
+						<span data-flight-for="heading"><?php esc_html_e( 'Before heading number', 'freewp-flight' ); ?></span>
+						<span data-flight-for="list"><?php esc_html_e( 'After every how many posts', 'freewp-flight' ); ?></span>
+					</label>
+					<input type="number" class="small-text" id="flight-zone-number" name="number" min="1" max="<?php echo esc_attr( (string) Spots\MOST ); ?>" value="<?php echo $spot['number'] > 0 ? esc_attr( (string) $spot['number'] ) : ''; ?>">
+				</p>
+				<p class="flight-field" data-flight-for="paragraph heading middle">
+					<label for="flight-zone-min"><?php esc_html_e( 'Skip articles shorter than', 'freewp-flight' ); ?></label>
+					<span><input type="number" class="small-text" id="flight-zone-min" name="min" min="0" value="<?php echo $spot['min'] > 0 ? esc_attr( (string) $spot['min'] ) : ''; ?>"> <?php esc_html_e( 'words', 'freewp-flight' ); ?></span>
+				</p>
+			</div>
 			<fieldset class="flight-field">
 				<legend><?php esc_html_e( 'State', 'freewp-flight' ); ?></legend>
 				<div class="flight-checks">
@@ -202,6 +200,10 @@ function fields( array $spot ): void {
 			</fieldset>
 		</div>
 		<div class="flight-form__column">
+			<fieldset class="flight-field">
+				<legend><?php esc_html_e( 'What it can show', 'freewp-flight' ); ?></legend>
+				<div class="flight-checks"><?php checkboxes( 'formats', array_combine( Zones\FORMATS, array_map( 'Freewp\\Flight\\Creative\\title', Zones\FORMATS ) ), $spot['formats'] ); ?></div>
+			</fieldset>
 			<fieldset class="flight-field" data-flight-for="<?php echo esc_attr( $auto ); ?>">
 				<legend><?php esc_html_e( 'On these pages', 'freewp-flight' ); ?></legend>
 				<div class="flight-checks"><?php checkboxes( 'pages', page_labels(), $spot['pages'], page_places() ); ?></div>

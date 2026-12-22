@@ -12,7 +12,7 @@ All of them need an administrator.
 
 | Ability | What it does | |
 | --- | --- | --- |
-| `list-zones` | The zones the theme registers | Reads |
+| `list-zones` | Every zone: the theme's and the ones made in wp-admin | Reads |
 | `list-sponsors` | Every sponsor | Reads |
 | `list-creatives`, `get-creative` | The creatives, with their problems | Reads |
 | `list-flights` | The schedule, filtered by zone, target or state | Reads |
@@ -21,6 +21,7 @@ All of them need an administrator.
 | `get-report` | Delivery for a range of days, and order figures when asked | Reads |
 | `get-change-log` | Who changed a flight or an order, when and how | Reads |
 | `explain-decision` | Why a zone shows what it shows, at any time | Reads |
+| `create-zone`, `update-zone` | Make a zone, change it, switch it on or off. A new one is off unless `on` is true | Writes |
 | `create-creative`, `update-creative`, `publish-creative` | Write a creative | Writes |
 | `create-flight`, `update-flight`, `publish-flight`, `end-flight` | Schedule, start and stop a flight | Writes |
 | `create-order`, `update-order`, `publish-order` | Record an order's terms | Writes |

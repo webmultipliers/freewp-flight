@@ -231,7 +231,9 @@ function render(): void {
 	printf( '<a class="page-title-action" href="%1$s">%2$s</a><hr class="wp-header-end">', esc_url( add_query_arg( 'new', 'yes', address() ) ), esc_html__( 'New zone', 'freewp-flight' ) );
 	notice();
 
-	echo '<div class="flight-panes">';
+	// On a phone the list and the detail are separate views: which one is open is the address's say.
+	$chosen = $new || '' !== asked( 'zone' );
+	printf( '<div class="flight-panes flight-panes--two%s">', $chosen ? ' is-chosen' : '' );
 	printf( '<nav class="flight-panes__list" aria-label="%s"><ul>', esc_attr__( 'Your zones', 'freewp-flight' ) );
 	foreach ( $zones as $key => $zone ) {
 		$current = ! $new && $slug === (string) $key;
@@ -252,6 +254,9 @@ function render(): void {
 		echo '<li class="flight-panes__none">' . esc_html__( 'None yet. Make the first one here.', 'freewp-flight' ) . '</li>';
 	}
 	echo '</ul></nav><section class="flight-panes__detail" aria-labelledby="flight-zone-title">';
+	if ( [] !== $zones ) {
+		printf( '<p class="flight-panes__back"><a href="%1$s">%2$s</a></p>', esc_url( address() ), esc_html__( 'All zones', 'freewp-flight' ) );
+	}
 	if ( $new ) {
 		render_new();
 	} else {

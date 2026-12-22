@@ -3,6 +3,27 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.31.0
+
+Zones without code. Until now a theme had to register every zone and place it. Anyone can now make one in wp-admin and see their own message on the site, on any theme. This is Release 1 of the rewritten spec.
+
+- **Make a zone under Flight > Zones.** Give it a name, choose what it can show and where it goes: after a paragraph, before a heading, in the middle, before or after an article; after every few posts in a list; under the site's header or above its footer; or where you put it, with a block, the shortcode `[freewp_flight_zone zone="…"]` or PHP. Choose the kinds of page and the categories, or everything except some.
+- **"Show me where"** opens a real page at the zone, with the inspector on.
+- **The Zones screen is new.** The list of zones is beside the one you chose, with a tab for what's on in it and a tab for its settings. A theme's zone is listed too, and is still changed in the theme.
+- **Get started.** A site with no zone or no flight has a first tab on the Overview that goes from nothing to a message on the site in three steps.
+- **A post can keep zones off it,** with a switch in the editor's sidebar.
+- **A better plain look.** Flight's own zone style uses the theme's type and colours in a thin frame and holds its room before the message comes. A theme that styles the zone itself, as freewp-theme does, looks as before.
+- **Off, not gone.** A zone can be switched off: it is on no page and keeps its flights and counts. One that was never used can be deleted.
+- **Two abilities,** `create-zone` and `update-zone`, do the same for a program. A zone one makes is off until it says `on`. `list-zones` now says where each zone comes from and whether it is on.
+
+A page builder's page is one block to Flight, so a zone goes before or after it, or inside it with the shortcode, never in the middle of it. Pages your host or a plugin has cached show a new zone once they are cleared.
+
+Nothing changes on freewp.com until someone makes a zone there: its three zones stay the theme's.
+
+Checked: `composer check` with new tests for which pages a zone is on and where it goes, `npm run test:unit`, and the browser checks with new ones for the screen, the places and the first run. By hand on Twenty Twenty-Five, Twenty Twenty-Four, Twenty Twenty-Three, Twenty Twenty-One, Twenty Sixteen and Astra, and with Elementor and Beaver Builder: every place, no broken markup, no sideways scroll.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.30.0
 
 Flight updates from the Plugins screen, like any other plugin.

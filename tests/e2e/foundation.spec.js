@@ -70,7 +70,7 @@ echo '' === Freewp\\Flight\\Locks\\take( 'freewp_flight_e2e_lock', 300 ) ? 'refu
 
 test( 'the Flight screen shows the status line', async ( { browser } ) => {
 	const page = await logIn( browser );
-	await page.goto( '/wp-admin/admin.php?page=flight' );
+	await page.goto( '/wp-admin/admin.php?page=flight&tab=status' );
 
 	await expect( page.getByRole( 'heading', { level: 1, name: 'Flight' } ) ).toBeVisible();
 	const status = page.locator( '#flight-status' );
@@ -91,7 +91,7 @@ test( 'Flight needs no field plugin: its own panels are on flights and orders', 
 	expect( wp( `eval 'echo defined( "RWMB_VER" ) ? "yes" : "no";'` ).trim() ).toBe( 'no' );
 
 	const page = await logIn( browser );
-	await page.goto( '/wp-admin/admin.php?page=flight' );
+	await page.goto( '/wp-admin/admin.php?page=flight&tab=status' );
 	await expect( page.locator( '[data-flight-status="meta_box"]' ) ).toHaveCount( 0 );
 	await expect( page.locator( '[data-flight-status="running"]' ) ).toHaveAttribute( 'data-state', 'ok' );
 
@@ -103,7 +103,7 @@ test( 'Flight needs no field plugin: its own panels are on flights and orders', 
 } );
 
 test( 'signed-out visitors can not open the Flight screen', async ( { page } ) => {
-	await page.goto( '/wp-admin/admin.php?page=flight' );
+	await page.goto( '/wp-admin/admin.php?page=flight&tab=status' );
 	await expect( page ).toHaveURL( /wp-login\.php/ );
 } );
 
