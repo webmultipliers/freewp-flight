@@ -42,6 +42,7 @@ function bootstrap(): void {
 	Abilities\Switches\bootstrap();
 	Admin\bootstrap();
 	Zones\Screen\bootstrap();
+	Availability\Screen\bootstrap();
 	Report\Screen\bootstrap();
 	Settings\bootstrap();
 	CLI\bootstrap();

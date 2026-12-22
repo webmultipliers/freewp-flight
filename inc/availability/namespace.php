@@ -233,7 +233,7 @@ function typical( array $rows, array $days, string $target, array $named, float 
  * @param array<int|string, array{seen: float, served: float}>                           $pages   A typical day, page by page.
  * @param list<array{at: int, asked: bool}>                                              $days    A moment in each day, and whether it was asked about; the days before only use goals up.
  * @param array<int, float>                                                              $left    Served impressions left to each flight with a goal, by ID.
- * @return array{views: array<int, float>, shares: array<int, float>} By flight ID: viewable impressions, and the share, 0 to 100, of the page on the days it runs.
+ * @return array{views: array<int, float>, shares: array<int, float>, daily: list<array<int, float>>} By flight ID: viewable impressions, and the share, 0 to 100, of the page on the days it runs. `daily` is each day asked about: what each flight has of the page that day.
  */
 function walk( array $flights, string $zone, string $target, array $pages, array $days, array $left ): array {
 	$checked = [];
@@ -249,6 +249,8 @@ function walk( array $flights, string $zone, string $target, array $pages, array
 	$weights = ( array_sum( $checked ) > 0 ? $checked : array_fill_keys( array_keys( $checked ), 1.0 ) ) + $others;
 
 	$views = [];
+	$daily = [];
+	$whole = array_sum( $weights );
 	$got   = [];
 	$open  = [];
 	$out   = [];
@@ -261,6 +263,7 @@ function walk( array $flights, string $zone, string $target, array $pages, array
 
 	foreach ( $days as $day ) {
 		$rest = 1.0;
+		$held = [];
 		while ( $rest > 0.000001 ) {
 			// The same flights running and the same goals used up decide the same.
 			$running = array_column( array_filter( $flights, static fn ( array $flight ): bool => $flight['from'] <= $day['at'] && ( 0 === $flight['to'] || $day['at'] <= $flight['to'] ) ), 'id' );
@@ -288,6 +291,7 @@ function walk( array $flights, string $zone, string $target, array $pages, array
 					$open[ $id ] = ( $open[ $id ] ?? 0.0 ) + $weights[ $page ] * $part;
 				}
 				foreach ( $decided['shares'] as $id => $share ) {
+					$held[ $id ]  = ( $held[ $id ] ?? 0.0 ) + ( $whole > 0 ? $weights[ $page ] / $whole : 0.0 ) * $part * $share;
 					$got[ $id ]   = ( $got[ $id ] ?? 0.0 ) + $weights[ $page ] * $part * $share;
 					$views[ $id ] = ( $views[ $id ] ?? 0.0 ) + ( $checked[ $page ] ?? 0.0 ) * $part * $share / 100;
 				}
@@ -301,6 +305,9 @@ function walk( array $flights, string $zone, string $target, array $pages, array
 			}
 			$rest -= $part;
 		}
+		if ( $day['asked'] ) {
+			$daily[] = $held;
+		}
 	}
 
 	$shares = [];
@@ -313,7 +320,38 @@ function walk( array $flights, string $zone, string $target, array $pages, array
 	return [
 		'views'  => $views,
 		'shares' => $shares,
+		'daily'  => $daily,
 	];
+}
+
+/**
+ * Days in a row that are shared the same way, as one stretch each. Pure.
+ *
+ * @param string                  $starts The first day, Y-m-d.
+ * @param list<array<int, float>> $daily  From walk(): each day's shares, by flight ID.
+ * @return list<array{starts: string, ends: string, days: int, shares: array<int, float>}>
+ */
+function stretches( string $starts, array $daily ): array {
+	$found = [];
+	foreach ( $daily as $i => $shares ) {
+		$shares = array_filter( array_map( static fn ( float $share ): float => round( $share, 1 ), $shares ), static fn ( float $share ): bool => $share > 0 );
+		ksort( $shares );
+		$day  = Report\shift( $starts, $i );
+		$last = count( $found ) - 1;
+		if ( $last >= 0 && $found[ $last ]['shares'] === $shares ) {
+			$found[ $last ]['ends'] = $day;
+			++$found[ $last ]['days'];
+			continue;
+		}
+		$found[] = [
+			'starts' => $day,
+			'ends'   => $day,
+			'days'   => 1,
+			'shares' => $shares,
+		];
+	}
+
+	return $found;
 }
 
 /**
@@ -327,7 +365,7 @@ function walk( array $flights, string $zone, string $target, array $pages, array
  * @param string                                                                                        $since  The day empty zones began to be counted, or ''.
  * @param string                                                                                        $today  Today, Y-m-d.
  * @param DateTimeZone                                                                                  $tz     The site's time zone.
- * @return array{views: int|null, missing: string, share: float|null, typical: array{median: int, low: int, high: int}|null, days_counted: int, before: array<int, float>, after: array<int, float>} `missing` says why there is no number: few-days, no-rate, or ''.
+ * @return array{views: int|null, missing: string, share: float|null, typical: array{median: int, low: int, high: int}|null, days_counted: int, before: array<int, float>, after: array<int, float>, timeline: list<array{starts: string, ends: string, days: int, shares: array<int, float>}>} `missing` says why there is no number: few-days, no-rate, or ''.
  */
 function estimate( array $ask, array $booked, array $left, array $rows, array $on, string $since, string $today, DateTimeZone $tz ): array {
 	$rows   = array_values( array_filter( $rows, static fn ( array $row ): bool => in_array( $row['day'], $on, true ) ) );
@@ -386,6 +424,7 @@ function estimate( array $ask, array $booked, array $left, array $rows, array $o
 		'days_counted' => count( $days ),
 		'before'       => array_map( static fn ( float $share ): float => round( $share, 1 ), $before['shares'] ),
 		'after'        => array_map( static fn ( float $share ): float => round( $share, 1 ), $after['shares'] ),
+		'timeline'     => stretches( $ask['starts'], $after['daily'] ),
 	];
 }
 
@@ -605,10 +644,12 @@ function notes( array $estimate, string $today ): array {
 }
 
 /**
- * Answer a question about availability. It only reads.
+ * Answer a question about availability. It only reads. `timeline` is the
+ * dates asked about, split where the shares change, with who has what: ID 0
+ * is the flight asked about.
  *
  * @param array{zone: string, target: string, starts: string, ends: string, tier: string, weight: int} $ask One refusal() lets through.
- * @return array{views: int|null, share: float|null, typical: array{median: int, low: int, high: int}|null, days: int, days_counted: int, notes: list<string>, conflicts: list<string>, booked: list<array{id: int, title: string, sponsor: string, tier: string, target: string, starts: string, ends: string, weight: int, share_before: float|null, share_after: float|null}>, drafts: list<array{id: int, title: string, sponsor: string, tier: string, target: string, starts: string, ends: string}>}
+ * @return answer_array
  */
 function check( array $ask ): array {
 	$today   = Schedule\today();
@@ -660,6 +701,21 @@ function check( array $ask ): array {
 		}
 	}
 
+	$tiers    = array_column( $flights, 'tier', 'id' ) + [ ASKED => $ask['tier'] ];
+	$timeline = [];
+	foreach ( $estimate['timeline'] as $stretch ) {
+		$shares = [];
+		foreach ( $stretch['shares'] as $id => $share ) {
+			$shares[] = [
+				'id'      => $id,
+				'sponsor' => $names[ $id ] ?? '',
+				'tier'    => $tiers[ $id ] ?? '',
+				'share'   => $share,
+			];
+		}
+		$timeline[] = [ 'shares' => $shares ] + $stretch;
+	}
+
 	return [
 		'views'        => $estimate['views'],
 		'share'        => $estimate['share'],
@@ -668,5 +724,6 @@ function check( array $ask ): array {
 		'days_counted' => $estimate['days_counted'],
 		'notes'        => notes( $estimate, $today ),
 		'conflicts'    => conflicts( $ask, $flights, $estimate['share'] ),
+		'timeline'     => $timeline,
 	] + $listed;
 }
