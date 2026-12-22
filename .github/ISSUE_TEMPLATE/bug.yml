@@ -22,12 +22,22 @@ body:
     id: status
     attributes:
       label: Flight's status line
-      description: The output of `wp flight status`, or the status box on Flight > Overview. It names the versions of Flight, Blockstudio, WordPress and PHP.
+      description: The output of `wp flight status`, or the status box on Flight > Overview. It names the versions of Flight and Blockstudio, among others.
       render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: download
+    attributes:
+      label: Which download
+      options:
+        - freewp-flight-bundled.zip (Blockstudio inside)
+        - freewp-flight.zip
+        - A checkout of the repository
     validations:
       required: true
   - type: textarea
     id: more
     attributes:
       label: Anything else
-      description: The theme, PHP notices from the log, screenshots.
+      description: The WordPress and PHP versions, the theme, PHP notices from the log, screenshots.

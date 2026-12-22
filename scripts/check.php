@@ -10,6 +10,8 @@
  *   hooks nothing.
  * - No closure or arrow function is passed to add_action() or add_filter(),
  *   so every hook can be found and removed.
+ * - The Blockstudio the bundled zip carries (bundled/composer.lock) is one
+ *   Flight runs on (Dependencies\BLOCKSTUDIO_MIN).
  *
  * Run: php scripts/check.php (composer repo-check). Exits 1 on a failure.
  *
@@ -177,6 +179,15 @@ foreach ( array_merge( [ 'freewp-flight.php', 'uninstall.php' ], freewp_flight_c
 			$freewp_flight_pending = '';
 		}
 	}
+}
+
+// 6. The bundled Blockstudio is new enough.
+$freewp_flight_needs = (string) file_get_contents( $freewp_flight_root . '/inc/dependencies/namespace.php' );
+$freewp_flight_lock  = json_decode( (string) file_get_contents( $freewp_flight_root . '/bundled/composer.lock' ), true );
+preg_match( "/^const BLOCKSTUDIO_MIN = '([^']+)';/m", $freewp_flight_needs, $freewp_flight_min );
+$freewp_flight_carried = ltrim( (string) ( array_column( $freewp_flight_lock['packages'] ?? [], 'version', 'name' )['blockstudio/blockstudio'] ?? '' ), 'v' );
+if ( '' === $freewp_flight_carried || ! isset( $freewp_flight_min[1] ) || version_compare( $freewp_flight_carried, $freewp_flight_min[1], '<' ) ) {
+	freewp_flight_check_fail( "bundled/composer.lock carries Blockstudio '{$freewp_flight_carried}', older than BLOCKSTUDIO_MIN." );
 }
 
 if ( [] !== $freewp_flight_failures ) {

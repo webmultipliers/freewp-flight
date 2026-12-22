@@ -3,6 +3,20 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.25.0
+
+Two downloads, and guides for any site. Flight is open source, but installing it meant finding Blockstudio first, and its docs were written for freewp.com.
+
+- **Each release has two zips.** `freewp-flight.zip` is Flight alone, as before. `freewp-flight-bundled.zip` is the same Flight with Blockstudio 7.7.16 inside, so a site without Blockstudio installs one thing. Both unpack to the same folder, so either replaces the other and nothing is lost.
+- **The bundled Blockstudio gives way.** It loads after the theme, and only when neither the Blockstudio plugin nor the theme brought a copy. To install the Blockstudio plugin later, replace the bundled zip with the plain one first: WordPress refuses to activate the plugin while the bundled copy runs.
+- **The notice for a missing Blockstudio** now names the bundled zip as the other way to fix it.
+- **The docs start from a visitor who has never seen Flight.** A shorter README, and guides for [running Flight](https://github.com/webmultipliers/freewp-flight/blob/main/docs/operating.md), [zones in a theme](https://github.com/webmultipliers/freewp-flight/blob/main/docs/themes.md), [hosting and caching](https://github.com/webmultipliers/freewp-flight/blob/main/docs/hosting.md) and [abilities](https://github.com/webmultipliers/freewp-flight/blob/main/docs/abilities.md).
+- **On freewp.com nothing changes:** its theme brings Blockstudio, as before.
+
+Checked: `composer check`, `npm run test:unit`, and every browser check on a site made from each zip, now also in CI: the plain zip with Blockstudio 7.7.15 in the theme, the bundled zip with no other Blockstudio. By hand: installing the bundled zip over the plain one, and the theme's copy winning over the bundled one.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.24.0
 
 The server decides. Until now Flight published a list of everything that could show, the manifest, and each visitor's browser picked from it. Vinny's call on 2026-12-21: that exposed every option, sent content before anything was decided, and wasn't a decision engine. Now the page asks, the server decides for that request, and only the creative that won is sent.

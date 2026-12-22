@@ -1,0 +1,62 @@
+# Abilities
+
+Every job in Flight's screens can also be done by a program, through
+WordPress's [Abilities API](https://developer.wordpress.org/apis/abilities-api/).
+An ability runs the same code as wp-admin: the same checks, the same warnings,
+the same change log. An MCP plugin that turns abilities into tools can offer
+them to an AI assistant.
+
+All of them need an administrator.
+
+| Ability | What it does | |
+| --- | --- | --- |
+| `list-zones` | The zones the theme registers | Reads |
+| `list-sponsors` | Every sponsor | Reads |
+| `list-creatives`, `get-creative` | The creatives, with their problems | Reads |
+| `list-flights` | The schedule, filtered by zone, target or state | Reads |
+| `list-orders`, `get-order` | The orders, with their flights and problems | Reads |
+| `get-status` | The status line | Reads |
+| `get-report` | Delivery for a range of days, and order figures when asked | Reads |
+| `get-change-log` | Who changed a flight or an order, when and how | Reads |
+| `explain-decision` | Why a zone shows what it shows, at any time | Reads |
+| `create-creative`, `update-creative`, `publish-creative` | Write a creative | Writes |
+| `create-flight`, `update-flight`, `publish-flight`, `end-flight` | Schedule, start and stop a flight | Writes |
+| `create-order`, `update-order`, `publish-order` | Record an order's terms | Writes |
+| `create-preview-link`, `revoke-preview-link` | A sponsor's preview link | Writes |
+| `deploy` | What `wp flight deploy` does | Writes |
+| `delete-creative`, `delete-flight` | Move to the trash. Off until you switch them on | Trashes |
+
+Their full names start with `freewp-flight/`. Each describes its own input and
+output: read them at
+`/wp-json/wp-abilities/v1/abilities/freewp-flight/<name>`.
+
+## Switching them off
+
+Flight > Settings > Abilities has a switch for each one that changes
+something. A switched-off ability stays listed and refuses to run.
+
+## Over the REST API
+
+Sign in as an administrator, for example with an
+[application password](https://developer.wordpress.org/rest-api/using-the-rest-api/authentication/#basic-authentication-with-application-passwords).
+Abilities that read are GET, those that write are POST, and those that trash
+are DELETE.
+
+```sh
+curl --user "admin:xxxx xxxx xxxx xxxx" \
+  https://example.com/wp-json/wp-abilities/v1/abilities/freewp-flight/get-status/run
+
+curl --user "admin:xxxx xxxx xxxx xxxx" \
+  --header "Content-Type: application/json" \
+  --data '{"input":{"id":123}}' \
+  https://example.com/wp-json/wp-abilities/v1/abilities/freewp-flight/publish-flight/run
+```
+
+## Rules a program can rely on
+
+- **What you send is what is saved.** Flight never fills in a value you left
+  out.
+- **New records are drafts.** Nothing shows until its `publish-` ability runs.
+- **Problems come back as data** and never stop a save.
+- **An order's status change needs a `reason`,** kept in its log.
+- **Order figures are internal.** Never send them to a sponsor.

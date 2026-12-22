@@ -3,10 +3,11 @@
 # - checks: the repository check, PHPCS (WordPress VIP + Human Made),
 #   PHPStan at level max and PHPUnit, on the oldest and newest PHP Flight
 #   supports. composer audit for known vulnerabilities.
-# - browser: a fresh WordPress with the test theme
-#   (tests/theme/flight-test, which bundles Blockstudio as freewp-theme
-#   does) and Flight; the post-deploy command as a deploy runs it; the
-#   browser checks in tests/e2e; an empty PHP log.
+# - browser: once for each zip a release ships (scripts/package.sh), a fresh
+#   WordPress with the test theme (tests/theme/flight-test) and that zip; the
+#   post-deploy command as a deploy runs it; the browser checks in tests/e2e;
+#   an empty PHP log. With the plain zip the theme bundles Blockstudio, as
+#   freewp-theme does; with the bundled zip only the zip brings it.
 name: CI
 
 on:
@@ -38,7 +39,9 @@ jobs:
           tools: composer:v2
       - run: composer install --no-interaction --no-progress --prefer-dist
       - name: Known vulnerabilities
-        run: composer audit --locked
+        run: |
+          composer audit --locked
+          composer audit --locked --working-dir=bundled
       - name: Syntax
         run: find . -name '*.php' -not -path './vendor/*' -not -path './node_modules/*' -print0 | xargs -0 -n1 php -l > /dev/null
       - name: Repository check (scripts/check.php)
@@ -56,8 +59,12 @@ jobs:
         run: npm run test:unit
 
   browser:
-    name: Browser checks
+    name: Browser checks (${{ matrix.package }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [freewp-flight, freewp-flight-bundled]
     services:
       mysql:
         image: mysql:8.0
@@ -74,7 +81,8 @@ jobs:
       # Pinned so a new release can't change the result without a commit.
       # WP_VERSION is raised with "Requires at least" in freewp-flight.php;
       # Blockstudio's version is pinned in tests/theme/flight-test/composer.json,
-      # the lowest Flight supports (Dependencies\BLOCKSTUDIO_MIN).
+      # the lowest Flight supports (Dependencies\BLOCKSTUDIO_MIN), and for the
+      # bundled zip in bundled/composer.lock.
       WP_VERSION: '7.1.5'
       WP_CLI: wp --path=/tmp/wordpress
     steps:
@@ -98,15 +106,24 @@ jobs:
           wp config set WP_DEBUG_LOG /tmp/debug.log --path="$WP_PATH"
           wp config set WP_DEBUG_DISPLAY true --raw --path="$WP_PATH"
           wp core install --path="$WP_PATH" --url="$SITE_URL" --title="Test site" --admin_user=admin --admin_password=admin --admin_email=admin@example.test --skip-email
-      - name: The test theme (with Blockstudio, as freewp-theme bundles it)
+      - name: The test theme
         run: |
           cp -r "$GITHUB_WORKSPACE/tests/theme/flight-test" "$WP_PATH/wp-content/themes/flight-test"
-          composer install --working-dir="$WP_PATH/wp-content/themes/flight-test" --no-dev --no-interaction --no-progress --prefer-dist
           wp theme activate flight-test --path="$WP_PATH"
-      - name: Install Flight (as a release does)
+      - name: Blockstudio in the theme (as freewp-theme bundles it)
+        if: matrix.package == 'freewp-flight'
+        run: composer install --working-dir="$WP_PATH/wp-content/themes/flight-test" --no-dev --no-interaction --no-progress --prefer-dist
+      - name: Build the zips (as a release does)
+        run: bash scripts/package.sh
+      - name: Install Flight from its zip
         run: |
-          rsync -a --exclude node_modules --exclude vendor --exclude .git --exclude tests "$GITHUB_WORKSPACE/" "$WP_PATH/wp-content/plugins/freewp-flight/"
-          wp plugin activate freewp-flight --path="$WP_PATH"
+          wp plugin install "build/${{ matrix.package }}.zip" --activate --path="$WP_PATH"
+          from=$(wp eval 'echo BLOCKSTUDIO_DIR;' --path="$WP_PATH")
+          echo "Blockstudio runs from $from"
+          case "${{ matrix.package }}:$from" in
+            freewp-flight:*/themes/flight-test/vendor/*|freewp-flight-bundled:*/plugins/freewp-flight/bundled/vendor/*) ;;
+            *) echo "::error::Blockstudio runs from the wrong place"; exit 1 ;;
+          esac
       - name: Post-deploy command
         run: wp flight deploy --path="$WP_PATH"
       - name: Serve

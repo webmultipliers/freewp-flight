@@ -13,15 +13,20 @@ first-party, and reports on them. No ad network, no outside script, no
 cookies. The theme (`webmultipliers/freewp-theme`) places zones and styles
 them; Flight owns everything else.
 
-- How to run Flight day to day (booking, Exclusive, House cover,
-  make-goods, what each field does) is `docs/operating.md`. A change to
-  what an operator sees or does updates it.
+- The guides for people who use Flight are in `docs/` (`docs/README.md`
+  lists them): `operating.md` (booking to renewal), `themes.md` (zones),
+  `hosting.md` (caches, cron, commands), `abilities.md` (programs). They are
+  written for any site, not for freewp.com. A change to what their readers see
+  or do updates them, in the same pull request.
 - The spec is `docs/spec.md`, a copy of the Claude Doc it names at the top.
   It says what Flight does and why; when it and the code differ, ask
   before changing either.
 - Flight is open source (GPL-2.0-or-later). Outside contributors start at
   `CONTRIBUTING.md`; security reports follow `SECURITY.md`, never a public
   issue.
+- Each release has two zips with the same Flight, both built by
+  `scripts/package.sh`: `freewp-flight.zip`, and `freewp-flight-bundled.zip`
+  with Blockstudio in `bundled/vendor/` (pinned in `bundled/composer.lock`).
 - PHP namespace `Freewp\Flight\`, text domain `freewp-flight`, hook and
   option names `freewp_flight_`, block and ability names `freewp-flight/`
   (never a bare `flight/`: the prefix keeps them from clashing), WP-CLI
@@ -36,7 +41,8 @@ them; Flight owns everything else.
   `inc/creative/` registers them and decides whether a creative's
   content is a standard or a custom creative.
 - Requires WordPress 7.1+, PHP 8.2+ and Blockstudio 7.7.15+ (the free
-  plugin, or a copy a theme bundles, as freewp-theme does). Without Blockstudio Flight runs nothing and tells
+  plugin, a copy a theme bundles, as freewp-theme does, or the bundled zip's
+  own, which loads only when there is no other). Without Blockstudio Flight runs nothing and tells
   administrators why. No field plugin: the panels on flights and orders
   are Flight's own (`inc/fields/`), drawn with WordPress's meta box API.
 
@@ -71,9 +77,10 @@ them; Flight owns everything else.
 | Change sponsor previews (the link, what it shows, how long it works) | `inc/preview/namespace.php` (`parse()`, `matches()`, `days()`, `answer()` are pure; `receive()` answers the zone block's open `read` function in `blocks/zone/rpc.php`), `previewToken()` and `previewCase()` in `blocks/zone/zone.view.js`, `assets/preview-panel.js` (the editor panel, which runs the preview abilities) | `tests/php/PreviewTest.php`, `tests/js/preview.test.mjs`, `tests/e2e/preview.spec.js`; the spec's Sponsor previews. Nothing in a preview is counted or announced |
 | Change Settings, or what deleting Flight removes | `inc/settings/namespace.php` (`clean()` is pure), `uninstall.php` | `tests/php/ScreensTest.php`, `tests/e2e/screens.spec.js` |
 | Change the status line (wp-admin and `wp flight status`) | `inc/status/namespace.php` (`items()`, `refused_item()` are pure) | `tests/php/StatusTest.php`; a warning the Overview should list goes in its `problems()` key list |
-| Change what Flight needs | `inc/dependencies/namespace.php` | the versions in `.github/workflows/ci.yml` |
+| Change what Flight needs, or how the bundled Blockstudio loads | `inc/dependencies/namespace.php` | the versions in `.github/workflows/ci.yml`, `tests/theme/flight-test/composer.json` and `bundled/composer.json` |
+| Change what a release ships, or bundle a newer Blockstudio | `scripts/package.sh`, `.gitattributes`, `bundled/` | `composer package`; CONTRIBUTING, The two downloads |
 | Change the text Flight suggests for the privacy policy | `inc/privacy/namespace.php` | It must match what `inc/counting/` really does |
-| Change the post-deploy command | `inc/cli/class-command.php` | README, Commands |
+| Change the post-deploy command | `inc/cli/class-command.php` | `docs/hosting.md`, Commands |
 | Change what a browser test site has | `tests/theme/flight-test/` | `tests/e2e/` |
 
 ## Rules that break things
@@ -174,7 +181,7 @@ retries. A step must be safe to run twice.
 3. Every pull request lists the commands to run after deploy, even when it
    is only `wp flight deploy`.
 4. Each merge to `main` with a new version becomes a tagged GitHub release
-   with an installable zip (`.github/workflows/release.yml`). Flight has
+   with both installable zips (`.github/workflows/release.yml`). Flight has
    no updater of its own: a site installs each new zip by hand. The
    plugin header's `Update URI` only keeps WordPress from offering a
    WordPress.org plugin of the same name in its place.
@@ -194,9 +201,11 @@ retries. A step must be safe to run twice.
 `npm test` runs the browser checks (`tests/e2e/`) against a running site
 with the test theme active: `SITE_URL` (default `http://127.0.0.1:8080`)
 and `WP_CLI`, the command that runs WP-CLI against it (default `wp`). CI
-(`.github/workflows/ci.yml`) builds that site from scratch: WordPress,
-Blockstudio, the test theme and Flight as a release ships it (no Meta Box), runs
-`wp flight deploy`, the browser checks, and fails on any PHP notice.
+(`.github/workflows/ci.yml`) builds that site from scratch twice, once for
+each release zip: WordPress, the test theme and Flight as the zip ships it (no
+Meta Box). With the plain zip the theme brings Blockstudio, the oldest version
+Flight supports; with the bundled zip only the zip does. Each runs
+`wp flight deploy` and the browser checks, and fails on any PHP notice.
 
 The test theme (`tests/theme/flight-test/`) is the smallest block theme
 that places Flight's zones, so Flight is tested without the real theme. It

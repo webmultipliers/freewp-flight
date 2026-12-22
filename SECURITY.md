@@ -14,7 +14,8 @@ advisory is published once sites have had time to update.
 
 Only the latest release gets security fixes. Flight is released often and
 every release keeps stored data compatible with the one before it, so
-updating is the fix.
+updating is the fix. That includes the copy of Blockstudio inside
+`freewp-flight-bundled.zip`, which is updated only by a Flight release.
 
 ## What is in scope
 
@@ -35,5 +36,6 @@ visitors who aren't signed in:
 - the abilities (`inc/abilities/`), which must check permissions and input.
 
 Out of scope: Blockstudio and WordPress themselves (report those to their
-projects), a site's own theme, and anything that needs an administrator's
+projects; when a fixed Blockstudio is out and the bundled download still
+carries an older one, do tell us), a site's own theme, and anything that needs an administrator's
 account to begin with.

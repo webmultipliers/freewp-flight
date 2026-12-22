@@ -1,4 +1,6 @@
 /vendor/
+/bundled/vendor/
+/build/
 /node_modules/
 /.phpunit.cache/
 /test-results/

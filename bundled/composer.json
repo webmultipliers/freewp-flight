@@ -1,0 +1,15 @@
+{
+	"name": "webmultipliers/freewp-flight-bundled",
+	"description": "What freewp-flight-bundled.zip adds to Flight: Blockstudio. Only scripts/package.sh installs it.",
+	"type": "project",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"php": ">=8.2",
+		"blockstudio/blockstudio": "^7.7.16"
+	},
+	"config": {
+		"platform": {
+			"php": "8.2.0"
+		}
+	}
+}

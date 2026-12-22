@@ -14,6 +14,8 @@ issue.
   from it. It is written for people and coding agents alike.
 - [`docs/spec.md`](docs/spec.md) says what Flight does and why. When a
   change would contradict it, raise that in the issue.
+- [`docs/`](docs/README.md) holds the guides for people who use Flight. A
+  change to what they see or do updates the guide that covers it.
 - [`CHANGELOG.md`](CHANGELOG.md) shows how each change is described.
 
 ## Set up
@@ -25,13 +27,45 @@ checks, a WordPress 7.1 site.
 composer install
 composer check        # repository check, PHPCS, PHPStan, PHPUnit
 npm ci
-npm run test:unit     # the deciding function (Node's test runner)
+npm run test:unit     # the zone script's pure functions (Node's test runner)
 ```
 
-The browser checks (`npm test`) need a WordPress site with the Blockstudio
-plugin, Flight and the test theme (`tests/theme/flight-test`) active; the
-README's Local development section says how. CI runs them on every pull
-request, so you can rely on it if setting up a site is too much.
+A checkout holds no Blockstudio. To run Flight from one, install the
+Blockstudio plugin, or use the test theme below, which carries it.
+
+### Browser checks
+
+CI runs them on every pull request, so you can rely on it if setting up a
+site is too much. To run them yourself you need a WordPress site made for it,
+because they create and delete records and switch plugins off and on. It has
+Flight and the test theme (`tests/theme/flight-test`) active, and an `admin`
+user whose password is `admin` (or set `WP_USER` and `WP_PASS`).
+
+```sh
+cp -r tests/theme/flight-test /path/to/wordpress/wp-content/themes/
+composer install --no-dev --working-dir=/path/to/wordpress/wp-content/themes/flight-test
+php -S 127.0.0.1:8080 -t /path/to/wordpress tests/e2e/router.php
+```
+
+Then, in another terminal:
+
+```sh
+npx playwright install chromium
+SITE_URL=http://127.0.0.1:8080 WP_CLI="wp --path=/path/to/wordpress" npm test
+```
+
+### The two downloads
+
+`composer package` builds both release zips from your last commit into
+`build/`: `freewp-flight.zip`, and `freewp-flight-bundled.zip` with
+Blockstudio inside. CI and the release run the same script
+(`scripts/package.sh`), and CI runs every browser check on each zip: the plain
+one with the oldest Blockstudio Flight supports, the bundled one with the copy
+it carries.
+
+To bundle a newer Blockstudio, run
+`composer update --no-install --working-dir=bundled` and commit
+`bundled/composer.lock`. That changes what ships, so it needs a version.
 
 ## The rules most changes touch
 
@@ -56,6 +90,10 @@ plugin header in `freewp-flight.php`, `Freewp\Flight\VERSION` in
 what changed for a site and why, in plain words, how it was checked, and the
 commands to run after it deploys (at least `wp flight deploy`). Changes to
 docs, tests or CI alone need no version.
+
+Each new version on `main` becomes a GitHub release with both zips and
+their checksums (`.github/workflows/release.yml`), and `main` also deploys to
+freewp.com, so every merge must be safe to ship on its own.
 
 If you'd rather not pick a version number, say so in the pull request and
 the maintainer will.

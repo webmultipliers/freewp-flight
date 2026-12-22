@@ -1,6 +1,6 @@
 {
 	"name": "webmultipliers/freewp-flight",
-	"description": "FreeWP Flight: FreeWP's own first-party sponsorship engine for WordPress.",
+	"description": "First-party sponsorships for WordPress: sponsors, orders, creatives, zones and flights, decided on the server, counted without cookies.",
 	"type": "wordpress-plugin",
 	"license": "GPL-2.0-or-later",
 	"require": {
@@ -30,6 +30,7 @@
 		"analyse": "phpstan analyse --no-progress --memory-limit=1G",
 		"test": "phpunit",
 		"repo-check": "@php scripts/check.php",
+		"package": "bash scripts/package.sh",
 		"check": [
 			"@repo-check",
 			"@lint",
@@ -42,6 +43,7 @@
 		"analyse": "PHPStan at level max with WordPress types. No baseline.",
 		"test": "PHPUnit on the pure PHP, without WordPress.",
 		"repo-check": "The repository's own rules (scripts/check.php).",
+		"package": "Build both release zips from the last commit into build/.",
 		"check": "Everything that needs no WordPress."
 	}
 }
