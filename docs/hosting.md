@@ -1,0 +1,86 @@
+# Hosting and caching
+
+What a site's host, cache and optimising plugins need to know about Flight.
+
+## Page caches and CDNs
+
+Cache pages as you do now. A page holds only empty zones, so it never needs
+clearing when a flight starts, ends or changes. Clear it after changing the
+label's wording in Settings, or after an update whose
+[changelog](../CHANGELOG.md) entry says so.
+
+Once a page has loaded, the script posts to these addresses on your own site:
+
+| Address, under `/wp-json/blockstudio/v1/fn/freewp-flight/zone/` | What it does |
+| --- | --- |
+| `decide` | Answers what each zone near the screen shows |
+| `count` | Counts a showing served, viewed or clicked |
+| `read` | Answers a sponsor's preview link |
+
+- **Never cache them.** They are POST and answer `no-store`; make sure no rule
+  of yours caches `/wp-json/` regardless.
+- **They must work for signed-out visitors.** A security plugin that closes the
+  REST API to visitors closes every zone.
+- **Each page view with a zone costs one small uncached request** to decide,
+  and about two more to count each creative shown. Watch your server's load
+  when you start, and set a rate limit on these addresses at the CDN.
+
+## Optimising plugins
+
+- **Delaying JavaScript** until the visitor's first touch holds sponsored
+  messages back too. Exclude Flight's script: its tag contains
+  `freewp-flight-zone`.
+- **Removing unused CSS** can strip the zones' styles, because a zone is empty
+  when the page is examined. Exclude pages with zones, or the zone's
+  stylesheet.
+
+## Behind a proxy
+
+Flight limits how many messages one sender may post, by a shortened, scrambled
+form of the network address. If your proxy doesn't put the visitor's address
+in `REMOTE_ADDR`, everyone seems to be one sender. Return the address your
+host vouches for:
+
+```php
+add_filter( 'freewp_flight_sender_address', 'mysite_sender_address' );
+```
+
+## Cron and object cache
+
+- **Cron:** an hourly job rebuilds the list of flights that may show, and
+  another deletes used tokens. WordPress's visit-driven cron is enough; a real
+  server cron runs them on time.
+- **Object cache:** optional. Without a persistent one, the limit on messages
+  from one sender is off, and the status line says so. Each showing still
+  counts only once.
+
+## Production, staging and local copies
+
+Counting runs only where `wp_get_environment_type()` is `production`, which is
+what WordPress assumes when nothing is set. On a staging or local copy, set
+`WP_ENVIRONMENT_TYPE` to `staging` or `local`, so its visits aren't counted.
+
+## Commands
+
+```sh
+wp flight deploy        # after every update: upgrade steps, list rebuild, status
+wp flight status        # the status line, also on Flight > Overview
+wp flight counting off  # stop counting on production (on starts it again)
+```
+
+`wp flight deploy` is safe to run any number of times. A site that updates by
+deploying files should run it after each deploy. Without WP-CLI, an
+administrator's next wp-admin visit runs the same upgrade steps.
+
+## Which Blockstudio runs
+
+Flight needs one copy of [Blockstudio](https://blockstudio.dev), and the
+status line names its version. When a site has several, the Blockstudio plugin
+comes first, then a copy in the theme, then the one inside
+`freewp-flight-bundled.zip`. They never run together, and Flight says so when
+the one that runs is too old for it.
+
+## Removing Flight
+
+Deactivating Flight changes no data. Deleting it keeps its data too, unless
+you chose otherwise under Flight > Settings > Data.

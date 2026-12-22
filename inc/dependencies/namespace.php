@@ -4,9 +4,12 @@
  *
  * Flight builds its blocks with Blockstudio. Its field panels are its own,
  * drawn with WordPress's meta box API, so no other plugin is needed.
- * Blockstudio usually arrives with the theme, which loads after plugins, so
- * nothing here is checked while plugins load: the checks run on hooks that
- * fire once the theme is in.
+ *
+ * Blockstudio comes from its own plugin, from the theme, or from Flight's
+ * bundled package (freewp-flight-bundled.zip, scripts/package.sh), whose copy
+ * loads only when neither of the others brought one. The theme loads after
+ * plugins, so nothing here is loaded or checked while plugins load: it runs
+ * on hooks that fire once the theme is in.
  *
  * Without it, Flight shows nothing anywhere and says why in wp-admin.
  * WordPress and PHP versions are enforced by the plugin header.
@@ -22,10 +25,31 @@ namespace Freewp\Flight\Dependencies;
 const BLOCKSTUDIO_MIN = '7.7.15';
 
 /**
+ * The bundled package's Blockstudio, from Flight's folder. The plain package
+ * and a checkout of the repository don't have it.
+ */
+const BUNDLED = '/bundled/vendor/autoload.php';
+
+/**
  * Hook in.
  */
 function bootstrap(): void {
+	// Last, so a copy the theme loads while it sets up always wins.
+	add_action( 'after_setup_theme', __NAMESPACE__ . '\\load_bundled', PHP_INT_MAX );
 	add_action( 'admin_notices', __NAMESPACE__ . '\\admin_notice' );
+}
+
+/**
+ * Load the bundled package's Blockstudio, unless the site already has one.
+ * Two copies never run together, and the site's own copy wins whatever its
+ * version: Flight never decides which Blockstudio a theme runs on.
+ */
+function load_bundled(): void {
+	$autoload = dirname( __DIR__, 2 ) . BUNDLED;
+
+	if ( '' === version_of( 'BLOCKSTUDIO_VERSION' ) && is_readable( $autoload ) ) {
+		require_once $autoload;
+	}
 }
 
 /**
@@ -65,7 +89,7 @@ function problems( array $versions ): array {
 	if ( '' === $versions['blockstudio'] ) {
 		$problems[] = sprintf(
 			/* translators: %s: minimum Blockstudio version. */
-			__( 'Blockstudio %s or later is missing. Install the free Blockstudio plugin from github.com/inline0/blockstudio/releases, or use a theme that bundles it.', 'freewp-flight' ),
+			__( 'Blockstudio %s or later is missing. Install the free Blockstudio plugin from github.com/inline0/blockstudio/releases, or replace Flight with its bundled package, freewp-flight-bundled.zip, which includes it.', 'freewp-flight' ),
 			BLOCKSTUDIO_MIN
 		);
 	} elseif ( version_compare( $versions['blockstudio'], BLOCKSTUDIO_MIN, '<' ) ) {

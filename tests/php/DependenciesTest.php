@@ -24,6 +24,7 @@ final class DependenciesTest extends TestCase {
 
 		$this->assertCount( 1, $problems );
 		$this->assertStringContainsString( 'Blockstudio 7.7.15 or later is missing', $problems[0] );
+		$this->assertStringContainsString( 'freewp-flight-bundled.zip', $problems[0] );
 	}
 
 	public function test_old_blockstudio_is_named_with_both_versions(): void {

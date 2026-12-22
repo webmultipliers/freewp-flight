@@ -1,14 +1,14 @@
 name: Release
 
-# Cuts a GitHub release with an installable plugin zip whenever main carries
+# Cuts a GitHub release with two installable plugin zips whenever main carries
 # a version that has no tag yet. A merge that does not bump the version
 # (docs, CI) finds the tag there and does nothing.
 #
-# Merges to main also reach freewp.com by the host's own deploy; the tag and
-# zip are the record of what shipped and the way to roll back. The zip is
-# `git archive` of the commit (export-ignore in .gitattributes keeps
-# development files out); Flight has no runtime Composer packages, so
-# nothing is added. Versions with a suffix (0.2.0-beta.1) are pre-releases.
+# scripts/package.sh builds both: freewp-flight.zip, Flight alone, and
+# freewp-flight-bundled.zip, the same with Blockstudio inside. CI tests what
+# that script builds. Merges to main also reach freewp.com by the host's own
+# deploy; the tag and zips are the record of what shipped and the way to roll
+# back. Versions with a suffix (0.2.0-beta.1) are pre-releases.
 
 on:
   push:
@@ -31,6 +31,7 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
+          tools: composer:v2
 
       - name: Read the version
         id: version
@@ -51,22 +52,19 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build the zip
+      - name: Build the zips
         if: steps.exists.outputs.exists == 'false'
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          # The runner's own token, so GitHub doesn't limit Composer's download.
+          COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ github.token }}"}}'
         run: |
-          SLUG=freewp-flight
-          git archive --format=zip --prefix="$SLUG/" -o "$SLUG.zip" HEAD
-          files=$(unzip -Z1 "$SLUG.zip")
-          for f in freewp-flight.php uninstall.php inc/namespace.php; do
-            grep -qxF "$SLUG/$f" <<< "$files" || { echo "::error::$f is missing from the zip"; exit 1; }
-          done
-          if grep -E "^$SLUG/(\.github/|tests/|scripts/|docs/|node_modules/|vendor/|AGENTS\.md|CLAUDE\.md|CONTRIBUTING\.md|CODE_OF_CONDUCT\.md|SECURITY\.md|phpstan|phpcs|phpunit|package|composer|playwright)" <<< "$files"; then
-            echo "::error::Dev files (above) are in the zip; check .gitattributes"; exit 1
-          fi
-          sha256sum "$SLUG.zip" > "$SLUG.zip.sha256"
+          bash scripts/package.sh
           awk -v h="## $VERSION" '$0 == h {on=1; next} on && /^## / {exit} on' CHANGELOG.md > notes.md
+          {
+            echo
+            echo '**Which download?** `freewp-flight-bundled.zip` includes Blockstudio: choose it when your site has none. `freewp-flight.zip` is Flight alone, for a site that has Blockstudio as a plugin or in its theme.'
+          } >> notes.md
 
       - name: Publish
         if: steps.exists.outputs.exists == 'false'
@@ -77,4 +75,4 @@ jobs:
         run: |
           flags=(--latest)
           [ "$PRERELEASE" = true ] && flags=(--prerelease)
-          gh release create "$TAG" freewp-flight.zip freewp-flight.zip.sha256 --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md "${flags[@]}"
+          gh release create "$TAG" build/freewp-flight-bundled.zip build/freewp-flight-bundled.zip.sha256 build/freewp-flight.zip build/freewp-flight.zip.sha256 --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md "${flags[@]}"

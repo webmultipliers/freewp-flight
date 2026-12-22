@@ -1,9 +1,11 @@
 # Running Flight day to day
 
 How to do the common jobs in wp-admin, and what each field really does. The
-why behind every rule is in [`spec.md`](spec.md). Everything here can also be
-done over the abilities (MCP or REST); the screens and the abilities run the
-same code.
+why behind every rule is in the [spec](spec.md). Everything here can also be
+done by a program, over the [abilities](abilities.md).
+
+Before the first booking, your theme needs at least one
+[zone](themes.md), and each zone needs [House cover](#house-cover).
 
 Problems never stop a save. Flight saves what you enter and lists what is
 wrong as a warning: on the record's own edit screen after saving, in the
@@ -56,7 +58,7 @@ Exclusive flights are booked per zone each month, and per page under
 
 ## House cover
 
-A House flight is FreeWP's own message. Give every zone one House flight on
+A House flight is your site's own message, such as an invitation to sponsor. Give every zone one House flight on
 target Any with no end date: it shows whenever nothing Paid or Exclusive is
 live, so the zone never closes empty. The Overview lists every zone without
 one. A House flight needs no order; link it to a House order only to put a

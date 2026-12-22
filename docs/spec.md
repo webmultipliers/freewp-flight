@@ -1,8 +1,14 @@
-<!-- A copy of the spec (rev 340, 2026-12-20). The spec itself is the Claude Doc https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; when the two differ, the doc wins. -->
+<!--
+What Flight does and why, in full. It was written to build Flight for
+freewp.com, so it names FreeWP's own zones, theme and plans; the guides in
+this folder are the way in for any other site. To change what it says, open an
+issue first. (Maintainer: this is a copy of a Claude Doc, rev 430,
+https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; change both together.)
+-->
 
 # FreeWP Flight: spec
 
-Dec 18, 2026 · @Vinny
+Started December 18, 2026
 
 ## Summary
 
@@ -13,7 +19,7 @@ A page only knows that a zone is there, so every visitor still gets the same cac
 - **Flight (the plugin) owns:** the records, the rules, the decisions, the zone block and its script, the counting, sponsor previews, the inspector, the admin area, the abilities and the report.
 - **The theme owns:** where zones sit, how a sponsored message looks, and what the site says about sponsorship.
 - **Status:** built and running on freewp.com, released in small versions. Every decision is made except the founding categories and price, which don’t affect the build.
-- **Open source.** Flight is GPL-2.0-or-later and published as GitHub release zips, which a site installs and updates by hand: Flight has no updater of its own. Any theme can register and place zones; freewp-theme is the first.
+- **Open source.** Flight is GPL-2.0-or-later and published as GitHub release zips, which a site installs and updates by hand: Flight has no updater of its own. Each release has two: freewp-flight.zip, and freewp-flight-bundled.zip, the same Flight with Blockstudio inside. Any theme can register and place zones; freewp-theme is the first.
 
 ### Principles
 
@@ -38,7 +44,7 @@ Auctions, ad networks, targeting by person, cookies or anything else stored on a
 | --- | --- | --- |
 | WordPress | 7.1 or later | What freewp.com runs. The block editor is the creative’s canvas, and the Abilities API is in core |
 | PHP | 8.2 or later | Same floor as the theme |
-| Blockstudio | 7.7.15 or later | The zone block, the format blocks, the counting addresses and the scheduled jobs are built with it. Other sites install the free Blockstudio plugin; freewp.com uses the copy its theme bundles. Flight never bundles a copy of its own |
+| Blockstudio | 7.7.15 or later | The zone block, the format blocks, the counting addresses and the scheduled jobs are built with it. A site brings it as the free Blockstudio plugin or in its theme, as freewp.com does, or installs Flight’s bundled package, which carries a copy. That copy loads only when the site has no other, so two never run together |
 | A theme that places zones | Any theme that registers zones on `freewp_flight_zones` and places the zone block; on freewp.com, `freewp-theme` | Without placed zones Flight has nowhere to show anything |
 
 Flight needs no field plugin: the panels on flights and orders are its own, drawn with WordPress’s meta box API, and every value is stored as ordinary post or term meta. Without Blockstudio, Flight does nothing and says why in wp-admin. With Flight switched off or absent, the theme’s pages are unchanged: the zone tag renders nothing and raises no notice. With no zones registered, Flight has nothing to decide, loads no script and says so on its status line.
