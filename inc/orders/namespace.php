@@ -3,8 +3,9 @@
  * Orders: the commercial agreement that authorizes flights.
  *
  * An order is a FLIGHT_ORDER post filed under one sponsor, with its kind,
- * amount, status, payment state, term and reference in post meta (KEYS). A
- * flight links to its order by the order's ID, in the flight's LINK meta.
+ * amount, status, payment state, term and reference in post meta (KEYS). One
+ * booked from a package (inc/packages/) also has the package, how many of its
+ * places it takes and the day its hold ends (inc/bookings/). A flight links to its order by the order's ID, in the flight's LINK meta.
  *
  * gate() is the one place that decides whether a flight's order lets it
  * show; the Flights list, the status line and delivery all ask it.
@@ -39,6 +40,9 @@ const KEYS = [
 	'starts'    => 'flight_order_starts',
 	'ends'      => 'flight_order_ends',
 	'reference' => 'flight_order_reference',
+	'package'   => 'flight_order_package',
+	'places'    => 'flight_order_places',
+	'hold'      => 'flight_order_hold',
 ];
 
 /**
@@ -391,6 +395,9 @@ function from_post( \WP_Post $post ): array {
 		'starts'    => meta( $post->ID, KEYS['starts'] ),
 		'ends'      => meta( $post->ID, KEYS['ends'] ),
 		'reference' => meta( $post->ID, KEYS['reference'] ),
+		'package'   => absint( meta( $post->ID, KEYS['package'] ) ),
+		'places'    => absint( meta( $post->ID, KEYS['places'] ) ),
+		'hold'      => meta( $post->ID, KEYS['hold'] ),
 		'sponsors'  => sponsors( $post->ID ),
 	];
 }
@@ -424,7 +431,7 @@ function load(): array {
  *
  * @param \WP_Post $flight The flight's post.
  * @param string   $tier   The flight's tier.
- * @return array{order: int, gate: string, order_starts: string, order_ends: string}
+ * @return array{order: int, gate: string, order_starts: string, order_ends: string, package: int}
  */
 function of_flight( \WP_Post $flight, string $tier ): array {
 	$order_id = absint( meta( $flight->ID, LINK ) );
@@ -437,6 +444,7 @@ function of_flight( \WP_Post $flight, string $tier ): array {
 		'gate'         => gate( $tier, $order_id, $order, sponsors( $flight->post_parent ), $starts, $ends ),
 		'order_starts' => null !== $order ? $order['starts'] : '',
 		'order_ends'   => null !== $order ? $order['ends'] : '',
+		'package'      => null !== $order ? $order['package'] : 0,
 	];
 }
 

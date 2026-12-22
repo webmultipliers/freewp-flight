@@ -75,7 +75,7 @@ test( 'the abilities are registered in the flight category and shown in REST', a
 	expect( status ).toBe( 200 );
 	const ours = data.filter( ( ability ) => ability.name.startsWith( 'freewp-flight/' ) );
 	expect( ours.map( ( ability ) => ability.name ).sort() ).toEqual(
-		[ 'create-creative', 'create-flight', 'create-order', 'create-preview-link', 'create-zone', 'delete-creative', 'delete-flight', 'deploy', 'end-flight', 'explain-decision', 'get-change-log', 'get-creative', 'get-order', 'get-report', 'get-status', 'list-creatives', 'list-flights', 'list-orders', 'list-sponsors', 'list-zones', 'publish-creative', 'publish-flight', 'publish-order', 'revoke-preview-link', 'update-creative', 'update-flight', 'update-order', 'update-zone' ].map( ( name ) => `freewp-flight/${ name }` )
+		[ 'create-booking', 'create-creative', 'create-flight', 'create-order', 'create-package', 'create-preview-link', 'create-zone', 'delete-creative', 'delete-flight', 'deploy', 'end-flight', 'explain-decision', 'extend-booking', 'get-calendar', 'get-change-log', 'get-creative', 'get-order', 'get-report', 'get-status', 'hold-booking', 'list-creatives', 'list-flights', 'list-orders', 'list-packages', 'list-sponsors', 'list-zones', 'publish-booking', 'publish-creative', 'publish-flight', 'publish-order', 'renew-booking', 'revoke-preview-link', 'update-creative', 'update-flight', 'update-order', 'update-package', 'update-zone' ].map( ( name ) => `freewp-flight/${ name }` )
 	);
 	for ( const ability of ours ) {
 		expect( ability.category ).toBe( 'flight' );

@@ -1,0 +1,212 @@
+/*
+ * The Calendar and the Bookings, over the panes' style (zones.css).
+ */
+.flight-panes--one {
+	display: block;
+	overflow: auto;
+}
+
+.flight-panes--one:focus-visible {
+	outline: 2px solid #2271b1;
+}
+
+.flight-empty {
+	max-width: 34rem;
+	margin: 4rem auto;
+	padding: 0 1.5rem;
+	text-align: center;
+}
+
+.flight-calendar__bar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem 1.5rem;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: 1rem;
+}
+
+.flight-calendar__bar + .flight-panes {
+	margin-top: 0.75rem;
+}
+
+.flight-legend {
+	display: flex;
+	gap: 1.25rem;
+	margin: 0;
+}
+
+.flight-legend li {
+	display: flex;
+	gap: 0.375rem;
+	align-items: center;
+	margin: 0;
+}
+
+.flight-place {
+	flex: none;
+	width: 0.625rem;
+	height: 0.625rem;
+	border: 2px solid #00691c;
+	border-radius: 50%;
+	background: #00691c;
+}
+
+.flight-place[data-holds="held"] {
+	border-color: #996800;
+	background: linear-gradient(90deg, #996800 50%, transparent 50%);
+}
+
+.flight-place[data-holds="free"] {
+	border-color: #8c8f94;
+	background: transparent;
+}
+
+.flight-calendar {
+	width: 100%;
+	min-width: 58rem;
+	border-collapse: separate;
+	border-spacing: 0;
+	table-layout: fixed;
+}
+
+.flight-calendar th,
+.flight-calendar td {
+	padding: 0.75rem;
+	border-bottom: 1px solid #e8e9ea;
+	border-inline-end: 1px solid #e8e9ea;
+	text-align: start;
+	vertical-align: top;
+}
+
+.flight-calendar thead th {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background: #f6f7f7;
+	font-weight: 600;
+}
+
+.flight-calendar thead th[data-now] {
+	box-shadow: inset 0 -3px 0 var(--wp-admin-theme-color, #2271b1);
+}
+
+.flight-calendar tr > :first-child {
+	position: sticky;
+	inset-inline-start: 0;
+	z-index: 2;
+	width: 11rem;
+	background: #f6f7f7;
+}
+
+.flight-calendar tbody th span {
+	display: block;
+	margin-top: 0.125rem;
+	color: #50575e;
+	font-size: 12px;
+	font-weight: 400;
+}
+
+.flight-calendar td[data-state="past"] {
+	background: #f6f7f7;
+}
+
+.flight-calendar td[data-state="full"] {
+	background: #edf8f0;
+}
+
+.flight-calendar td[data-state="over"] {
+	background: #fcf0f1;
+}
+
+.flight-calendar td[data-state="over"] strong {
+	color: #8a2424;
+}
+
+.flight-calendar p,
+.flight-calendar ul,
+.flight-calendar li {
+	margin: 0;
+}
+
+.flight-calendar ul {
+	display: grid;
+	gap: 0.25rem;
+	margin-top: 0.375rem;
+}
+
+.flight-calendar li a {
+	display: flex;
+	gap: 0.375rem;
+	align-items: center;
+	overflow-wrap: anywhere;
+	color: #1d2327;
+	text-decoration: none;
+}
+
+.flight-calendar li a:hover {
+	text-decoration: underline;
+}
+
+.flight-calendar__book {
+	display: inline-block;
+	margin-top: 0.5rem;
+	padding: 0.125rem 0.625rem;
+	border: 1px solid #2271b1;
+	border-radius: 999px;
+	font-size: 12px;
+	text-decoration: none;
+}
+
+.flight-calendar__book:hover {
+	background: #2271b1;
+	color: #fff;
+}
+
+.flight-state[data-state="running"],
+.flight-state[data-state="scheduled"] {
+	background: #d7f0dd;
+	color: #00450c;
+}
+
+.flight-state[data-state="held"],
+.flight-state[data-state="lapsed"],
+.flight-state[data-state="paused"] {
+	background: #fcf0d1;
+	color: #614200;
+}
+
+#flight-bookings .flight-detail .flight-actions form {
+	margin: 0;
+}
+
+.flight-problems ul {
+	margin: 0.5rem 0;
+}
+
+.flight-problems li {
+	margin: 0.25rem 0;
+}
+
+.flight-taken {
+	margin: 0 0 1rem;
+	padding: 0.5rem 0.75rem;
+	border-inline-start: 4px solid #00691c;
+	background: #edf8f0;
+}
+
+.flight-taken[data-over="yes"] {
+	border-color: #996800;
+	background: #fcf0d1;
+}
+
+/* The text ad's short fields side by side, its description and link across. */
+[data-flight-text] {
+	order: 1;
+}
+
+[data-flight-text="desc"],
+[data-flight-text="url"] {
+	grid-column: 1 / -1;
+	order: 2;
+}

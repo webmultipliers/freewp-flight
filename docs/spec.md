@@ -2,7 +2,7 @@
 What Flight does and why, in full. It was written to build Flight for
 freewp.com, so it names FreeWP's own zones, theme and plans; the guides in
 this folder are the way in for any other site. To change what it says, open an
-issue first. (Maintainer: this is a copy of a Claude Doc, rev 502,
+issue first. (Maintainer: this is a copy of a Claude Doc, rev 514,
 https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; change both together.)
 -->
 
@@ -12,7 +12,7 @@ Started December 18, 2026
 
 **FreeWP Flight is everything a WordPress site needs to sell and run its own sponsorships.** You create the places a sponsor can appear, package and price them, take requests, book the sponsor, get their message approved, run it, and show them what it did. It all happens on your own site, with no ad network, no outside script and no cookies.
 
-The running, counting and reporting are built and live on freewp.com. Release 1 (0.31.0) added zones without code, and Release 2 (0.32.0) adds aiming. Selling and working with sponsors come next.
+The running, counting and reporting are built and live on freewp.com. Release 1 (0.31.0) added zones without code, Release 2 (0.32.0) added aiming, and Release 3 (0.33.0) adds packages, the calendar and booking on one screen. The sponsor page and working with sponsors come next.
 
 ## Who it is for
 
@@ -26,7 +26,7 @@ What a sponsor buys is **a share of a place for a term**, not a number of views.
 | --- | --- | --- |
 | Create places | Make a zone in wp-admin, drop it in as a block, or have it inserted for you | Built |
 | Aim | Choose the pages, sections, devices, days and hours a sponsor runs on | Built |
-| Package and book | Price a package, see what is open on a calendar, book it on one screen, renew it | Release 3 |
+| Package and book | Price a package, see what is open on a calendar, book it on one screen, renew it | Built |
 | Sell | Publish a sponsor page and take requests | Release 4 |
 | Work with sponsors | Give a sponsor a sign-in to see results, send a message, approve it and ask to renew | Releases 5 and 6 |
 | Run | Decide on the server what each zone shows: Exclusive, then Paid, then your own House messages | Built |
@@ -65,7 +65,7 @@ Ad networks, auctions and AdSense. Raw HTML or script from a sponsor. Targeting 
 | **Creative** | The message: text ad, image ad, or custom | Built |
 | **Flight** | One placing: this creative, in this zone, aimed here, from this date to that one, at this tier and weight | Built |
 | **Order** | The agreement that lets flights run: kind, amount, term, status | Built |
-| **Package** | What you offer for sale: which zones, for how long, how many sponsors share it, and the price | Release 3 |
+| **Package** | What you offer for sale: which zones, for how long, how many sponsors share it, and the price | Built |
 | **Request** | Someone asking for a package. Accepting it makes a draft booking | Release 4 |
 | **Person** | A WordPress user who belongs to one or more sponsors | Release 5 |
 
@@ -122,7 +122,7 @@ The theme keeps its three zones: `category-header`, `category-list` and `home-li
 
 ### Packages
 
-A package is what you offer. You write it once and book from it many times.
+A package is what you offer. You write it once and book from it many times. Changing it never changes a booking already made. Once booked it can be switched off, not deleted.
 
 | Field | Example |
 | --- | --- |
@@ -132,7 +132,7 @@ A package is what you offer. You write it once and book from it many times.
 | Places | How many sponsors share it at once. One means the only sponsor. Four means a quarter each when all four are sold, and more when they aren’t |
 | Price and currency | $250, or left empty to say “Ask” |
 | Tier | Exclusive or Paid, chosen by you |
-| On the sponsor page | Shown or hidden |
+| On the sponsor page | Shown or hidden, from Release 4 |
 
 **Places are how a share is sold.** A sponsor buys one of four places for March. Nobody has to guess a view count.
 
@@ -140,15 +140,15 @@ A package is what you offer. You write it once and book from it many times.
 
 Flight > Calendar shows packages down the side and months across. Each cell says how many places are taken and by whom: open, held, booked or full. Click an open cell to book it, or a booked one to open the booking.
 
-- **Held** keeps a place for a sponsor who hasn’t agreed yet, until a date you set. It then opens again by itself.
-- **Overbooking is a warning,** not a block.
+- **Held** keeps a place for a sponsor who hasn’t agreed yet, until a date you set. It then opens again by itself. Without a date, a draft keeps its places until you publish or cancel it.
+- **Overbooking is a warning,** not a block, and every booking it touches says so. Only days that really overlap count.
 - **It shows places, not forecasts.** A new site’s calendar is as useful as a busy one’s.
 
 ### Book it on one screen
 
 Pick the sponsor, the package and the start. Flight makes a draft order and one draft flight for each zone, all filled from the package. You add the message, or ask the sponsor for it, then publish everything with one button.
 
-- **Two messages in one booking** become two flights that take turns, so each keeps its own numbers.
+- **Two messages in one booking** become two flights that take turns, so each keeps its own numbers. They share the sponsor’s place, so two messages show no more often than one.
 - **Renew** copies a booking to a new term as a draft: the sponsor, places, messages and price. You enter the new dates.
 - **Pause, extend, end or swap the message** from the same screen.
 - **Without a package** you can still build an order and flights by hand, as today.
@@ -250,7 +250,7 @@ A flight can show when it and its creative are published, its zone exists and ta
 
 1. **The page holds an empty zone,** the same for everyone, with nothing about any sponsor in it.
 2. **Flight’s script asks** about the zones on or near the screen, up to 20 in one request that is never cached.
-3. **The server decides.** It keeps the flights that can show, takes the highest tier that has any (Exclusive, then Paid, then House), prefers those aimed at this page, avoids repeating a creative on the page, and makes one weighted draw. It then reads the winner again from its own records, and draws again if it may no longer show.
+3. **The server decides.** It keeps the flights that can show, takes the highest tier that has any (Exclusive, then Paid, then House), prefers those aimed at this page, avoids repeating a creative on the page, and makes one weighted draw, in which the flights of one package booking count as one. It then reads the winner again from its own records, and draws again if it may no longer show.
 4. **The answer is the winner and nothing else:** its fields, its flight’s number, its sponsor’s slug and a signed token. No tier, weight, date, goal, price or competing flight ever leaves the server.
 5. **The script draws it as text,** never as HTML. A custom creative’s prepared HTML is checked against the allowed tags a second time.
 
@@ -290,7 +290,7 @@ A flight can show when it and its creative are published, its zone exists and ta
 
 ### wp-admin
 
-One Flight menu: Overview, Calendar, Requests, Bookings, Sponsors, Creatives, Zones, Packages, Report and Settings. Flights and Orders stay as full lists behind Bookings, for auditing.
+One Flight menu: Overview, Calendar, Requests, Bookings, Sponsors, Creatives, Zones, Packages, Report and Settings. Flights and Orders stay as full lists behind Bookings, for auditing. Requests joins the menu in Release 4.
 
 - **Overview** answers three questions: what is live, what needs you, and what ends soon.
 - **First run** walks through one zone, one message of your own and a look at it live on the site.
@@ -338,7 +338,7 @@ They are for administrators. Any that changes something can be switched off in S
 | Package, `flight_package` | The fields in the Packages table |
 | Request, `flight_request` | What the form asked for, its state and the booking it became |
 | Flight, new fields | Its rules: where it runs, where not, devices, days and hours |
-| Order, new fields | Its package, the price agreed and a hold date |
+| Order, new fields | Its package, the places it takes and a hold date |
 | User, new fields | The sponsors they belong to, and which they manage |
 
 Names already stored never change: `flight_brand`, `flight_creative`, `flight_placement`, `flight_order`, the totals tables, meta keys, zone slugs and ability names.
@@ -396,7 +396,7 @@ An email can’t run a script, so a newsletter zone is an image address and a li
 | A zone inserted into an article or a post list keeps valid HTML in block themes, classic themes and two page builders | 1 | That way of placing is left out for that kind of site |
 | Flight’s plain style looks right in the last three default WordPress themes | 1 | Fix before release |
 | Looking up a page’s terms for each decision adds under 10 ms. Measured on a test site with nothing cached: 1.2 ms typical, 2.4 ms at the 95th percentile | 2 | They are stored with the candidate list |
-| Two people booking the last place at once leaves one warned | 3 | Fix before release |
+| Two people booking the last place at once leaves one warned. Tested with two at the same moment: both bookings are kept, and both are warned | 3 | Fix before release |
 | The request form holds up against a day of bot traffic | 4 | A hook lets a site add its own challenge |
 | A sponsor can’t reach another sponsor’s records by any address, ability or REST route | 5 | No fallback; fix |
 | Sign-in email arrives within a minute on ordinary hosting | 5 | The Send a test button says so, and names what to set up |

@@ -283,7 +283,7 @@ function hidden( int $id, string $from ): void {
  */
 function administrators_only(): void {
 	if ( ! current_user_can( Admin\CAPABILITY ) ) {
-		wp_die( esc_html__( 'Only administrators can change zones.', 'freewp-flight' ), 403 );
+		wp_die( esc_html__( 'Only administrators can use Flight.', 'freewp-flight' ), 403 );
 	}
 }
 

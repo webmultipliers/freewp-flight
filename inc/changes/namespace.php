@@ -266,6 +266,9 @@ function watched_order(): array {
 		Orders\KEYS['starts']    => __( 'Term starts', 'freewp-flight' ),
 		Orders\KEYS['ends']      => __( 'Term ends', 'freewp-flight' ),
 		Orders\KEYS['reference'] => __( 'Reference', 'freewp-flight' ),
+		Orders\KEYS['package']   => __( 'Package', 'freewp-flight' ),
+		Orders\KEYS['places']    => __( 'Places', 'freewp-flight' ),
+		Orders\KEYS['hold']      => __( 'Held until', 'freewp-flight' ),
 	];
 }
 

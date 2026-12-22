@@ -14,9 +14,11 @@
 namespace Freewp\Flight\Abilities\Orders;
 
 use Freewp\Flight\Abilities;
+use Freewp\Flight\Bookings;
 use Freewp\Flight\Candidates;
 use Freewp\Flight\Changes;
 use Freewp\Flight\Orders;
+use Freewp\Flight\Packages;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
 use WP_Error;
@@ -37,6 +39,9 @@ const ORDER_FIELDS = [
 	'starts'    => Orders\KEYS['starts'],
 	'ends'      => Orders\KEYS['ends'],
 	'reference' => Orders\KEYS['reference'],
+	'package'   => Orders\KEYS['package'],
+	'places'    => Orders\KEYS['places'],
+	'hold'      => Orders\KEYS['hold'],
 ];
 
 /**
@@ -140,6 +145,9 @@ function changes( array $input ): array {
 		} elseif ( Orders\KEYS['reference'] === $stored ) {
 			// Stored as the field's own cleaning leaves it, so what is written is what is read back.
 			$changes['meta'][ $stored ] = Orders\reference( $input[ $field ] );
+		} elseif ( in_array( $field, [ 'package', 'places' ], true ) ) {
+			// 0 stands for none, which is stored as empty.
+			$changes['meta'][ $stored ] = (int) $input[ $field ] > 0 ? (string) (int) $input[ $field ] : '';
 		} else {
 			$changes['meta'][ $stored ] = trim( (string) $input[ $field ] );
 		}
@@ -181,9 +189,11 @@ function find_order( mixed $input ): WP_Post|WP_Error {
  *
  * @param WP_Post                 $post    The order.
  * @param list<flight_array>|null $flights Every flight, when already read.
+ * @param list<order_array>|null  $orders  Every order, when already read.
+ * @param array<int, package_array>|null $packages Every package, when already read.
  * @return array<string, mixed>
  */
-function order_data( WP_Post $post, ?array $flights = null ): array {
+function order_data( WP_Post $post, ?array $flights = null, ?array $orders = null, ?array $packages = null ): array {
 	$order   = Orders\from_post( $post );
 	$flights = $flights ?? Schedule\load();
 	$linked  = [];
@@ -208,8 +218,11 @@ function order_data( WP_Post $post, ?array $flights = null ): array {
 		'starts'       => $order['starts'],
 		'ends'         => $order['ends'],
 		'reference'    => $order['reference'],
+		'package'      => $order['package'],
+		'places'       => $order['places'],
+		'hold'         => $order['hold'],
 		'flights'      => $linked,
-		'problems'     => array_merge( Orders\problems( $order, $flights, Schedule\today() ), Changes\status_problems( $order['id'] ) ),
+		'problems'     => Bookings\order_problems( $order, $flights, $orders ?? Orders\load(), $packages ?? Packages\load() ),
 	];
 }
 
@@ -221,10 +234,12 @@ function order_data( WP_Post $post, ?array $flights = null ): array {
  */
 function list_orders( mixed $input = [] ): array {
 	$input   = is_array( $input ) ? $input : [];
-	$flights = Schedule\load();
-	$orders  = [];
+	$flights  = Schedule\load();
+	$every    = Orders\load();
+	$packages = Packages\load();
+	$orders   = [];
 	foreach ( Abilities\records( Records\ORDER ) as $post ) {
-		$order = order_data( $post, $flights );
+		$order = order_data( $post, $flights, $every, $packages );
 		if ( isset( $input['status'] ) && is_string( $input['status'] ) && '' !== $input['status'] && $order['status'] !== $input['status'] ) {
 			continue;
 		}
@@ -400,6 +415,12 @@ function order_schema(): array {
 			'starts'       => [ 'type' => 'string' ],
 			'ends'         => [ 'type' => 'string' ],
 			'reference'    => [ 'type' => 'string' ],
+			'package'      => [
+				'type'        => 'integer',
+				'description' => __( 'The package it was booked from, or 0.', 'freewp-flight' ),
+			],
+			'places'       => [ 'type' => 'integer' ],
+			'hold'         => [ 'type' => 'string' ],
 			'flights'      => [
 				'type'  => 'array',
 				'items' => [ 'type' => 'integer' ],
@@ -465,5 +486,16 @@ function order_fields_schema(): array {
 			'type'        => 'string',
 			'description' => __( 'A plain ID, such as a payment or invoice number. A web address is never kept.', 'freewp-flight' ),
 		],
+		'package'   => [
+			'type'        => 'integer',
+			'minimum'     => 0,
+			'description' => __( 'The package it is booked from (freewp-flight/list-packages), so it takes its places on the calendar. 0 for none. freewp-flight/create-booking makes the order and its flights in one go.', 'freewp-flight' ),
+		],
+		'places'    => [
+			'type'        => 'integer',
+			'minimum'     => 0,
+			'description' => __( 'How many of the package\'s places it takes.', 'freewp-flight' ),
+		],
+		'hold'      => $date + [ 'description' => __( 'Until the order is Authorized, its places are held through this day, Y-m-d. Empty holds them until it is published or cancelled.', 'freewp-flight' ) ],
 	];
 }

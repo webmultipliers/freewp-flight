@@ -12,8 +12,8 @@
 
 namespace Freewp\Flight\Lists;
 
+use Freewp\Flight\Bookings;
 use Freewp\Flight\Candidates;
-use Freewp\Flight\Changes;
 use Freewp\Flight\Counting;
 use Freewp\Flight\Creative;
 use Freewp\Flight\Fields;
@@ -51,7 +51,7 @@ function bootstrap(): void {
  * The flights, and each one's state and problems, that this request's
  * checks run against, read once.
  *
- * @return array{flights: list<flight_array>, review: array<int, array{state: string, problems: list<string>}>}
+ * @return array{flights: list<flight_array>, review: array<int, array{state: string, problems: list<string>}>, orders: list<order_array>, packages: array<int, package_array>}
  */
 function context(): array {
 	return Context::get();
@@ -447,7 +447,7 @@ function creative_cell( string $column, int $post_id ): void {
  * @return list<string>
  */
 function order_problems( \WP_Post $post ): array {
-	return array_merge( Orders\problems( Orders\from_post( $post ), context()['flights'], Schedule\today() ), Changes\status_problems( $post->ID ) );
+	return Bookings\order_problems( Orders\from_post( $post ), context()['flights'], context()['orders'], context()['packages'] );
 }
 
 /**

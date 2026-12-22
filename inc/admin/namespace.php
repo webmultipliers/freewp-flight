@@ -3,13 +3,15 @@
  * Flight's one place in wp-admin.
  *
  * Everything Flight adds to wp-admin sits under one top-level Flight menu.
- * The Overview (Admin\Overview), the lists, Zones, Report and Settings.
+ * The Overview (Admin\Overview), Calendar and Bookings (inc/bookings/),
+ * Sponsors, Creatives, Zones, Packages, Report and Settings.
  *
  * @package freewp-flight
  */
 
 namespace Freewp\Flight\Admin;
 
+use Freewp\Flight\Bookings;
 use Freewp\Flight\Records;
 
 /**
@@ -26,12 +28,12 @@ const CAPABILITY = 'manage_options';
  * Hook in.
  */
 function bootstrap(): void {
-	// Before WordPress adds Creatives and Flights at 10, so the menu reads
-	// Overview, Sponsors, Orders, Creatives, Flights: who, the deal, what
-	// is shown, where and when.
-	add_action( 'admin_menu', __NAMESPACE__ . '\\register_menu', 9 );
+	// Before WordPress adds Creatives at 10. The Calendar and Bookings come
+	// between (inc/bookings/), and Zones, Packages, Report and Settings after,
+	// so the menu reads: what is on, when, the deals, who, what is shown,
+	// where, what is sold.
+	add_action( 'admin_menu', __NAMESPACE__ . '\\register_menu', 7 );
 	add_action( 'admin_menu', __NAMESPACE__ . '\\register_sponsors', 9 );
-	add_action( 'admin_menu', __NAMESPACE__ . '\\register_orders', 9 );
 	add_filter( 'parent_file', __NAMESPACE__ . '\\sponsors_parent' );
 }
 
@@ -58,29 +60,8 @@ function register_sponsors(): void {
 }
 
 /**
- * The address of the Orders screen.
- *
- * @return non-falsy-string
- */
-function orders_slug(): string {
-	return 'edit.php?post_type=' . Records\ORDER;
-}
-
-/**
- * Add Orders after Sponsors.
- */
-function register_orders(): void {
-	add_submenu_page(
-		SLUG,
-		__( 'Orders', 'freewp-flight' ),
-		__( 'Orders', 'freewp-flight' ),
-		CAPABILITY,
-		orders_slug()
-	);
-}
-
-/**
- * Keep the Flight menu open on the Sponsors and Orders screens.
+ * Keep the Flight menu open on the Sponsors screen, and on the full lists of
+ * orders and flights, which are behind Bookings.
  *
  * @param string $parent_file The menu WordPress would open.
  */
@@ -92,8 +73,8 @@ function sponsors_parent( string $parent_file ): string {
 		$submenu_file = sponsors_slug(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress reads it to highlight the submenu.
 		return SLUG;
 	}
-	if ( null !== $screen && Records\ORDER === $screen->post_type ) {
-		$submenu_file = orders_slug(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress reads it to highlight the submenu.
+	if ( null !== $screen && in_array( $screen->post_type, [ Records\ORDER, Records\PLACEMENT ], true ) ) {
+		$submenu_file = Bookings\Screen\SLUG; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress reads it to highlight the submenu.
 		return SLUG;
 	}
 

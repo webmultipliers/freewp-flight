@@ -13,11 +13,12 @@
 namespace Freewp\Flight\Status;
 
 use Freewp\Flight;
+use Freewp\Flight\Bookings;
 use Freewp\Flight\Candidates;
-use Freewp\Flight\Changes;
 use Freewp\Flight\Counting;
 use Freewp\Flight\Dependencies;
 use Freewp\Flight\Orders;
+use Freewp\Flight\Packages;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Upgrade;
 use Freewp\Flight\Zones;
@@ -39,10 +40,10 @@ function facts(): array {
 	}
 
 	$orders  = Orders\load();
-	$today   = Schedule\today();
-	$unsound = 0;
+	$packages = Packages\load();
+	$unsound  = 0;
 	foreach ( $orders as $order ) {
-		if ( [] !== Orders\problems( $order, $flights, $today ) || [] !== Changes\status_problems( $order['id'] ) ) {
+		if ( [] !== Bookings\order_problems( $order, $flights, $orders, $packages ) ) {
 			++$unsound;
 		}
 	}

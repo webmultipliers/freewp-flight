@@ -188,4 +188,32 @@ final class EngineTest extends TestCase {
 		$this->assertNull( $got['shows'] );
 		$this->assertSame( '', $got['explanation']['tier'] );
 	}
+
+	public function test_a_booking_keeps_its_share_however_many_messages_it_has(): void {
+		$flights = [
+			$this->flight( 1, [ 'booking' => 50 ] ),
+			$this->flight( 2, [ 'booking' => 50 ] ),
+			$this->flight( 3, [ 'booking' => 60 ] ),
+			$this->flight( 4 ),
+		];
+		$said = Engine\explain( $flights, 'category-header', '142', self::NOW );
+		$this->assertSame( [ 1 => 16.7, 2 => 16.7, 3 => 33.3, 4 => 33.3 ], $said['shares'] );
+
+		// Every draw there is: a third each, and the booking's two halve theirs.
+		$won = [];
+		foreach ( [ 1, 2, 3 ] as $between ) {
+			foreach ( [ 1, 2 ] as $inside ) {
+				$marks  = [ $between, $inside ];
+				$winner = Engine\pick(
+					$flights,
+					$said['pool'],
+					static function () use ( &$marks ): int {
+						return (int) array_shift( $marks );
+					}
+				);
+				$won[]  = $winner['id'] ?? 0;
+			}
+		}
+		$this->assertSame( [ 1, 2, 3, 3, 4, 4 ], $won );
+	}
 }

@@ -114,18 +114,19 @@ function explain( array $flights, string $zone, string $target, int $now, array 
 		$picked = $unseen;
 	}
 
-	$total = 0;
+	$pool = [];
 	foreach ( $picked as $index ) {
 		$reasons[ $index ] = 'in';
-		$total            += $flights[ $index ]['weight'];
+		$pool[]            = $flights[ $index ]['id'];
 	}
-
-	$pool   = [];
+	$draws  = draws( array_map( static fn ( int $index ): array => $flights[ $index ], $picked ) );
+	$total  = array_sum( array_column( $draws, 'weight' ) );
 	$shares = [];
-	foreach ( $picked as $index ) {
-		$id            = $flights[ $index ]['id'];
-		$pool[]        = $id;
-		$shares[ $id ] = round( $flights[ $index ]['weight'] / $total * 1000 ) / 10;
+	foreach ( $draws as $draw ) {
+		$inside = array_sum( array_column( $draw['flights'], 'weight' ) );
+		foreach ( $draw['flights'] as $flight ) {
+			$shares[ $flight['id'] ] = round( $draw['weight'] / $total * $flight['weight'] / $inside * 1000 ) / 10;
+		}
 	}
 
 	$considered = [];
@@ -145,7 +146,55 @@ function explain( array $flights, string $zone, string $target, int $now, array 
 }
 
 /**
- * One weighted draw.
+ * What a draw is between: each flight on its own, and the flights of one
+ * booking together, at the weight of its heaviest. So a sponsor with two
+ * messages in a package has the share it bought, and its messages take turns
+ * within it. Pure.
+ *
+ * @param list<candidate_array> $flights The flights to draw from.
+ * @return list<array{weight: int, flights: list<candidate_array>}>
+ */
+function draws( array $flights ): array {
+	$draws = [];
+	foreach ( $flights as $flight ) {
+		$key                        = isset( $flight['booking'] ) ? 'booking-' . $flight['booking'] : 'flight-' . $flight['id'];
+		$draws[ $key ]['weight']    = max( $draws[ $key ]['weight'] ?? 0, $flight['weight'] );
+		$draws[ $key ]['flights'][] = $flight;
+	}
+
+	return array_values( $draws );
+}
+
+/**
+ * The one of some weighted things a mark falls on. Pure but for the draw.
+ *
+ * @template T of array{weight: int, ...}
+ *
+ * @param array                   $from   What to draw from.
+ * @param callable(int, int): int $random A whole number from the first to the second, both included: random_int().
+ * @return T|null Null when there is nothing to draw from.
+ * @phpstan-param list<T> $from
+ */
+function weighted( array $from, callable $random ): ?array {
+	$total = array_sum( array_column( $from, 'weight' ) );
+	if ( $total < 1 ) {
+		return null;
+	}
+
+	$mark = $random( 1, $total );
+	foreach ( $from as $one ) {
+		$mark -= $one['weight'];
+		if ( $mark <= 0 ) {
+			return $one;
+		}
+	}
+
+	return null;
+}
+
+/**
+ * One weighted draw: between the bookings and flights, then, in a booking
+ * with several flights here, between those.
  *
  * @param list<candidate_array>   $flights The candidates.
  * @param array<int, int>         $pool    The IDs to draw from, from explain().
@@ -153,21 +202,12 @@ function explain( array $flights, string $zone, string $target, int $now, array 
  * @return candidate_array|null Null for an empty pool.
  */
 function pick( array $flights, array $pool, callable $random ): ?array {
-	$from  = array_values( array_filter( $flights, static fn ( array $flight ): bool => in_array( $flight['id'], $pool, true ) ) );
-	$total = array_sum( array_column( $from, 'weight' ) );
-	if ( $total < 1 ) {
+	$draw = weighted( draws( array_values( array_filter( $flights, static fn ( array $flight ): bool => in_array( $flight['id'], $pool, true ) ) ) ), $random );
+	if ( null === $draw ) {
 		return null;
 	}
 
-	$mark = $random( 1, $total );
-	foreach ( $from as $flight ) {
-		$mark -= $flight['weight'];
-		if ( $mark <= 0 ) {
-			return $flight;
-		}
-	}
-
-	return null;
+	return 1 === count( $draw['flights'] ) ? $draw['flights'][0] : weighted( $draw['flights'], $random );
 }
 
 /**

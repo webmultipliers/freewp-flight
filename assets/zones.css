@@ -298,3 +298,25 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+/* Two short fields that are one answer, such as a price and its currency. */
+.flight-together {
+	display: flex;
+	gap: 0.375rem;
+	align-items: center;
+}
+
+.flight-together > input[type="text"] {
+	flex: 1 1 5rem;
+	width: 5rem;
+	min-width: 0;
+}
+
+.flight-together > input[maxlength="3"] {
+	flex: 0 0 4rem;
+	width: 4rem;
+}
+
+.flight-detail:has(.button) {
+	margin-bottom: 0.75rem;
+}

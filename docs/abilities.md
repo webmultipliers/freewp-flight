@@ -17,6 +17,8 @@ All of them need an administrator.
 | `list-creatives`, `get-creative` | The creatives, with their problems | Reads |
 | `list-flights` | The schedule, filtered by zone, target or state | Reads |
 | `list-orders`, `get-order` | The orders, with their flights and problems | Reads |
+| `list-packages` | What you sell: zones, term, places and price | Reads |
+| `get-calendar` | Who has which places in each package, month by month | Reads |
 | `get-status` | The status line | Reads |
 | `get-report` | Delivery for a range of days, and order figures when asked | Reads |
 | `get-change-log` | Who changed a flight or an order, when and how | Reads |
@@ -25,6 +27,10 @@ All of them need an administrator.
 | `create-creative`, `update-creative`, `publish-creative` | Write a creative | Writes |
 | `create-flight`, `update-flight`, `publish-flight`, `end-flight` | Schedule, aim, start and stop a flight | Writes |
 | `create-order`, `update-order`, `publish-order` | Record an order's terms | Writes |
+| `create-package`, `update-package` | Write a package, change it, switch it off | Writes |
+| `create-booking`, `renew-booking` | Book a package, or copy a booking to a new term. Both are drafts | Writes |
+| `hold-booking`, `extend-booking` | Keep a draft's places until a day; move a booking's dates | Writes |
+| `publish-booking` | Authorize the order and publish its flights and messages | Writes |
 | `create-preview-link`, `revoke-preview-link` | A sponsor's preview link | Writes |
 | `deploy` | What `wp flight deploy` does | Writes |
 | `delete-creative`, `delete-flight` | Move to the trash. Off until you switch them on | Trashes |
@@ -58,7 +64,10 @@ curl --user "admin:xxxx xxxx xxxx xxxx" \
 ## Rules a program can rely on
 
 - **What you send is what is saved.** Flight never fills in a value you left
-  out.
+  out. A booking is the one that copies: from the package you wrote, or from
+  the booking it renews.
+- **Read `get-calendar` before you book.** An overbooked package is saved and
+  named as a problem, never refused.
 - **New records are drafts.** Nothing shows until its `publish-` ability runs.
 - **Problems come back as data** and never stop a save.
 - **A `goal` or `cap` of 0 means none.** Leave a goal out on a Paid flight

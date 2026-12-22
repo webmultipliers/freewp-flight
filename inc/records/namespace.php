@@ -11,6 +11,8 @@
  *   in post meta (inc/orders). A flight links to it by ID.
  * - A zone made in wp-admin is a FLIGHT_SPOT post, with where it goes in
  *   post meta (inc/spots). A flight names it by its slug.
+ * - A package is a FLIGHT_PACKAGE post, with what it sells in post meta
+ *   (inc/packages). An order booked from it links to it by ID.
  *
  * The record type names are permanent and stored in the database. They say
  * "flight" and never "sponsor" or "ad", because blocker lists match those
@@ -60,6 +62,11 @@ const ORDER = 'flight_order';
 const SPOT = 'flight_spot';
 
 /**
+ * The post type of a package (inc/packages).
+ */
+const PACKAGE = 'flight_package';
+
+/**
  * The capability every record needs: administrators only.
  */
 const CAPABILITY = 'manage_options';
@@ -106,7 +113,7 @@ function post_capabilities(): array {
 }
 
 /**
- * Register the sponsor taxonomy and the four post types.
+ * Register the sponsor taxonomy and the post types.
  */
 function register(): void {
 	$private = [
@@ -125,7 +132,6 @@ function register(): void {
 		'capabilities'        => post_capabilities(),
 	];
 
-	// Creatives first, so the menu lists Creatives before Flights.
 	register_post_type(
 		CREATIVE,
 		$private + [
@@ -168,7 +174,8 @@ function register(): void {
 				'menu_name'          => __( 'Flights', 'freewp-flight' ),
 			],
 			'description'  => __( 'One placing of a creative: a zone, a target, dates, a tier and a weight.', 'freewp-flight' ),
-			'show_in_menu' => 'flight',
+			// Flights and orders are the full lists behind Bookings (inc/admin).
+			'show_in_menu' => false,
 			'show_in_rest' => false,
 			'supports'     => [ 'title' ],
 		]
@@ -192,7 +199,6 @@ function register(): void {
 				'menu_name'          => __( 'Orders', 'freewp-flight' ),
 			],
 			'description'  => __( 'The commercial agreement that authorizes flights: kind, amount, status, payment state and term.', 'freewp-flight' ),
-			// Added to the Flight menu after Sponsors, in inc/admin.
 			'show_in_menu' => false,
 			'show_in_rest' => false,
 			'supports'     => [ 'title' ],
@@ -209,6 +215,21 @@ function register(): void {
 				'singular_name' => __( 'Zone', 'freewp-flight' ),
 			],
 			'description'  => __( 'A zone made in wp-admin: its name, its formats and where it goes.', 'freewp-flight' ),
+			'show_in_menu' => false,
+			'show_in_rest' => false,
+			'supports'     => [ 'title' ],
+		]
+	);
+
+	// Packages have their own screen (inc/packages/screen).
+	register_post_type(
+		PACKAGE,
+		[ 'show_ui' => false ] + $private + [
+			'labels'       => [
+				'name'          => __( 'Packages', 'freewp-flight' ),
+				'singular_name' => __( 'Package', 'freewp-flight' ),
+			],
+			'description'  => __( 'What sponsors can book: zones, pages, a term, places and a price.', 'freewp-flight' ),
 			'show_in_menu' => false,
 			'show_in_rest' => false,
 			'supports'     => [ 'title' ],
