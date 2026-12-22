@@ -212,4 +212,14 @@ final class ScheduleTest extends TestCase {
 		$this->assertSame( [], Schedule\shut_out( $this->flight( [ 'target' => 'any' ] ), [ $this->flight( [ 'id' => 9, 'tier' => 'exclusive' ] ) ] ), 'A Paid flight on Any still shows on other pages.' );
 		$this->assertSame( [], Schedule\shut_out( $this->flight( [ 'tier' => 'house' ] ), [ $exclusive ] ), 'House gives way by design.' );
 	}
+
+	public function test_rule_problems(): void {
+		$with = fn ( array $rules, array $gone = [] ): string => implode( ' ', Schedule\rule_problems( [ 'rules' => $rules, 'gone' => $gone ] + $this->flight() ) );
+		$this->assertSame( '', $with( [ 'on' => 'term:7', 'devices' => 'phone' ] ) );
+		$this->assertStringContainsString( 'same time', $with( [ 'opens' => '09:00', 'closes' => '09:00' ] ) );
+		$this->assertStringContainsString( 'can\'t be read', $with( [ 'devices' => 'watch' ] ) );
+		$this->assertStringContainsString( 'never shows', $with( [ 'on' => 'post:12' ], [ 'post:12' ] ) );
+		$this->assertStringContainsString( 'also left out', $with( [ 'on' => 'term:7', 'except' => 'term:7' ] ) );
+		$this->assertStringContainsString( 'post:12', $with( [ 'on' => 'post:12,term:7' ], [ 'post:12' ] ) );
+	}
 }

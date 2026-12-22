@@ -25,6 +25,8 @@ require_once $freewp_flight_root . '/inc/records/namespace.php';
 require_once $freewp_flight_root . '/inc/spots/namespace.php';
 require_once $freewp_flight_root . '/inc/spots/html/namespace.php';
 require_once $freewp_flight_root . '/inc/orders/namespace.php';
+require_once $freewp_flight_root . '/inc/rules/namespace.php';
+require_once $freewp_flight_root . '/inc/pages/namespace.php';
 require_once $freewp_flight_root . '/inc/schedule/namespace.php';
 require_once $freewp_flight_root . '/inc/creative/namespace.php';
 require_once $freewp_flight_root . '/inc/creative/custom/namespace.php';

@@ -3,6 +3,28 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.32.0
+
+Aim a flight. Until now a flight ran in a whole zone or for one category. It can now say exactly where and when it runs. This is Release 2 of the spec.
+
+- **Where:** any number of pages, posts, categories, tags, post types and their lists, the home page and search results. A category or tag covers its page, its posts and the categories under it.
+- **But not on:** the same choices, left out. This always wins.
+- **Devices:** phone, tablet or desktop, by the width of the window.
+- **Days and hours:** days of the week, and a start and end time in the site's time zone. Hours can run past midnight.
+- **The Flight panel is two columns now:** what runs and when on one side, where it runs on the other. Target is only there for a zone that asks for a category.
+- **The closest match still wins within a tier.** A flight aimed at the page comes before one that runs anywhere.
+- **The inspector says which rule kept a flight out,** and tries another device, day or hour.
+- **Two Exclusive flights that can never meet no longer warn,** such as one for phones and one for desktops.
+- **For programs:** `create-flight` and `update-flight` take `on`, `except`, `devices`, `days`, `opens` and `closes`; `explain-decision` takes a page and a device.
+
+To make this work, each page names itself in its head, the same for every visitor, and the script sends that name and phone, tablet or desktop with its question. Neither is stored. The suggested privacy policy text says so: a site that copied the earlier text should update it.
+
+Flights that exist now have no rules and run as before.
+
+Checked: `composer check` with new tests for every rule, `npm run test:unit`, and the browser checks with a new set that aims one flight at three categories but not one post, on phones, on weekdays, and reads each reason in the inspector. Looking up a page's categories took 1.2 ms, and 2.4 ms at the 95th percentile, with nothing cached.
+
+After it deploys: `wp flight deploy`, then clear the page cache once. A page cached before this version doesn't name itself, so a flight with page rules stays off it until it is cached again.
+
 ## 0.31.0
 
 Zones without code. Until now a theme had to register every zone and place it. Anyone can now make one in wp-admin and see their own message on the site, on any theme. This is Release 1 of the rewritten spec.

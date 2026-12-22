@@ -6,8 +6,13 @@ What a site's host, cache and optimising plugins need to know about Flight.
 
 Cache pages as you do now. A page holds only empty zones, so it never needs
 clearing when a flight starts, ends or changes. Clear it after changing the
-label's wording in Settings, or after an update whose
+label's wording in Settings, after making a zone, or after an update whose
 [changelog](../CHANGELOG.md) entry says so.
+
+Each page names itself in its head (`<meta name="flight-page">`), the same for
+every visitor, and the script sends that name so a flight can be aimed at it. A
+cached page from before 0.32.0 has no name: a flight aimed at pages, or kept off
+some, doesn't show there until the page is cached again.
 
 Once a page has loaded, the script posts to these addresses on your own site:
 

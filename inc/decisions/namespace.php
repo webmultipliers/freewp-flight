@@ -3,7 +3,8 @@
  * Decisions: the address that says what each zone on a page shows.
  *
  * The zone's script posts the zones on or near the screen, with their
- * targets and the tokens of what the page already shows. This decides each
+ * targets, the page's name, the kind of device, and the tokens of what the
+ * page already shows. This decides each
  * one here, on the server, from the private candidate list (inc/candidates/)
  * by the rules in inc/engine/, and answers with the one creative that won
  * and its token. What else could have shown, and every tier, weight, date
@@ -23,10 +24,13 @@
 
 namespace Freewp\Flight\Decisions;
 
+use DateTimeZone;
 use Freewp\Flight\Candidates;
 use Freewp\Flight\Counting;
 use Freewp\Flight\Engine;
+use Freewp\Flight\Pages;
 use Freewp\Flight\Records;
+use Freewp\Flight\Rules;
 use Freewp\Flight\Tokens;
 use Freewp\Flight\Zones;
 use WP_REST_Request;
@@ -73,8 +77,8 @@ function address(): string {
 /**
  * What the script asked, or null when it can't be read. Pure.
  *
- * @param array<mixed> $params What arrived: zones and shown.
- * @return array{zones: list<array{zone: string, target: string, token: string}>, shown: list<string>}|null
+ * @param array<mixed> $params What arrived: zones, shown, page and device. A page or device that isn't one is ''.
+ * @return array{zones: list<array{zone: string, target: string, token: string}>, shown: list<string>, page: string, device: string}|null
  */
 function read( array $params ): ?array {
 	$asked = $params['zones'] ?? null;
@@ -105,6 +109,8 @@ function read( array $params ): ?array {
 	return [
 		'zones' => $zones,
 		'shown' => array_slice( array_values( array_filter( $shown, 'is_string' ) ), 0, MOST_SHOWN ),
+		'page'   => Pages\name( $params['page'] ?? '' ),
+		'device' => in_array( $params['device'] ?? '', Rules\DEVICES, true ) ? $params['device'] : '',
 	];
 }
 
@@ -126,13 +132,16 @@ function receive( array $params ): array {
 /**
  * Decide every zone asked about, in the order the page has them.
  *
- * @param array{zones: list<array{zone: string, target: string, token: string}>, shown: list<string>} $request From read().
- * @param int                                                                                        $now     Unix time.
+ * @param array{zones: list<array{zone: string, target: string, token: string}>, shown: list<string>, page: string, device: string} $request From read().
+ * @param int                                                                                                                        $now     Unix time.
  * @return array{ok: true, count: bool, again: int, zones: list<array<string, mixed>>}
  */
 function answer( array $request, int $now ): array {
+	$visits = [];
 	foreach ( $request['zones'] as $index => $asked ) {
-		$request['zones'][ $index ]['target'] = target( $asked['zone'], $asked['target'] );
+		$target                               = target( $asked['zone'], $asked['target'] );
+		$request['zones'][ $index ]['target'] = $target;
+		$visits[ $target ]                  ??= visit( $request['page'], $request['device'], $target, $now );
 	}
 
 	// What the page shows is proven by the tokens it was given, not taken on
@@ -150,10 +159,10 @@ function answer( array $request, int $now ): array {
 
 	// What stays, first: the rest is chosen around it.
 	foreach ( $request['zones'] as $index => $asked ) {
-		$kept = '' === $asked['token'] ? null : kept( $asked, $now );
+		$kept = '' === $asked['token'] ? null : kept( $asked, $now, $visits[ $asked['target'] ] );
 		if ( null !== $kept ) {
 			$shown[]           = $kept['creative'];
-			$again             = min( $again, until( $kept, $now ) );
+			$again             = min( $again, until( $kept, $now, wp_timezone() ) );
 			$answers[ $index ] = [ 'keep' => true ];
 		}
 	}
@@ -170,7 +179,7 @@ function answer( array $request, int $now ): array {
 			continue;
 		}
 
-		$decided = zone( $flights, $asked['zone'], $asked['target'], $now, $shown, $out );
+		$decided = zone( $flights, $asked['zone'], $asked['target'], $now, $shown, $out, $visits[ $asked['target'] ] );
 		if ( null === $decided['shows'] ) {
 			$answers[ $index ] = [ 'keep' => false ];
 			continue;
@@ -178,7 +187,7 @@ function answer( array $request, int $now ): array {
 
 		$entry             = $decided['shows']['entry'];
 		$shown[]           = $entry['creative'];
-		$again             = min( $again, until( $entry, $now ) );
+		$again             = min( $again, until( $entry, $now, wp_timezone() ) );
 		$answers[ $index ] = [
 			'keep'    => false,
 			'flight'  => $entry['id'],
@@ -214,9 +223,10 @@ function answer( array $request, int $now ): array {
  * @param int                   $now     Unix time.
  * @param array<int, int>       $shown   Creatives the page already shows.
  * @param array<int, string>    $out     From goals_out().
+ * @param visit_array           $visit   From visit().
  * @return array{winner: candidate_array|null, shows: array{entry: candidate_array, content: array{format: string, fields?: array<string, string>, html?: string, images?: array<string, array{src: string, width: int, height: int, alt: string}>}}|null, explanation: array{considered: list<array{id: int, reason: string}>, tier: string, pool: list<int>, shares: array<int, float>}}
  */
-function zone( array $flights, string $zone, string $target, int $now, array $shown, array $out ): array {
+function zone( array $flights, string $zone, string $target, int $now, array $shown, array $out, array $visit ): array {
 	return Engine\decide(
 		$flights,
 		$zone,
@@ -227,12 +237,30 @@ function zone( array $flights, string $zone, string $target, int $now, array $sh
 		'random_int',
 		// The list may be a moment behind a change, so the winner is read
 		// again from its own records before anyone sees it.
-		static function ( array $winner ) use ( $zone, $target, $now ): ?array {
+		static function ( array $winner ) use ( $zone, $target, $now, $visit ): ?array {
 			$fresh = Candidates\fresh( $winner['id'], $now );
 
-			return null !== $fresh && '' === Engine\out_by( $fresh['entry'], $zone, $target, $now ) ? $fresh : null;
-		}
+			return null !== $fresh && '' === Engine\out_by( $fresh['entry'], $zone, $target, $now, $visit ) ? $fresh : null;
+		},
+		$visit
 	);
+}
+
+/**
+ * What the rules need to know of a visit.
+ *
+ * @param string $page   The page's name, from Pages\name().
+ * @param string $device One of Rules\DEVICES, or ''.
+ * @param string $target What the zone asks for, from target().
+ * @param int    $now    Unix time.
+ * @return visit_array
+ */
+function visit( string $page, string $device, string $target, int $now ): array {
+	return [
+		'pages'  => Pages\keys( $page, $target ),
+		'device' => $device,
+		'minute' => Rules\minute( $now, wp_timezone() ),
+	];
 }
 
 /**
@@ -275,9 +303,10 @@ function goals_out( array $flights, array $zones ): array {
  *
  * @param array{zone: string, target: string, token: string} $asked The zone, its target from target().
  * @param int                                                $now   Unix time.
+ * @param visit_array                                        $visit From visit().
  * @return candidate_array|null
  */
-function kept( array $asked, int $now ): ?array {
+function kept( array $asked, int $now, array $visit ): ?array {
 	$showing = Tokens\read( $asked['token'] );
 	if ( null === $showing || $showing['zone'] !== $asked['zone'] || $showing['target'] !== $asked['target'] ) {
 		return null;
@@ -288,18 +317,21 @@ function kept( array $asked, int $now ): ?array {
 		return null;
 	}
 
-	return '' === Engine\out_by( $fresh['entry'], $asked['zone'], $asked['target'], $now ) ? $fresh['entry'] : null;
+	return '' === Engine\out_by( $fresh['entry'], $asked['zone'], $asked['target'], $now, $visit ) ? $fresh['entry'] : null;
 }
 
 /**
  * How long a flight may be left on the page before asking again: ASK_AGAIN,
- * or the second after it ends when that is sooner. Pure.
+ * or the second after it ends or its hours close when that is sooner. Pure.
  *
  * @param candidate_array $flight The flight.
  * @param int             $now    Unix time.
+ * @param DateTimeZone    $zone   The site's time zone.
  */
-function until( array $flight, int $now ): int {
-	return 0 === $flight['to'] ? ASK_AGAIN : max( 1, min( ASK_AGAIN, $flight['to'] - $now + 1 ) );
+function until( array $flight, int $now, DateTimeZone $zone ): int {
+	$until = 0 === $flight['to'] ? ASK_AGAIN : max( 1, min( ASK_AGAIN, $flight['to'] - $now + 1 ) );
+
+	return isset( $flight['rules'] ) ? Rules\closes_in( $flight['rules'], $now, $until, $zone ) : $until;
 }
 
 /**

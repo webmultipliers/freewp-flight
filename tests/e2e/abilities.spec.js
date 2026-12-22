@@ -129,6 +129,16 @@ test( 'a flight made, changed and published through the abilities fills its zone
 	await expect( later.locator( '[data-flight-zone="test-header"]' ) ).toHaveAttribute( 'data-flight-state', 'closed' );
 } );
 
+test( 'a flight\'s rules are written as lists, given back as lists, and emptied', async () => {
+	const created = await run( 'create-flight', { title: 'Abilities aimed flight' } );
+	made.flights.push( created.data.id );
+	const rules = { on: [ 'home', 'type:post' ], except: [ 'search' ], devices: [ 'phone' ], days: [ 1, 7 ], opens: '09:00', closes: '17:00' };
+	expect( ( await run( 'update-flight', { id: created.data.id, ...rules } ) ).data ).toMatchObject( rules );
+	const none = { on: [], except: [], devices: [], days: [], opens: '', closes: '' };
+	expect( ( await run( 'update-flight', { id: created.data.id, ...none } ) ).data ).toMatchObject( none );
+	expect( ( await run( 'update-flight', { id: created.data.id, on: [ 'everywhere' ] } ) ).status ).toBe( 400 );
+} );
+
 test( 'a flight never points at something that is not a creative, and a wrong ID is a 404', async () => {
 	const wrong = await run( 'create-flight', { title: 'Wrong', creative: 1 } );
 	expect( wrong.status ).toBe( 400 );

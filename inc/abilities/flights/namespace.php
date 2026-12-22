@@ -15,6 +15,7 @@ use Freewp\Flight\Abilities;
 use Freewp\Flight\Candidates;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
+use Freewp\Flight\Rules;
 use Freewp\Flight\Schedule;
 use WP_Error;
 use WP_Post;
@@ -35,7 +36,18 @@ const FLIGHT_FIELDS = [
 	'order'    => Orders\LINK,
 	'goal'     => Schedule\KEYS['goal'],
 	'cap'      => Schedule\KEYS['cap'],
+	'on'       => Rules\KEYS['on'],
+	'except'   => Rules\KEYS['except'],
+	'devices'  => Rules\KEYS['devices'],
+	'days'     => Rules\KEYS['days'],
+	'opens'    => Rules\KEYS['opens'],
+	'closes'   => Rules\KEYS['closes'],
 ];
+
+/**
+ * The fields given as a list.
+ */
+const LISTS = [ 'on', 'except', 'devices', 'days' ];
 
 /**
  * Register the flight abilities.
@@ -124,10 +136,14 @@ function changes( array $input ): array {
 	];
 
 	foreach ( FLIGHT_FIELDS as $field => $stored ) {
-		if ( ! array_key_exists( $field, $input ) || ! is_scalar( $input[ $field ] ) ) {
+		if ( ! array_key_exists( $field, $input ) ) {
 			continue;
 		}
-		$value = $input[ $field ];
+		// A list (pages, devices, days) is stored with commas; an empty one is no limit.
+		$value = is_array( $input[ $field ] ) && in_array( $field, LISTS, true ) ? implode( ',', array_filter( $input[ $field ], 'is_scalar' ) ) : $input[ $field ];
+		if ( ! is_scalar( $value ) ) {
+			continue;
+		}
 
 		if ( 'post_parent' === $stored ) {
 			$changes['post']['post_parent'] = max( 0, (int) $value );
@@ -185,6 +201,7 @@ function find_flight( mixed $input ): WP_Post|WP_Error {
  */
 function flight_data( WP_Post $post, ?array $review = null ): array {
 	$flight   = Schedule\from_post( $post );
+	$rules    = $flight['rules'] ?? [];
 	$review ??= Candidates\review( [ $flight ], Schedule\load() )[ $flight['id'] ];
 
 	return [
@@ -202,6 +219,12 @@ function flight_data( WP_Post $post, ?array $review = null ): array {
 		'order'    => $flight['order'],
 		'goal'     => absint( Schedule\meta( $flight['id'], Schedule\KEYS['goal'] ) ),
 		'cap'      => absint( Schedule\meta( $flight['id'], Schedule\KEYS['cap'] ) ),
+		'on'       => Rules\parts( $rules['on'] ?? '' ),
+		'except'   => Rules\parts( $rules['except'] ?? '' ),
+		'devices'  => Rules\parts( $rules['devices'] ?? '' ),
+		'days'     => array_map( 'absint', Rules\parts( $rules['days'] ?? '' ) ),
+		'opens'    => $rules['opens'] ?? '',
+		'closes'   => $rules['closes'] ?? '',
 		'problems' => $review['problems'],
 	];
 }
@@ -355,6 +378,15 @@ function flight_schema(): array {
 				'type'        => 'integer',
 				'description' => __( 'The frequency cap, or 0 for none. Stored, not enforced.', 'freewp-flight' ),
 			],
+			'on'       => Abilities\LIST_OF_TEXT,
+			'except'   => Abilities\LIST_OF_TEXT,
+			'devices'  => Abilities\LIST_OF_TEXT,
+			'days'     => [
+				'type'  => 'array',
+				'items' => [ 'type' => 'integer' ],
+			],
+			'opens'    => [ 'type' => 'string' ],
+			'closes'   => [ 'type' => 'string' ],
 			'problems' => [
 				'type'        => 'array',
 				'items'       => [ 'type' => 'string' ],
@@ -374,6 +406,18 @@ function flight_fields_schema(): array {
 		'type'        => 'string',
 		'pattern'     => '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$',
 		'description' => __( 'Y-m-d in the site\'s time zone; both days are included. An empty string clears it.', 'freewp-flight' ),
+	];
+
+	$pages = [
+		'type'  => 'array',
+		'items' => [
+			'type'    => 'string',
+			'pattern' => '^(home|search|(post|term):[1-9][0-9]*|(type|archive):[a-z0-9_-]+)$',
+		],
+	];
+	$time  = [
+		'type'    => 'string',
+		'pattern' => '^(([01][0-9]|2[0-3]):[0-5][0-9])?$',
 	];
 
 	return [
@@ -421,6 +465,35 @@ function flight_fields_schema(): array {
 			'type'        => 'integer',
 			'minimum'     => 0,
 			'description' => __( 'The frequency cap, or 0 for none. Stored, not enforced.', 'freewp-flight' ),
+		],
+		'on'       => $pages + [
+			'description' => __( 'The pages it runs on; an empty list is everywhere its zone is. Each is home, search, post:<ID>, term:<ID> (a category, tag or other term: its own page and every post in it), type:<post type> (every one of them) or archive:<post type> (their list; archive:post is the blog page). Within a tier it comes before a flight that runs anywhere.', 'freewp-flight' ),
+		],
+		'except'   => $pages + [
+			'description' => __( 'The pages it is left out on, named the same way. An exception always wins.', 'freewp-flight' ),
+		],
+		'devices'  => [
+			'type'        => 'array',
+			'items'       => [
+				'type' => 'string',
+				'enum' => Rules\DEVICES,
+			],
+			'description' => __( 'The devices it runs on, by the width of the window; an empty list is every one.', 'freewp-flight' ),
+		],
+		'days'     => [
+			'type'        => 'array',
+			'items'       => [
+				'type'    => 'integer',
+				'minimum' => 1,
+				'maximum' => 7,
+			],
+			'description' => __( 'The days of the week it runs on, 1 for Monday to 7 for Sunday; an empty list is every day.', 'freewp-flight' ),
+		],
+		'opens'    => $time + [
+			'description' => __( 'The time of day it starts, H:i in the site\'s time zone. An empty string clears it.', 'freewp-flight' ),
+		],
+		'closes'   => $time + [
+			'description' => __( 'The time of day it stops, H:i. Earlier than opens, it is on the next day.', 'freewp-flight' ),
 		],
 	];
 }

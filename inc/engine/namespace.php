@@ -14,6 +14,8 @@
 
 namespace Freewp\Flight\Engine;
 
+use Freewp\Flight\Rules;
+
 /**
  * Tiers, from the one that wins first.
  */
@@ -27,9 +29,10 @@ const TIERS = [ 'exclusive', 'paid', 'house' ];
  * @param string          $zone   The zone's slug.
  * @param string          $target What the zone asks for: a term's number or "any".
  * @param int             $now    Unix time.
- * @return string zone, target, invalid, not-started, ended, or ''.
+ * @param visit_array     $visit  The page, the device and the minute of the week.
+ * @return string zone, target, invalid, not-started, ended, page, except, device, hours, or ''.
  */
-function out_by( array $flight, string $zone, string $target, int $now ): string {
+function out_by( array $flight, string $zone, string $target, int $now, array $visit = Rules\UNKNOWN ): string {
 	if ( $flight['zone'] !== $zone ) {
 		return 'zone';
 	}
@@ -46,7 +49,7 @@ function out_by( array $flight, string $zone, string $target, int $now ): string
 		return 'ended';
 	}
 
-	return '';
+	return isset( $flight['rules'] ) ? Rules\out_by( $flight['rules'], $visit ) : '';
 }
 
 /**
@@ -55,7 +58,8 @@ function out_by( array $flight, string $zone, string $target, int $now ): string
  * share.
  *
  * The pool: the highest tier that has any; within it, those naming the exact
- * target when there are any, otherwise the Any ones; and creatives not yet
+ * target or aimed at the page by its rules when there are any, otherwise the
+ * ones that run anywhere; and creatives not yet
  * shown on the page while any remain.
  *
  * @param list<candidate_array> $flights The candidates.
@@ -64,12 +68,13 @@ function out_by( array $flight, string $zone, string $target, int $now ): string
  * @param int                   $now     Unix time.
  * @param array<int, int>       $shown   Creatives already shown on the page.
  * @param array<int, string>    $out     Flights ruled out for a reason of their own, by ID: "goal" (it reached its goal) or "changed" (its records no longer let it show).
+ * @param visit_array           $visit   The page, the device and the minute of the week.
  * @return array{considered: list<array{id: int, reason: string}>, tier: string, pool: list<int>, shares: array<int, float>}
  */
-function explain( array $flights, string $zone, string $target, int $now, array $shown = [], array $out = [] ): array {
+function explain( array $flights, string $zone, string $target, int $now, array $shown = [], array $out = [], array $visit = Rules\UNKNOWN ): array {
 	$reasons = [];
 	foreach ( $flights as $index => $flight ) {
-		$reason            = out_by( $flight, $zone, $target, $now );
+		$reason            = out_by( $flight, $zone, $target, $now, $visit );
 		$reasons[ $index ] = '' === $reason ? $out[ $flight['id'] ] ?? '' : $reason;
 	}
 	$live = array_keys( array_filter( $reasons, static fn ( string $reason ): bool => '' === $reason ) );
@@ -93,7 +98,7 @@ function explain( array $flights, string $zone, string $target, int $now, array 
 		}
 	}
 
-	$exact = array_values( array_filter( $picked, static fn ( int $index ): bool => 'any' !== $flights[ $index ]['target'] ) );
+	$exact = array_values( array_filter( $picked, static fn ( int $index ): bool => 'any' !== $flights[ $index ]['target'] || [] !== ( $flights[ $index ]['rules']['on'] ?? [] ) ) );
 	if ( [] !== $exact ) {
 		foreach ( array_diff( $picked, $exact ) as $index ) {
 			$reasons[ $index ] = 'any-target';
@@ -181,11 +186,12 @@ function pick( array $flights, array $pool, callable $random ): ?array {
  * @param array<int, string>             $out     Flights already ruled out, as explain() takes them.
  * @param callable(int, int): int        $random  random_int().
  * @param callable(candidate_array): (T|null) $check Reads the winner again and returns what it shows, or null when it can't.
+ * @param visit_array                    $visit   The page, the device and the minute of the week.
  * @return array{winner: candidate_array|null, shows: T|null, explanation: array{considered: list<array{id: int, reason: string}>, tier: string, pool: list<int>, shares: array<int, float>}}
  */
-function decide( array $flights, string $zone, string $target, int $now, array $shown, array $out, callable $random, callable $check ): array {
+function decide( array $flights, string $zone, string $target, int $now, array $shown, array $out, callable $random, callable $check, array $visit = Rules\UNKNOWN ): array {
 	while ( true ) {
-		$explanation = explain( $flights, $zone, $target, $now, $shown, $out );
+		$explanation = explain( $flights, $zone, $target, $now, $shown, $out, $visit );
 		$winner      = pick( $flights, $explanation['pool'], $random );
 		$shows       = null === $winner ? null : $check( $winner );
 		if ( null === $winner || null !== $shows ) {

@@ -30,6 +30,20 @@ export const TIME_LIMIT = 3000;
 const NEAR = '100% 0px';
 
 /**
+ * The kind of device a window's width stands for: the only thing Flight is
+ * told about a reader's screen. Rules\DEVICES names them.
+ *
+ * @param {number} width The window's width in pixels.
+ * @return {string} phone, tablet or desktop.
+ */
+export function deviceFor( width ) {
+	if ( width < 768 ) {
+		return 'phone';
+	}
+	return width <= 1024 ? 'tablet' : 'desktop';
+}
+
+/**
  * How long until what is shown is asked about again. The server says; an
  * answer it wouldn't give is five minutes. Pure.
  *
@@ -228,7 +242,7 @@ async function ask( address, body, more = {} ) {
  * Ask what some zones show.
  *
  * @param {Element[]} zones   The zones, in the page's order.
- * @param {Object}    options For the inspector: {at, target, force}.
+ * @param {Object}    options For the inspector: {at, target, device, force}.
  * @return {Promise<Object|null>} The answer, its `zones` in the same order; null when there is none.
  */
 async function decide( zones, options = {} ) {
@@ -243,13 +257,16 @@ async function decide( zones, options = {} ) {
 		};
 	} );
 
+	const name = document.querySelector( 'meta[name="flight-page"]' );
+	const visit = { page: name ? name.content : '', device: options.device || deviceFor( window.innerWidth ) };
+
 	const answer = inspect
 		? await ask(
 				inspect.address,
-				{ zones: asked, shown: others.map( ( [ , showing ] ) => showing.creative ), at: options.at || '', force: options.force || 0 },
+				{ zones: asked, shown: others.map( ( [ , showing ] ) => showing.creative ), at: options.at || '', force: options.force || 0, ...visit },
 				{ credentials: 'same-origin', headers: { 'X-WP-Nonce': inspect.nonce } }
 		  )
-		: await ask( zones[ 0 ].dataset.flightSource, { params: { zones: asked, shown: others.map( ( [ , showing ] ) => showing.token ).slice( -MOST_SHOWN ) } } );
+		: await ask( zones[ 0 ].dataset.flightSource, { params: { zones: asked, shown: others.map( ( [ , showing ] ) => showing.token ).slice( -MOST_SHOWN ), ...visit } } );
 
 	return answer && answer.ok === true && Array.isArray( answer.zones ) && answer.zones.length === zones.length ? answer : null;
 }
@@ -924,10 +941,10 @@ function explained( zone, showing, answer, one ) {
 
 /**
  * Decide a zone again for the inspector: another draw, one chosen flight, or
- * another time and target. Nothing is counted.
+ * another time, target and device. Nothing is counted.
  *
  * @param {Element} zone    The zone.
- * @param {Object}  options {at, target, force}: all optional; force is a flight's ID.
+ * @param {Object}  options {at, target, device, force}: all optional; force is a flight's ID.
  * @return {Promise<boolean>} Whether there was an answer. Without one the zone stays as it was.
  */
 async function refill( zone, options = {} ) {

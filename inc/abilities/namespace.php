@@ -46,6 +46,14 @@ use WP_Post;
 const CATEGORY = 'flight';
 
 /**
+ * A list of text, in a schema.
+ */
+const LIST_OF_TEXT = [
+	'type'  => 'array',
+	'items' => [ 'type' => 'string' ],
+];
+
+/**
  * The schema of a record's ID.
  */
 const ID = [

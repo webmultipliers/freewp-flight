@@ -110,15 +110,18 @@ function schedule( int $at, bool $as_is ): array {
  * @param string          $target What it asks for, from Decisions\target().
  * @param int             $at     Unix time.
  * @param bool            $as_is  Whether that is now.
+ * @param string          $page   The page's name, or ''.
+ * @param string          $device The device, or ''.
  * @param array<int, int> $shown  Creatives the page already shows.
  * @return array{winner: candidate_array|null, tier: string, pool: list<int>, considered: list<array{id: int, reason: string, name: string, tier: string, weight: int, target: string, creative: int, share: float}>, left_out: list<array{id: int, title: string, zone: string, target: string, reason: string}>}
  */
-function decide( array $schedule, string $zone, string $target, int $at, bool $as_is, array $shown = [] ): array {
+function decide( array $schedule, string $zone, string $target, int $at, bool $as_is, string $page, string $device, array $shown = [] ): array {
 	$flights = array_values( array_filter( $schedule['flights'], static fn ( array $flight ): bool => $flight['zone'] === $zone ) );
 	$out     = Decisions\goals_out( $flights, [ $zone ] );
+	$visit   = Decisions\visit( $page, $device, $target, $at );
 	$decided = $as_is
-		? Decisions\zone( $flights, $zone, $target, $at, $shown, $out )
-		: Engine\decide( $flights, $zone, $target, $at, $shown, $out, 'random_int', static fn ( array $winner ): array => $winner );
+		? Decisions\zone( $flights, $zone, $target, $at, $shown, $out, $visit )
+		: Engine\decide( $flights, $zone, $target, $at, $shown, $out, 'random_int', static fn ( array $winner ): array => $winner, $visit );
 	$explain = $decided['explanation'];
 
 	$about = array_column( $flights, null, 'id' );
@@ -271,7 +274,11 @@ function allowed(): bool {
  * @param WP_REST_Request $request The request.
  */
 function serve( WP_REST_Request $request ): WP_REST_Response {
-	$asked = Decisions\read( [ 'zones' => $request->get_param( 'zones' ) ] );
+	$asked = Decisions\read( [
+		'zones'  => $request->get_param( 'zones' ),
+		'page'   => $request->get_param( 'page' ),
+		'device' => $request->get_param( 'device' ),
+	] );
 	if ( null === $asked ) {
 		return new WP_REST_Response( [ 'message' => __( 'Those aren\'t zones and targets.', 'freewp-flight' ) ], 400 );
 	}
@@ -293,7 +300,7 @@ function serve( WP_REST_Request $request ): WP_REST_Response {
 	$answers  = [];
 	foreach ( $asked['zones'] as $one ) {
 		$target  = Decisions\target( $one['zone'], $one['target'] );
-		$decided = decide( $schedule, $one['zone'], $target, $at, $as_is, $shown );
+		$decided = decide( $schedule, $one['zone'], $target, $at, $as_is, $asked['page'], $asked['device'], $shown );
 		$winner  = $decided['winner'];
 		if ( $force > 0 ) {
 			$winner = null;
@@ -317,6 +324,7 @@ function serve( WP_REST_Request $request ): WP_REST_Response {
 		$answers[] = $answer + [
 			'explanation' => $decided + [
 				'target' => $target,
+				'device' => $asked['device'],
 				'at'     => $at,
 				'name'   => null === $winner ? '' : $winner['name'],
 			],

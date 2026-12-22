@@ -4,7 +4,7 @@
  *
  * A flight's schedule and an order's terms are entered in two panels Flight
  * draws itself with WordPress's meta box API, and stored as plain post meta
- * under Schedule\KEYS and Orders\KEYS, so they read with get_post_meta().
+ * under Schedule\KEYS, Rules\KEYS and Orders\KEYS, so they read with get_post_meta().
  * Nothing is filled in: every field starts empty, what is saved is what was
  * chosen, and an emptied field removes its value. A value the panel can no
  * longer offer (a zone that is gone, a deleted category)
@@ -25,7 +25,9 @@ use Freewp\Flight\Abilities;
 use Freewp\Flight\Changes;
 use Freewp\Flight\Counting;
 use Freewp\Flight\Orders;
+use Freewp\Flight\Pages;
 use Freewp\Flight\Records;
+use Freewp\Flight\Rules;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Zones;
 use WP_Post;
@@ -94,7 +96,7 @@ function can_edit(): bool {
  * can write them.
  */
 function register_meta(): void {
-	foreach ( Schedule\KEYS as $key ) {
+	foreach ( array_merge( array_values( Schedule\KEYS ), array_values( Rules\KEYS ) ) as $key ) {
 		register_post_meta(
 			Records\PLACEMENT,
 			$key,
@@ -167,7 +169,7 @@ function web_address( mixed $value ): string {
  * @return array<int|string, string>
  */
 function target_options(): array {
-	$options = [ 'any' => __( 'Any (chosen on purpose)', 'freewp-flight' ) ];
+	$options = [ 'any' => __( 'Any', 'freewp-flight' ) ];
 
 	foreach ( Schedule\targets() as $term_id => $taxonomy ) {
 		$term     = get_term( $term_id, $taxonomy );
@@ -288,7 +290,7 @@ function choices( array $options, string $value, string $missing ): array {
  * browser's own date or number input can't show is printed as text, so it
  * is seen and kept rather than silently emptied. Pure.
  *
- * @param string $type  The field's type: date, number or text.
+ * @param string $type  The field's type: date, time, number or text.
  * @param string $value The saved value.
  */
 function input_type( string $type, string $value ): string {
@@ -296,6 +298,9 @@ function input_type( string $type, string $value ): string {
 		return $type;
 	}
 	if ( 'date' === $type && 1 !== preg_match( '/^\d{4}-\d{2}-\d{2}$/', $value ) ) {
+		return 'text';
+	}
+	if ( 'time' === $type && null === Rules\minutes( $value ) ) {
 		return 'text';
 	}
 	if ( 'number' === $type && ! is_numeric( $value ) ) {
@@ -350,12 +355,12 @@ function sponsor_terms( string $posted, array $current, array $known ): ?array {
 }
 
 /**
- * The flight's Schedule panel's fields.
+ * The flight's Schedule panel's fields, by ID.
  *
- * @return list<array<string, mixed>>
+ * @return array<string, array<string, mixed>>
  */
 function flight_fields(): array {
-	return [
+	$fields = [
 		[
 			'id'          => CREATIVE,
 			'name'        => __( 'Creative', 'freewp-flight' ),
@@ -364,7 +369,7 @@ function flight_fields(): array {
 			'placeholder' => __( 'Choose a creative', 'freewp-flight' ),
 			/* translators: %s: post ID. */
 			'missing'     => __( '#%s (in the trash, deleted or not a creative)', 'freewp-flight' ),
-			'desc'        => __( 'The creative this flight places. It is saved as the flight\'s parent.', 'freewp-flight' ),
+			'desc'        => '',
 		],
 		[
 			'id'          => Orders\LINK,
@@ -374,7 +379,7 @@ function flight_fields(): array {
 			'placeholder' => __( 'Choose an order', 'freewp-flight' ),
 			/* translators: %s: post ID. */
 			'missing'     => __( '#%s (in the trash, deleted or not an order)', 'freewp-flight' ),
-			'desc'        => __( 'The order that authorizes and funds this flight. A Paid or Exclusive flight shows only under an Authorized Paid or Comp order of the same sponsor. A House flight can run without one.', 'freewp-flight' ),
+			'desc'        => __( 'Paid and Exclusive need an Authorized order of the same sponsor. House can run without one.', 'freewp-flight' ),
 		],
 		[
 			'id'          => Schedule\KEYS['zone'],
@@ -384,7 +389,48 @@ function flight_fields(): array {
 			'placeholder' => __( 'Choose a zone', 'freewp-flight' ),
 			/* translators: %s: zone slug. */
 			'missing'     => __( '%s (not one of this site\'s zones)', 'freewp-flight' ),
-			'desc'        => __( 'Your zones, made under Flight > Zones or placed by your theme.', 'freewp-flight' ),
+			'desc'        => '',
+		],
+		[
+			'id'          => Schedule\KEYS['tier'],
+			'name'        => __( 'Tier', 'freewp-flight' ),
+			'type'        => 'select',
+			'options'     => Schedule\tier_labels(),
+			'placeholder' => __( 'Choose a tier', 'freewp-flight' ),
+			'desc'        => __( 'Exclusive wins over Paid, Paid over House.', 'freewp-flight' ),
+		],
+		[
+			'id'   => Schedule\KEYS['weight'],
+			'name' => __( 'Weight', 'freewp-flight' ),
+			'type' => 'number',
+			'min'  => 1,
+			'desc' => __( 'Its share within the tier. Two at 1 take turns.', 'freewp-flight' ),
+		],
+		[
+			'id'   => Schedule\KEYS['starts'],
+			'name' => __( 'Starts', 'freewp-flight' ),
+			'type' => 'date',
+			'desc' => '',
+		],
+		[
+			'id'   => Schedule\KEYS['ends'],
+			'name' => __( 'Ends', 'freewp-flight' ),
+			'type' => 'date',
+			'desc' => __( 'Both days are included.', 'freewp-flight' ),
+		],
+		[
+			'id'   => Schedule\KEYS['goal'],
+			'name' => __( 'Goal', 'freewp-flight' ),
+			'type' => 'number',
+			'min'  => 1,
+			'desc' => __( 'Stops after this many served. Leave empty to run the whole term.', 'freewp-flight' ),
+		],
+		[
+			'id'   => Schedule\KEYS['cap'],
+			'name' => __( 'Frequency cap', 'freewp-flight' ),
+			'type' => 'number',
+			'min'  => 1,
+			'desc' => __( 'Stored, not enforced.', 'freewp-flight' ),
 		],
 		[
 			'id'          => Schedule\KEYS['target'],
@@ -394,48 +440,80 @@ function flight_fields(): array {
 			'placeholder' => __( 'Choose a target', 'freewp-flight' ),
 			/* translators: %s: term ID. */
 			'missing'     => __( '#%s (no zone aims at it)', 'freewp-flight' ),
-			'desc'        => __( 'Any shows wherever no flight of the same tier names the exact target. A flight that names a category never shows where a zone asks for Any.', 'freewp-flight' ),
+			'desc'        => __( 'This zone asks for a category. Any shows where no flight names it.', 'freewp-flight' ),
 		],
 		[
-			'id'   => Schedule\KEYS['starts'],
-			'name' => __( 'Starts', 'freewp-flight' ),
-			'type' => 'date',
-			'desc' => __( 'In the site\'s time zone. The start day is included.', 'freewp-flight' ),
+			'id'   => Rules\KEYS['on'],
+			'name' => __( 'Show it on', 'freewp-flight' ),
+			'type' => 'pages',
+			'desc' => __( 'Pages, categories, tags or whole sections. Empty is everywhere its zone is.', 'freewp-flight' ),
 		],
 		[
-			'id'   => Schedule\KEYS['ends'],
-			'name' => __( 'Ends', 'freewp-flight' ),
-			'type' => 'date',
-			'desc' => __( 'The end day is included. Leave it empty only for a House flight that runs on.', 'freewp-flight' ),
+			'id'   => Rules\KEYS['except'],
+			'name' => __( 'But not on', 'freewp-flight' ),
+			'type' => 'pages',
+			'desc' => __( 'This always wins.', 'freewp-flight' ),
 		],
 		[
-			'id'          => Schedule\KEYS['tier'],
-			'name'        => __( 'Tier', 'freewp-flight' ),
-			'type'        => 'select',
-			'options'     => Schedule\tier_labels(),
-			'placeholder' => __( 'Choose a tier', 'freewp-flight' ),
-			'desc'        => __( 'Exclusive wins over Paid, and Paid over House.', 'freewp-flight' ),
+			'id'      => Rules\KEYS['devices'],
+			'name'    => __( 'Devices', 'freewp-flight' ),
+			'type'    => 'several',
+			'options' => Pages\device_labels(),
+			'desc'    => __( 'None ticked is every device.', 'freewp-flight' ),
 		],
 		[
-			'id'   => Schedule\KEYS['weight'],
-			'name' => __( 'Weight', 'freewp-flight' ),
-			'type' => 'number',
-			'min'  => 1,
-			'desc' => __( 'Its share among flights of the same tier, zone and target. Two flights at 1 take turns evenly.', 'freewp-flight' ),
+			'id'      => Rules\KEYS['days'],
+			'name'    => __( 'Days', 'freewp-flight' ),
+			'type'    => 'several',
+			'options' => Pages\day_labels(),
+			'desc'    => __( 'None ticked is every day.', 'freewp-flight' ),
 		],
 		[
-			'id'   => Schedule\KEYS['cap'],
-			'name' => __( 'Frequency cap', 'freewp-flight' ),
-			'type' => 'number',
-			'min'  => 1,
-			'desc' => __( 'Stored, not enforced: on hold, because enforcing it needs storage on the reader\'s device.', 'freewp-flight' ),
+			'id'   => Rules\KEYS['opens'],
+			'name' => __( 'From', 'freewp-flight' ),
+			'type' => 'time',
+			'desc' => '',
 		],
 		[
-			'id'   => Schedule\KEYS['goal'],
-			'name' => __( 'Goal', 'freewp-flight' ),
-			'type' => 'number',
-			'min'  => 1,
-			'desc' => __( 'Served impressions to deliver. Once it has served this many, the flight stops showing at once. Leave it empty to run to the end date, which is safer for a Paid flight: a script that loads your pages can use up a goal.', 'freewp-flight' ),
+			'id'   => Rules\KEYS['closes'],
+			'name' => __( 'To', 'freewp-flight' ),
+			'type' => 'time',
+			/* translators: %s: the site's time zone. */
+			'desc' => sprintf( __( 'Time zone: %s.', 'freewp-flight' ), wp_timezone_string() ),
+		],
+	];
+
+	return array_column( $fields, null, 'id' );
+}
+
+/**
+ * How the Schedule panel is laid out: two columns, each a list of rows, each
+ * row one field or two side by side.
+ *
+ * @return list<array{title: string, rows: list<list<string>>}>
+ */
+function flight_layout(): array {
+	return [
+		[
+			'title' => __( 'What and when', 'freewp-flight' ),
+			'rows'  => [
+				[ CREATIVE ],
+				[ Orders\LINK ],
+				[ Schedule\KEYS['zone'], Schedule\KEYS['target'] ],
+				[ Schedule\KEYS['tier'], Schedule\KEYS['weight'] ],
+				[ Schedule\KEYS['starts'], Schedule\KEYS['ends'] ],
+				[ Schedule\KEYS['goal'], Schedule\KEYS['cap'] ],
+			],
+		],
+		[
+			'title' => __( 'Where it runs', 'freewp-flight' ),
+			'rows'  => [
+				[ Rules\KEYS['on'] ],
+				[ Rules\KEYS['except'] ],
+				[ Rules\KEYS['devices'] ],
+				[ Rules\KEYS['days'] ],
+				[ Rules\KEYS['opens'], Rules\KEYS['closes'] ],
+			],
 		],
 	];
 }
@@ -564,12 +642,92 @@ function print_flight_panel( WP_Post $post ): void {
 	wp_nonce_field( FLIGHT_ACTION, FLIGHT_NONCE );
 
 	$values = [ CREATIVE => $post->post_parent > 0 ? (string) $post->post_parent : '' ];
-	foreach ( array_merge( [ Orders\LINK ], array_values( Schedule\KEYS ) ) as $key ) {
+	foreach ( flight_keys() as $key ) {
 		$values[ $key ] = stored( $post->ID, $key );
 	}
 
-	print_fields( flight_fields(), $values );
+	$fields = flight_fields();
+	echo '<div class="flight-form">';
+	foreach ( flight_layout() as $column ) {
+		echo '<div class="flight-form__column"><h3>' . esc_html( $column['title'] ) . '</h3>';
+		foreach ( $column['rows'] as $row ) {
+			echo '<div class="flight-form__row">';
+			foreach ( $row as $id ) {
+				print_flight_field( $fields[ $id ], $id, $values[ $id ] ?? '' );
+			}
+			echo '</div>';
+		}
+		echo '</div>';
+	}
+	echo '</div>';
 	print_booking_check( $post->ID );
+}
+
+/**
+ * The meta keys the Schedule panel saves.
+ *
+ * @return list<string>
+ */
+function flight_keys(): array {
+	return array_merge( [ Orders\LINK ], array_values( Schedule\KEYS ), array_values( Rules\KEYS ) );
+}
+
+/**
+ * Print one field of the Schedule panel: its label, its input and a line on
+ * what it does.
+ *
+ * @param array<string, mixed> $field The field.
+ * @param string               $id    Its ID, also its form name.
+ * @param string               $value Its saved value.
+ */
+function print_flight_field( array $field, string $id, string $value ): void {
+	$type = $field['type'] ?? '';
+	$name = is_string( $field['name'] ?? null ) ? $field['name'] : '';
+	$desc = is_string( $field['desc'] ?? null ) ? $field['desc'] : '';
+
+	if ( 'several' === $type ) {
+		echo '<fieldset class="flight-form__field" aria-describedby="' . esc_attr( $id . '-description' ) . '"><legend>' . esc_html( $name ) . '</legend>';
+		print_several( labels( $field['options'] ?? [] ), $id, $value );
+	} else {
+		echo '<div class="flight-form__field"><label for="' . esc_attr( $id ) . '">' . esc_html( $name ) . '</label>';
+		if ( 'pages' === $type ) {
+			// The panel's script puts a search field over this one.
+			printf(
+				'<input type="text" name="%1$s" id="%1$s" value="%2$s" aria-describedby="%1$s-description" data-flight-pages="%3$s" />',
+				esc_attr( $id ),
+				esc_attr( $value ),
+				esc_attr( (string) wp_json_encode( (object) Pages\labels( $value ) ) )
+			);
+		} else {
+			print_input( $field, $id, $value );
+		}
+	}
+	echo '<p class="description" id="' . esc_attr( $id . '-description' ) . '">' . esc_html( $desc ) . '</p>';
+	echo 'several' === $type ? '</fieldset>' : '</div>';
+}
+
+/**
+ * Print a field that takes any number of its choices, as checkboxes. A
+ * saved one it doesn't offer is offered too, so saving never drops it.
+ *
+ * @param array<string, string> $options The choices.
+ * @param string                $id      Its form name.
+ * @param string                $value   Its saved value: the chosen ones, with commas.
+ */
+function print_several( array $options, string $id, string $value ): void {
+	$chosen = Rules\parts( $value );
+	// Sent even when nothing is ticked, so the last one can be unticked.
+	printf( '<input type="hidden" name="%s[]" value="" /><span class="flight-form__several">', esc_attr( $id ) );
+	foreach ( $options + array_combine( $chosen, $chosen ) as $key => $label ) {
+		printf(
+			'<label><input type="checkbox" name="%1$s[]" value="%2$s"%3$s /> %4$s</label>',
+			esc_attr( $id ),
+			esc_attr( (string) $key ),
+			checked( in_array( (string) $key, $chosen, true ), true, false ),
+			esc_html( $label )
+		);
+	}
+	echo '</span>';
 }
 
 /**
@@ -590,6 +748,7 @@ function print_booking_check( int $post_id ): void {
 				'target' => $flight['target'],
 				'starts' => $flight['starts'],
 				'ends'   => $flight['ends'],
+				'rules'  => $flight['rules'] ?? [],
 			];
 		}
 	}
@@ -612,11 +771,38 @@ function panel_assets(): void {
 	wp_enqueue_script(
 		'flight-schedule-panel',
 		plugins_url( 'assets/schedule-panel.js', dirname( __DIR__, 2 ) . '/freewp-flight.php' ),
-		[ 'wp-i18n' ],
+		[ 'wp-api-fetch', 'wp-components', 'wp-element', 'wp-html-entities', 'wp-i18n', 'wp-url' ],
 		Flight\VERSION,
 		true
 	);
+	wp_localize_script(
+		'flight-schedule-panel',
+		'flightPages',
+		[
+			'kinds' => Pages\kinds(),
+			'types' => type_names(),
+			// The zones that ask for a category: the others have no target to choose.
+			'aims'  => array_values( array_filter( array_keys( Zones\all() ), 'Freewp\\Flight\\Schedule\\aims' ) ),
+			'zones' => array_keys( Zones\all() ),
+		]
+	);
 	wp_set_script_translations( 'flight-schedule-panel', 'freewp-flight' );
+	wp_enqueue_style( 'flight-schedule-panel', plugins_url( 'assets/schedule-panel.css', dirname( __DIR__, 2 ) . '/freewp-flight.php' ), [ 'wp-components' ], Flight\VERSION );
+}
+
+/**
+ * What one of each post type and taxonomy is called, by its name, for the
+ * pages found by the panel's search.
+ *
+ * @return array<string, string>
+ */
+function type_names(): array {
+	$names = [];
+	foreach ( get_post_types( [ 'public' => true ], 'objects' ) + get_taxonomies( [ 'public' => true ], 'objects' ) as $name => $type ) {
+		$names[ (string) $name ] = is_string( $type->labels->singular_name ) ? $type->labels->singular_name : (string) $name;
+	}
+
+	return $names;
 }
 
 /**
@@ -784,7 +970,8 @@ function posted_panel( int $post_id, string $nonce, string $action ): bool {
 }
 
 /**
- * The posted values of the given fields, unslashed and cleaned as text.
+ * The posted values of the given fields, unslashed and cleaned as text. A
+ * field with several values is kept as one text, with commas.
  *
  * @param string[] $keys The field names.
  * @return array<string, string>
@@ -796,6 +983,12 @@ function posted( array $keys ): array {
 		if ( isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- As above.
 			$posted[ $key ] = sanitize_text_field( wp_unslash( $_POST[ $key ] ) );
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- As above.
+		if ( isset( $_POST[ $key ] ) && is_array( $_POST[ $key ] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- As above.
+			$several        = map_deep( wp_unslash( $_POST[ $key ] ), 'sanitize_text_field' );
+			$posted[ $key ] = implode( ',', array_filter( is_array( $several ) ? $several : [], static fn ( mixed $one ): bool => is_string( $one ) && '' !== $one ) );
 		}
 	}
 
@@ -838,7 +1031,7 @@ function save_flight( int $post_id, WP_Post $post ): void {
 	if ( Records\PLACEMENT !== $post->post_type || ! posted_panel( $post_id, FLIGHT_NONCE, FLIGHT_ACTION ) ) {
 		return;
 	}
-	$keys = array_merge( [ Orders\LINK ], array_values( Schedule\KEYS ) );
+	$keys = flight_keys();
 	Abilities\write_meta( $post_id, meta_from( $keys, posted( $keys ) ) );
 }
 

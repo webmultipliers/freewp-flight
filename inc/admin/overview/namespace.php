@@ -24,6 +24,7 @@ use Freewp\Flight\Creative;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use Freewp\Flight\Report;
+use Freewp\Flight\Rules;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Start;
 use Freewp\Flight\Status;
@@ -55,7 +56,7 @@ function live( array $flights, array $zones, array $review ): array {
 }
 
 /**
- * The zones with no live House flight on Any, so they can close empty. Pure.
+ * The zones with no live House flight on Any and with no rules, so they can close empty. Pure.
  *
  * @param array<string, list<flight_array>> $live From live().
  * @return list<string>
@@ -65,7 +66,7 @@ function uncovered( array $live ): array {
 	foreach ( $live as $zone => $flights ) {
 		$covered = false;
 		foreach ( $flights as $flight ) {
-			$covered = $covered || ( 'house' === $flight['tier'] && 'any' === $flight['target'] );
+			$covered = $covered || ( 'house' === $flight['tier'] && 'any' === $flight['target'] && Rules\NONE === Schedule\rules( $flight ) );
 		}
 		if ( ! $covered ) {
 			$open[] = (string) $zone;

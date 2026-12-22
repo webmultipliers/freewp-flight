@@ -112,7 +112,7 @@ test( 'one chosen flight can be shown, and the draw run again', async ( { browse
 	const page = await logIn( browser );
 	await page.goto( `/?cat=${ category }&flight-inspect=1` );
 	const header = page.locator( '[data-flight-inspector="test-header"]' );
-	await header.locator( 'select' ).selectOption( String( house ) );
+	await header.getByLabel( 'Show one flight' ).selectOption( String( house ) );
 	await expect( page.locator( '[data-flight-zone="test-header"] [data-flight="sponsored"]' ) ).toHaveText( 'House Co' );
 	await expect( page.locator( '[data-flight-zone="test-header"] [data-flight="sponsored"]' ) ).toHaveCount( 1 );
 

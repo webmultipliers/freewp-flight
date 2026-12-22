@@ -1,0 +1,91 @@
+/* The Schedule panel on a flight's edit screen: two columns, so the whole
+   booking is seen at once. */
+.flight-form {
+	display: grid;
+	gap: 0 28px;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+.flight-form__column {
+	min-width: 0;
+}
+#flight-schedule .flight-form h3 {
+	border-bottom: 1px solid #dcdcde;
+	margin: 4px 0 10px;
+	padding: 0 0 6px;
+}
+.flight-form__row {
+	display: flex;
+	gap: 16px;
+	margin-bottom: 10px;
+}
+.flight-form__field {
+	border: 0;
+	flex: 1 1 0;
+	margin: 0;
+	min-width: 0;
+	padding: 0;
+}
+.flight-form [hidden] {
+	display: none;
+}
+.flight-form__field > label,
+.flight-form__field > legend {
+	display: block;
+	font-size: 13px;
+	font-weight: 600;
+	margin-bottom: 3px;
+	padding: 0;
+}
+.flight-form .components-form-token-field__label {
+	font-size: 13px;
+	font-weight: 600;
+	margin-bottom: 3px;
+	text-transform: none;
+}
+.flight-form__field > input,
+.flight-form__field > select {
+	margin: 0;
+	max-width: none;
+	min-height: 34px;
+	width: 100%;
+}
+.flight-form__field > .description {
+	font-size: 12px;
+	margin: 3px 0 0;
+}
+.flight-form__field > .description:empty {
+	display: none;
+}
+.flight-form__several {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 14px;
+}
+.flight-form .components-form-token-field__input-container {
+	background: #fff;
+	min-height: 34px;
+}
+/* The problems above the form, side by side so the form stays in sight. */
+[data-flight-problems] ul {
+	column-width: 380px;
+}
+/* Over the fields below, so nothing moves when it opens or closes. */
+.flight-form .components-form-token-field__input-container {
+	position: relative;
+}
+.flight-form .components-form-token-field__suggestions-list {
+	background: #fff;
+	border: 1px solid #8c8f94;
+	box-shadow: 0 2px 6px rgb(0 0 0 / 15%);
+	left: -1px;
+	margin: 0;
+	max-height: 220px;
+	position: absolute;
+	right: -1px;
+	top: 100%;
+	width: auto;
+	z-index: 10;
+}
+.flight-form select {
+	text-overflow: ellipsis;
+}

@@ -16,11 +16,14 @@
 namespace Freewp\Flight\Schedule;
 
 use Freewp\Flight\Orders;
+use Freewp\Flight\Pages;
 use Freewp\Flight\Records;
+use Freewp\Flight\Rules;
 use Freewp\Flight\Zones;
 
 /**
  * The meta keys of a flight's fields. Permanent: stored in the database.
+ * Its rules' keys are Rules\KEYS.
  */
 const KEYS = [
 	'zone'   => 'flight_zone',
@@ -140,18 +143,21 @@ function overlap( array $a, array $b ): bool {
 
 /**
  * The published Exclusive flights, other than this one, that share its
- * zone, target and some of its days. The Schedule panel's script makes the
+ * zone, target and some of its days, and whose rules let the two meet. The
+ * Schedule panel's script makes the
  * same check as dates are picked (assets/schedule-panel.js). Pure.
  *
- * @param array{id: int, zone: string, target: string, starts: string, ends: string} $flight The flight.
+ * @param array{id: int, zone: string, target: string, starts: string, ends: string, rules?: array<string, string>} $flight The flight.
  * @param list<flight_array> $others Every flight.
  * @return list<flight_array>
  */
 function exclusive_conflicts( array $flight, array $others ): array {
+	$rules = rules( $flight );
+
 	return array_values(
 		array_filter(
 			$others,
-			static fn ( array $other ): bool => $other['id'] !== $flight['id'] && 'publish' === $other['status'] && 'exclusive' === $other['tier'] && $other['zone'] === $flight['zone'] && $other['target'] === $flight['target'] && overlap( $flight, $other )
+			static fn ( array $other ): bool => $other['id'] !== $flight['id'] && 'publish' === $other['status'] && 'exclusive' === $other['tier'] && $other['zone'] === $flight['zone'] && $other['target'] === $flight['target'] && overlap( $flight, $other ) && Rules\meet( $rules, rules( $other ) )
 		)
 	);
 }
@@ -183,10 +189,54 @@ function shut_out( array $flight, array $others ): array {
 
 				return 'paid' === $paid['tier'] && 'exclusive' === $exclusive['tier']
 					&& in_array( $exclusive['target'], [ 'any', $paid['target'] ], true )
-					&& overlap( running( $flight ), running( $other ) );
+					&& overlap( running( $flight ), running( $other ) )
+					&& Rules\covers( rules( $exclusive ), rules( $paid ), 'any' === $paid['target'] ? [] : [ 'term:' . $paid['target'] ] );
 			}
 		)
 	);
+}
+
+/**
+ * A flight's rules. Ones that can't be read say nothing here: the flight is
+ * out for that alone. Pure.
+ *
+ * @param array{rules?: array<string, string>} $flight The flight.
+ * @return rules_array
+ */
+function rules( array $flight ): array {
+	return Rules\read( $flight['rules'] ?? [] ) ?? Rules\NONE;
+}
+
+/**
+ * What is wrong with a flight's rules: one sentence per problem. Pure.
+ *
+ * @param flight_array $flight The flight.
+ * @return list<string>
+ */
+function rule_problems( array $flight ): array {
+	$stored = $flight['rules'] ?? [];
+	$gone   = $flight['gone'] ?? [];
+	$opens  = $stored['opens'] ?? '';
+
+	if ( '' !== $opens && ( $stored['closes'] ?? '' ) === $opens ) {
+		return [ __( 'Its hours start and end at the same time, so it never shows.', 'freewp-flight' ) ];
+	}
+	$rules = Rules\read( $stored );
+	if ( null === $rules ) {
+		return [ __( 'One of its rules (pages, devices, days or hours) can\'t be read, so it never shows. Choose it again.', 'freewp-flight' ) ];
+	}
+	if ( [] !== $rules['on'] && [] === array_diff( $rules['on'], $gone ) ) {
+		return [ __( 'Every page it is aimed at is gone, so it never shows. Choose others.', 'freewp-flight' ) ];
+	}
+	if ( [] !== $rules['on'] && [] === array_diff( $rules['on'], $rules['except'] ) ) {
+		return [ __( 'Every page it is aimed at is also left out, so it never shows.', 'freewp-flight' ) ];
+	}
+	if ( [] !== $gone ) {
+		/* translators: %s: what is stored, such as post:12. */
+		return [ sprintf( __( 'Its rules name pages that are gone: %s. Remove them or choose others.', 'freewp-flight' ), implode( ', ', $gone ) ) ];
+	}
+
+	return [];
 }
 
 /**
@@ -259,6 +309,8 @@ function problems( array $flight, array $others, array $zones, array $targets ):
 		$problems[] = __( 'Its weight must be a whole number of 1 or more.', 'freewp-flight' );
 	}
 
+	$problems = array_merge( $problems, rule_problems( $flight ) );
+
 	if ( 'exclusive' === $flight['tier'] && 'publish' === $flight['status'] ) {
 		foreach ( exclusive_conflicts( $flight, $others ) as $other ) {
 			/* translators: 1: other flight's title, 2: its ID. */
@@ -297,7 +349,13 @@ function meta( int $post_id, string $key ): string {
 function from_post( \WP_Post $post ): array {
 	$parent_status = $post->post_parent > 0 ? get_post_status( $post->post_parent ) : false;
 
-	$tier = meta( $post->ID, KEYS['tier'] );
+	$zone   = meta( $post->ID, KEYS['zone'] );
+	$target = meta( $post->ID, KEYS['target'] );
+	$tier   = meta( $post->ID, KEYS['tier'] );
+	$rules = [];
+	foreach ( Rules\KEYS as $name => $key ) {
+		$rules[ $name ] = meta( $post->ID, $key );
+	}
 
 	return [
 		'id'            => $post->ID,
@@ -305,13 +363,28 @@ function from_post( \WP_Post $post ): array {
 		'status'        => $post->post_status,
 		'parent'        => $post->post_parent,
 		'parent_status' => is_string( $parent_status ) ? $parent_status : '',
-		'zone'          => meta( $post->ID, KEYS['zone'] ),
-		'target'        => meta( $post->ID, KEYS['target'] ),
+		'zone'          => $zone,
+		// A zone that asks for nothing leaves nothing to choose.
+		'target'        => '' === $target && ! aims( $zone ) ? 'any' : $target,
 		'starts'        => meta( $post->ID, KEYS['starts'] ),
 		'ends'          => meta( $post->ID, KEYS['ends'] ),
 		'tier'          => $tier,
 		'weight'        => meta( $post->ID, KEYS['weight'] ),
+		'rules'         => $rules,
+		'gone'          => Pages\gone( $rules['on'] . ',' . $rules['except'] ),
 	] + Orders\of_flight( $post, $tier );
+}
+
+/**
+ * Whether a flight in a zone has a target to choose: the zone asks for a
+ * category, or isn't one of the site's.
+ *
+ * @param string $slug The zone's slug.
+ */
+function aims( string $slug ): bool {
+	$zone = Zones\get( $slug );
+
+	return null === $zone || '' !== Zones\taxonomy( $zone['target'] );
 }
 
 /**

@@ -2,7 +2,7 @@
 What Flight does and why, in full. It was written to build Flight for
 freewp.com, so it names FreeWP's own zones, theme and plans; the guides in
 this folder are the way in for any other site. To change what it says, open an
-issue first. (Maintainer: this is a copy of a Claude Doc, rev 487,
+issue first. (Maintainer: this is a copy of a Claude Doc, rev 502,
 https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; change both together.)
 -->
 
@@ -12,7 +12,7 @@ Started December 18, 2026
 
 **FreeWP Flight is everything a WordPress site needs to sell and run its own sponsorships.** You create the places a sponsor can appear, package and price them, take requests, book the sponsor, get their message approved, run it, and show them what it did. It all happens on your own site, with no ad network, no outside script and no cookies.
 
-The running, counting and reporting are built and live on freewp.com. Release 1 (0.31.0) adds zones without code. Selling and working with sponsors come next.
+The running, counting and reporting are built and live on freewp.com. Release 1 (0.31.0) added zones without code, and Release 2 (0.32.0) adds aiming. Selling and working with sponsors come next.
 
 ## Who it is for
 
@@ -25,7 +25,7 @@ What a sponsor buys is **a share of a place for a term**, not a number of views.
 | Job | What you can do | Status |
 | --- | --- | --- |
 | Create places | Make a zone in wp-admin, drop it in as a block, or have it inserted for you | Built |
-| Aim | Choose the pages, sections, devices, days and hours a sponsor runs on | Release 2 |
+| Aim | Choose the pages, sections, devices, days and hours a sponsor runs on | Built |
 | Package and book | Price a package, see what is open on a calendar, book it on one screen, renew it | Release 3 |
 | Sell | Publish a sponsor page and take requests | Release 4 |
 | Work with sponsors | Give a sponsor a sign-in to see results, send a message, approve it and ask to renew | Releases 5 and 6 |
@@ -99,18 +99,18 @@ Flight > Zones > New zone asks for a name, the formats it takes (text ad, image 
 
 ### Aim a flight
 
-Today a flight aims at one category or at Any. Release 2 gives each flight a set of rules. A flight with no rules runs everywhere its zone appears.
+A flight can carry rules for where and when it runs, and all of them have to fit. A flight with none runs everywhere its zone appears.
 
 | Rule | Choices |
 | --- | --- |
-| Pages | Any number of categories, tags or other terms, single posts, post types, the home page, search |
+| Pages | Any number of categories, tags or other terms, single posts, post types, their lists, the home page, search. A term covers its own page, its posts, and the terms under it |
 | Except | The same choices, left out. An exception always wins |
 | Device | Phone, tablet, desktop |
-| Days and hours | Days of the week and a start and end time, in the site’s time zone |
+| Days and hours | Days of the week and a start and end time, in the site’s time zone. Hours past midnight belong to the day they start on |
 
-- **The closest match wins within a tier.** A flight aimed at the page beats one that runs anywhere, as today.
-- **How it stays cache-safe.** The page prints which page it is, the same for everyone. The server looks up that page’s categories, tags and type itself, so a rule can’t be faked from outside.
-- **Device** is the screen’s width in three bands, sent with the question and never stored. It is the only thing Flight is told about a reader’s screen.
+- **The closest match wins within a tier.** A flight aimed at the page beats one that runs anywhere. A device or an hour doesn’t make a match closer.
+- **How it stays cache-safe.** The page prints which page it is, the same for everyone. The server looks up that page’s categories, tags and type itself. A page cached before 0.32.0 doesn’t say which it is, so flights with page rules stay off it.
+- **Device** is the window’s width in three bands (under 768 pixels, up to 1024, and wider), sent with the question and never stored. It is the only thing Flight is told about a reader’s screen.
 - **The inspector gives the reason** for each new rule: wrong page, left out here, wrong device, outside its hours.
 - **Existing flights don’t change.** One category or Any keeps meaning what it does now.
 
@@ -255,7 +255,7 @@ A flight can show when it and its creative are published, its zone exists and ta
 5. **The script draws it as text,** never as HTML. A custom creative’s prepared HTML is checked against the allowed tags a second time.
 
 - **The list it decides from** is one private stored value, rebuilt when a record changes and every hour.
-- **A page left open** asks again after five minutes, or when what it shows ends.
+- **A page left open** asks again after five minutes, or when what it shows ends or its hours close.
 - **With no answer in three seconds** the zone closes and the page carries on.
 - **A goal is optional.** It stops a flight after that many served impressions. Leave it empty when you sell a share for a term.
 - **The frequency cap field** is stored and not enforced, because enforcing it needs storage on the reader’s device.
@@ -313,7 +313,7 @@ They are for administrators. Any that changes something can be switched off in S
 
 ### For developers
 
-- **Theme zones stay.** A theme registers a zone on `freewp_flight_zones`, places the zone block and gives it a style. The appendix is that contract. Releases add to it and never break it: Release 2 adds the page and the device to the question.
+- **Theme zones stay.** A theme registers a zone on `freewp_flight_zones`, places the zone block and gives it a style. The appendix is that contract. Releases add to it and never break it: Release 2 added the page and the device to the question.
 - **Hooks for add-ons,** in Release 8: a request arrived, a booking was made, approved, started, ended or renewed, and a filter on the answer to “is this place open?”. A WooCommerce or Stripe add-on can take payment and mark an order Paid without Flight holding a card.
 - **Page events:** `flight:filled`, `flight:seen` and `flight:click`, for any analytics tool.
 
@@ -337,7 +337,7 @@ They are for administrators. Any that changes something can be switched off in S
 | Zone, `flight_spot` | Name, slug, formats, where it is placed and on which content |
 | Package, `flight_package` | The fields in the Packages table |
 | Request, `flight_request` | What the form asked for, its state and the booking it became |
-| Flight, new field | Its rules |
+| Flight, new fields | Its rules: where it runs, where not, devices, days and hours |
 | Order, new fields | Its package, the price agreed and a hold date |
 | User, new fields | The sponsors they belong to, and which they manage |
 
@@ -395,7 +395,7 @@ An email can’t run a script, so a newsletter zone is an image address and a li
 | --- | --- | --- |
 | A zone inserted into an article or a post list keeps valid HTML in block themes, classic themes and two page builders | 1 | That way of placing is left out for that kind of site |
 | Flight’s plain style looks right in the last three default WordPress themes | 1 | Fix before release |
-| Looking up a page’s terms for each decision adds under 10 ms | 2 | They are stored with the candidate list |
+| Looking up a page’s terms for each decision adds under 10 ms. Measured on a test site with nothing cached: 1.2 ms typical, 2.4 ms at the 95th percentile | 2 | They are stored with the candidate list |
 | Two people booking the last place at once leaves one warned | 3 | Fix before release |
 | The request form holds up against a day of bot traffic | 4 | A hook lets a site add its own challenge |
 | A sponsor can’t reach another sponsor’s records by any address, ability or REST route | 5 | No fallback; fix |
@@ -456,7 +456,7 @@ The script posts to the zone’s source address:
       { "zone": "category-header", "target": "142" },
       { "zone": "category-list", "target": "142", "token": "415.390.category-list.142.1798779650.9f2c….a41d…" }
     ],
-    "shown": []
+    "shown": [], "page": "term:142", "device": "phone"
   }
 }
 ```
@@ -487,7 +487,7 @@ and is answered, never cached:
 }
 ```
 
-- **In the question,** `target` is a term’s number or `"any"`. `token` is what a zone already shows, when it is asked about again. `shown` holds the tokens of what the page’s other zones show, up to 60.
+- **In the question,** `target` is a term’s number or `"any"`. `token` is what a zone already shows, when it is asked about again. `shown` holds the tokens of what the page’s other zones show, up to 60. The page is what Flight printed in the page’s head, and the device is phone, tablet or desktop. Either can be missing; then no flight with a rule about it shows.
 - **In the answer,** the zones are in the order asked. `{"keep": true}` leaves a zone as it is, `{"keep": false}` alone closes it, and `{"keep": false}` with a flight fills it. `count` is the counting switch: when it is false the script fills zones and sends nothing. `again` is how many seconds to leave what is shown before asking again, 300 at most. `{"ok": false}` closes the zones.
 - **Zones are never retargeted in place:** when a pill is picked the list prints new zones carrying the new target, and Flight fills them as it does any zone that arrives later. Each page event carries the flight’s number, the zone, the target and the sponsor’s slug.
 - **An image ad** also carries its images under `images`: for img and icon, the address (the library’s large size for the main image, medium for the icon), width, height and alternative text. A custom creative carries its prepared HTML under `html`, in place of `fields`.

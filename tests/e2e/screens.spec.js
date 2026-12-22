@@ -130,7 +130,8 @@ test( 'the Schedule panel warns, before saving, when another Exclusive has the z
 	await expect( check ).toBeHidden();
 
 	await page.selectOption( '#flight_zone', 'test-footer' );
-	await page.selectOption( '#flight_target', 'any' );
+	// The footer asks for nothing, so there is no target to choose.
+	await expect( page.locator( '#flight_target' ) ).toBeHidden();
 	await page.fill( '#flight_starts', shift( 22 ) );
 	await page.selectOption( '#flight_tier', 'paid' );
 	await expect( check ).toBeHidden();
@@ -138,6 +139,18 @@ test( 'the Schedule panel warns, before saving, when another Exclusive has the z
 	await page.selectOption( '#flight_tier', 'exclusive' );
 	await expect( check ).toBeVisible();
 	await expect( check ).toContainText( `"Screens test Exclusive" (#${ taken })` );
+
+	// Another device than the one it takes, or a page named, clears it.
+	wp( `post meta update ${ taken } flight_devices phone` );
+	const other = await logIn( browser );
+	await other.goto( '/wp-admin/post-new.php?post_type=flight_placement' );
+	await other.selectOption( '#flight_zone', 'test-footer' );
+	await other.fill( '#flight_starts', shift( 22 ) );
+	await other.selectOption( '#flight_tier', 'exclusive' );
+	await expect( other.locator( '#flight-booking-check' ) ).toBeVisible();
+	await other.getByRole( 'checkbox', { name: 'Desktop' } ).check();
+	await expect( other.locator( '#flight-booking-check' ) ).toBeHidden();
+	wp( `post meta delete ${ taken } flight_devices` );
 
 	// Days that miss it, or another zone, clear it.
 	await page.fill( '#flight_ends', shift( 23 ) );
