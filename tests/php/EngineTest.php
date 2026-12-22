@@ -9,6 +9,7 @@
 namespace Freewp\Flight\Tests;
 
 use Freewp\Flight\Engine;
+use Freewp\Flight\Rules;
 
 /**
  * Engine\out_by(), explain(), pick() and decide().
@@ -73,7 +74,7 @@ final class EngineTest extends TestCase {
 		$this->assertNotEmpty( $fixture['cases'] );
 
 		foreach ( $fixture['cases'] as $case ) {
-			$got     = Engine\explain( $case['flights'], $fixture['zone'], $fixture['target'], $fixture['now'], $case['shown'] );
+			$got     = Engine\explain( $case['flights'], $fixture['zone'], $fixture['target'], $fixture['now'], $case['shown'], [], $case['visit'] ?? Rules\UNKNOWN );
 			$reasons = [];
 			foreach ( $got['considered'] as $one ) {
 				$reasons[ (string) $one['id'] ] = $one['reason'];
@@ -115,6 +116,16 @@ final class EngineTest extends TestCase {
 		$this->assertSame( [ 2 ], $this->pool( [ $exact, $any ], [], [], 'any' ) );
 		$this->assertSame( [ 2 ], $this->pool( [ $exact, $any ], [], [], '7' ) );
 		$this->assertSame( [], $this->pool( [ $exact ], [], [], 'any' ) );
+	}
+
+	public function test_a_flight_aimed_at_the_page_beats_one_that_runs_anywhere(): void {
+		$visit = [ 'pages' => [ 'post:9', 'type:post' ] ] + Rules\UNKNOWN;
+		$aimed = $this->flight( 1, [ 'target' => 'any', 'rules' => [ 'on' => [ 'post:9' ] ] + Rules\NONE ] );
+		$any   = $this->flight( 2, [ 'target' => 'any' ] );
+		$phone = $this->flight( 3, [ 'target' => 'any', 'rules' => [ 'devices' => [ 'phone' ] ] + Rules\NONE ] );
+		$this->assertSame( [ 1 ], Engine\explain( [ $aimed, $any ], 'category-header', 'any', self::NOW, [], [], $visit )['pool'] );
+		$this->assertSame( [ 2, 3 ], Engine\explain( [ $any, $phone ], 'category-header', 'any', self::NOW, [], [], [ 'device' => 'phone' ] + $visit )['pool'], 'A device is no closer match.' );
+		$this->assertSame( [ 2 ], $this->pool( [ $aimed, $any, $phone ], [], [], 'any' ), 'A visit nothing is known about gets only what has no rules.' );
 	}
 
 	public function test_a_shown_creative_waits_for_the_others_then_may_repeat(): void {

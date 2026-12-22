@@ -2,7 +2,7 @@
 // what counts as something to draw.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askAgainAfter, fnAddress, inView, shows } from '../../blocks/zone/zone.view.js';
+import { askAgainAfter, deviceFor, fnAddress, inView, shows } from '../../blocks/zone/zone.view.js';
 
 const PRETTY = 'https://site.example/wp-json/blockstudio/v1/fn/freewp-flight/zone/decide';
 const PLAIN = 'http://127.0.0.1:8890/wp/?rest_route=/blockstudio/v1/fn/freewp-flight/zone/decide';
@@ -41,4 +41,8 @@ test( 'half a zone in view, or half the screen for one taller than the screen', 
 	assert.equal( inView( 400, 2000, 800 ), true, 'A tall zone filling half the screen.' );
 	assert.equal( inView( 399, 2000, 800 ), false );
 	assert.equal( inView( 0, 0, 800 ), false, 'Nothing laid out.' );
+} );
+
+test( 'a window is a phone, a tablet or a desktop by its width', () => {
+	assert.deepEqual( [ 320, 767, 768, 1024, 1025, 2560 ].map( deviceFor ), [ 'phone', 'phone', 'tablet', 'tablet', 'desktop', 'desktop' ] );
 } );

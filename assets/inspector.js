@@ -6,7 +6,7 @@
  * instead of the one visitors use. The same code decides there, counts
  * nothing, and answers with its reasons too. The zone script hands them over
  * as a `flight:explained` event, and this script prints them. Trying another
- * draw, flight, date or target asks the server again.
+ * draw, flight, date, target or device asks the server again.
  *
  * Plain JavaScript on WordPress's own packages: no build step.
  */
@@ -20,6 +20,10 @@
 		invalid: __( 'No valid tier or weight', 'freewp-flight' ),
 		'not-started': __( 'Not started', 'freewp-flight' ),
 		ended: __( 'Ended', 'freewp-flight' ),
+		page: __( 'Not aimed at this page', 'freewp-flight' ),
+		except: __( 'Left out on this page', 'freewp-flight' ),
+		device: __( 'Not on this device', 'freewp-flight' ),
+		hours: __( 'Outside its days and hours', 'freewp-flight' ),
 		goal: __( 'Reached its goal', 'freewp-flight' ),
 		changed: __( 'Just changed, and can’t show now', 'freewp-flight' ),
 		'lower-tier': __( 'A higher tier wins', 'freewp-flight' ),
@@ -35,6 +39,7 @@
 		target: __( 'Its target isn’t a page this zone has', 'freewp-flight' ),
 		tier: __( 'No valid tier', 'freewp-flight' ),
 		weight: __( 'No valid weight', 'freewp-flight' ),
+		rules: __( 'One of its rules can’t be read', 'freewp-flight' ),
 		dates: __( 'Its dates aren’t valid', 'freewp-flight' ),
 		ended: __( 'Ended', 'freewp-flight' ),
 		later: __( 'Starts more than three hours later', 'freewp-flight' ),
@@ -46,6 +51,12 @@
 		exclusive: __( 'Exclusive', 'freewp-flight' ),
 		paid: __( 'Paid', 'freewp-flight' ),
 		house: __( 'House', 'freewp-flight' ),
+	};
+
+	const devices = {
+		phone: __( 'Phone', 'freewp-flight' ),
+		tablet: __( 'Tablet', 'freewp-flight' ),
+		desktop: __( 'Desktop', 'freewp-flight' ),
 	};
 
 	const panels = new Map();
@@ -196,8 +207,14 @@
 		const at = el( 'input', { type: 'datetime-local', value: then.at || '', 'aria-label': __( 'Date and time', 'freewp-flight' ) } );
 		const target = el( 'input', { type: 'text', size: '6', value: why.target, 'aria-label': __( 'Target: a term ID or any', 'freewp-flight' ) } );
 
+		const device = el(
+			'select',
+			{ 'aria-label': __( 'Device', 'freewp-flight' ), 'data-flight-device': '' },
+			Object.entries( devices ).map( ( [ value, text ] ) => el( 'option', { value, text, ...( value === why.device ? { selected: '' } : {} ) } ) )
+		);
+
 		const tryIt = () => {
-			const options = { at: at.value, target: target.value.trim() || why.target };
+			const options = { at: at.value, device: device.value, target: target.value.trim() || why.target };
 			zone.dataset.flightTried = JSON.stringify( options );
 			again( options );
 		};
@@ -207,6 +224,7 @@
 			choose,
 			at,
 			target,
+			device,
 			el( 'button', { type: 'button', class: 'button', 'data-flight-try': '', text: __( 'See it then', 'freewp-flight' ), onclick: tryIt } ),
 			problem,
 		] );

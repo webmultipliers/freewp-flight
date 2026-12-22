@@ -31,8 +31,9 @@ Problems tab after any booking.
    takes (text, image or custom). Send the sponsor its preview link from the
    editor's panel before it goes live.
 4. **Flight.** Flight, Flights: choose the creative, the order, the zone, the
-   target (Any, or one category), the dates, the tier and the weight.
-   Publish it.
+   dates, the tier and the weight, and where it runs if that isn't everywhere
+   ([Aim a flight](#aim-a-flight)). A zone that asks for a category also has a
+   target: Any, or that category. Publish it.
 
 A Paid or Exclusive flight shows only while its order is published,
 Authorized, of kind Paid or Comp, for the same sponsor, and today is inside
@@ -41,6 +42,28 @@ filed under exactly one sponsor and in a format the zone has a style for.
 When one of those fails the flight is never called Live: its state is "Can't
 run", or stays Draft or Scheduled before its first day, and its problems say
 which one failed.
+
+## Aim a flight
+
+A flight runs everywhere its zone is, unless its Schedule panel says otherwise
+under "Where it runs". Each of these is optional, and they all have to fit:
+
+- **Show it on:** any number of pages, posts, categories, tags, whole post
+  types, their lists, the home page or search results. A category or tag means
+  its own page, every post in it, and those in the categories under it.
+- **But not on:** the same choices, left out. This always wins.
+- **Devices:** phone (a window under 768 pixels wide), tablet (up to 1024) or
+  desktop. None ticked is every device.
+- **Days and hours:** in the site's time zone. A "To" earlier than "From" is
+  on the next day, and those hours belong to the day they start on.
+
+Within a tier, a flight aimed at the page comes before one that runs anywhere.
+Limiting the device or the hours doesn't change who comes first. So a Paid
+flight on one post takes that post from the Paid flights that run anywhere.
+
+To see why a flight is or isn't on a page, open the page with the inspector
+(the admin bar's Flight inspector). It names the rule that keeps a flight out,
+and tries another device, day or hour.
 
 ## Book Exclusive
 
@@ -56,7 +79,8 @@ other category or zone.
   at once, before saving.
 - Two Exclusive flights for the same zone, target and days are a warning,
   not a block. While both are live they take turns by weight, so neither
-  sponsor gets what Exclusive promised. Move one's dates or target.
+  sponsor gets what Exclusive promised. Move one's dates or target. Two whose
+  pages, devices, days or hours never meet are fine.
 - An Exclusive flight also keeps every Paid flight for its zone and target
   from showing on the days they share, and one on Any does so for every page
   of the zone. Both flights list that as a problem, so you can tell the Paid
@@ -73,7 +97,7 @@ Exclusive flights are booked per zone each month, and per page under
 ## House cover
 
 A House flight is your site's own message, such as an invitation to sponsor. Give every zone one House flight on
-target Any with no end date: it shows whenever nothing Paid or Exclusive is
+target Any with no rules and no end date: it shows whenever nothing Paid or Exclusive is
 live, so the zone never closes empty. The Overview lists every zone without
 one; a House flight that can't show doesn't count. A House flight needs no order; link it to a House order only to put a
 value on that inventory for the sell-through report.
@@ -110,6 +134,7 @@ nothing.
 | Tier | Exclusive wins over Paid, Paid over House |
 | Weight | The flight's share among live flights of the same tier, zone and target |
 | Dates | First and last day the flight may show, in the site's time zone. Inside its order's term only |
+| Show it on, But not on, Devices, Days, From and To | Where and when it runs within its zone and dates. See [Aim a flight](#aim-a-flight) |
 | Frequency cap | Stored, not enforced. A reader sees the same creative at most once per page when another can fill the zone; limits across pages would need storage on the reader's device, which Flight never uses |
 | Goal | Served impressions to deliver. Once the flight has served that many, it stops showing at once, and is listed as a problem until you raise the goal or end it. Progress shows on the Report's Orders tab. Empty means it runs to its end date, which is the safer choice for a Paid flight unless the sponsor bought a number: a script that loads your pages can use up a goal. A flight that serves half its goal in one day is listed as a problem |
 | Payment state | A record for you. Never changes what shows |

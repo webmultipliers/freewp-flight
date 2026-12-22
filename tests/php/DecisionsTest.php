@@ -31,7 +31,9 @@ final class DecisionsTest extends TestCase {
 						'token'  => 'a.token',
 					],
 				],
-				'shown' => [ 'another.token' ],
+				'shown'  => [ 'another.token' ],
+				'page'   => 'post:12',
+				'device' => 'phone',
 			],
 			Decisions\read(
 				[
@@ -48,6 +50,8 @@ final class DecisionsTest extends TestCase {
 						],
 					],
 					'shown' => [ 'another.token', 7, [ 'x' ] ],
+					'page'  => 'post:12',
+					'device' => 'phone',
 				]
 			)
 		);
@@ -96,7 +100,21 @@ final class DecisionsTest extends TestCase {
 		$this->assertCount( Decisions\MOST_SHOWN, $read['shown'] ?? [] );
 	}
 
+	public function test_a_page_or_device_that_is_not_one_is_nothing_known(): void {
+		$zones = [
+			[
+				'zone'   => 'category-header',
+				'target' => 'any',
+			],
+		];
+		foreach ( [ [], [ 'page' => 'post:0', 'device' => 'watch' ], [ 'page' => [ 'home' ], 'device' => 7 ], [ 'page' => "home\n", 'device' => '' ], [ 'page' => 'type:post' ] ] as $odd ) {
+			$read = Decisions\read( [ 'zones' => $zones ] + $odd );
+			$this->assertSame( [ '', '' ], [ $read['page'] ?? null, $read['device'] ?? null ] );
+		}
+	}
+
 	public function test_the_script_asks_again_in_five_minutes_or_when_the_flight_ends(): void {
+		$utc   = new \DateTimeZone( 'UTC' );
 		$until = static fn ( int $to ): int => Decisions\until(
 			[
 				'id'       => 1,
@@ -111,7 +129,8 @@ final class DecisionsTest extends TestCase {
 				'sponsor'  => 's',
 				'name'     => 'S',
 			],
-			self::NOW
+			self::NOW,
+			$utc
 		);
 		$this->assertSame( 300, $until( 0 ) );
 		$this->assertSame( 300, $until( self::NOW + 86400 ) );

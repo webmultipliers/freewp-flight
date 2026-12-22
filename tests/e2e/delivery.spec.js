@@ -426,13 +426,13 @@ test( 'a change the list has not caught up with never reaches a visitor: the win
 	expect( listed() ).toEqual( [ paid, cover ].sort() );
 } );
 
-test( 'the page asks once for the zones near the screen, in order, and says nothing about the reader', async ( { page } ) => {
+test( 'the page asks once for the zones near the screen, in order, and says only which page it is and the kind of device', async ( { page } ) => {
 	const headers = [];
 	page.on( 'request', ( one ) => DECIDING.test( one.url() ) && headers.push( one.headers() ) );
 	const asked = await answering( page, ( zone, index ) => drawn( index + 1 ) );
 	await page.goto( '/' );
 	await expect( page.locator( '[data-flight-zone="test-footer"]' ) ).toHaveAttribute( 'data-flight-id', '2' );
-	expect( asked ).toEqual( [ { zones: [ { zone: 'test-header', target: 'any' }, { zone: 'test-footer', target: 'any' } ], shown: [] } ] );
+	expect( asked ).toEqual( [ { zones: [ { zone: 'test-header', target: 'any' }, { zone: 'test-footer', target: 'any' } ], shown: [], page: 'home', device: 'desktop' } ] );
 	expect( headers[ 0 ].cookie ).toBeUndefined();
 } );
 
@@ -448,7 +448,7 @@ test( 'a zone more than a screen away is not decided until the reader gets near 
 
 	await page.evaluate( () => window.scrollTo( 0, 4300 ) );
 	await expect( footer ).toHaveAttribute( 'data-flight-id', '2' );
-	expect( asked[ 1 ] ).toEqual( { zones: [ { zone: 'test-footer', target: 'any' } ], shown: [ 'token-1' ] } );
+	expect( asked[ 1 ] ).toEqual( { zones: [ { zone: 'test-footer', target: 'any' } ], shown: [ 'token-1' ], page: 'home', device: 'desktop' } );
 } );
 
 test( 'an open page asks again: what may stay stays, what may not is replaced or closed', async ( { page } ) => {

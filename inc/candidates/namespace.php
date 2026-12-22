@@ -33,6 +33,7 @@ use Freewp\Flight\Dependencies;
 use Freewp\Flight\Locks;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
+use Freewp\Flight\Rules;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Zones;
 use WP_Post;
@@ -142,7 +143,7 @@ function window( string $starts, string $ends, DateTimeZone $zone ): ?array {
  * @param DateTimeZone       $zone    The site's time zone.
  * @param int                $now     Unix time.
  * @param array<int, true>   $reached The flights whose goal is reached, by ID (from reached()).
- * @return string draft, creative, order, zone, off, target, tier, weight, dates, ended, later, goal, kind, format, sponsor, or empty.
+ * @return string draft, creative, order, zone, off, target, tier, weight, rules, dates, ended, later, goal, kind, format, sponsor, or empty.
  */
 function verdict( array $flight, ?array $creative, array $zones, array $targets, DateTimeZone $zone, int $now, array $reached = [] ): string {
 	if ( 'publish' !== $flight['status'] ) {
@@ -171,6 +172,9 @@ function verdict( array $flight, ?array $creative, array $zones, array $targets,
 	}
 	if ( ! ctype_digit( $flight['weight'] ) || (int) $flight['weight'] < 1 ) {
 		return 'weight';
+	}
+	if ( null === Rules\read( $flight['rules'] ?? [] ) ) {
+		return 'rules';
 	}
 
 	$days   = Schedule\running( $flight );
@@ -329,6 +333,7 @@ function entries( array $flights, array $creatives, array $zones, array $targets
 			continue;
 		}
 
+		$rules     = Schedule\rules( $flight );
 		$entries[] = [
 			'id'       => $flight['id'],
 			'zone'     => $flight['zone'],
@@ -341,7 +346,7 @@ function entries( array $flights, array $creatives, array $zones, array $targets
 			'creative' => $flight['parent'],
 			'sponsor'  => $creative['sponsors'][0]['slug'],
 			'name'     => $creative['sponsors'][0]['name'],
-		];
+		] + ( Rules\NONE === $rules ? [] : [ 'rules' => $rules ] );
 	}
 
 	return $entries;
@@ -652,6 +657,11 @@ function entry( array $flight ): ?array {
 		}
 	}
 
+	$rules = isset( $flight['rules'] ) ? Rules\stored( $flight['rules'] ) : Rules\NONE;
+	if ( null === $rules ) {
+		return null;
+	}
+
 	return [
 		'id'       => $flight['id'],
 		'zone'     => $flight['zone'],
@@ -664,7 +674,7 @@ function entry( array $flight ): ?array {
 		'creative' => $flight['creative'],
 		'sponsor'  => $flight['sponsor'],
 		'name'     => $flight['name'],
-	];
+	] + ( Rules\NONE === $rules ? [] : [ 'rules' => $rules ] );
 }
 
 /**
@@ -743,7 +753,7 @@ function on_deleted_post( int $post_id, WP_Post $post ): void {
  */
 function on_meta( int|array $meta_id, int $post_id, string $meta_key ): void {
 	unset( $meta_id, $post_id );
-	if ( Orders\LINK === $meta_key || in_array( $meta_key, Schedule\KEYS, true ) || in_array( $meta_key, Orders\KEYS, true ) ) {
+	if ( Orders\LINK === $meta_key || in_array( $meta_key, Schedule\KEYS, true ) || in_array( $meta_key, Rules\KEYS, true ) || in_array( $meta_key, Orders\KEYS, true ) ) {
 		mark();
 	}
 }

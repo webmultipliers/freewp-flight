@@ -111,6 +111,13 @@ This look is used for every zone, the ones made in wp-admin too. Flight wraps
 those it places itself in `<div class="flight-spot">`, with room above and
 below.
 
+## Aiming
+
+A theme does nothing for flights to be aimed at pages. Flight prints which page
+it is from `wp_head`, so the theme must call `wp_head()`, as every theme does.
+A zone's own target counts too: a list filtered to a category without loading a
+new page is about that category once its zones carry the target.
+
 ## Lists that load more
 
 Flight fills zones that arrive after the page has loaded. The first response

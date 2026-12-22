@@ -18,6 +18,7 @@ use Freewp\Flight\Counting;
 use Freewp\Flight\Creative;
 use Freewp\Flight\Fields;
 use Freewp\Flight\Orders;
+use Freewp\Flight\Pages;
 use Freewp\Flight\Preview;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
@@ -98,7 +99,7 @@ function flight_columns( array $columns ): array {
 		'flight_creative' => __( 'Creative', 'freewp-flight' ),
 		'flight_order'       => __( 'Order', 'freewp-flight' ),
 		'flight_zone'        => __( 'Zone', 'freewp-flight' ),
-		'flight_target'      => __( 'Target', 'freewp-flight' ),
+		'flight_target'      => __( 'Where it runs', 'freewp-flight' ),
 		'flight_tier'        => __( 'Tier', 'freewp-flight' ),
 		'flight_weight'      => __( 'Weight', 'freewp-flight' ),
 		'flight_starts'      => __( 'Starts', 'freewp-flight' ),
@@ -178,7 +179,11 @@ function flight_cell( string $column, int $post_id ): void {
 			break;
 
 		case 'flight_target':
-			echo esc_html( Fields\target_options()[ $flight['target'] ] ?? $flight['target'] );
+			$aims = Pages\summary( $flight['rules'] ?? [] );
+			if ( 'any' !== $flight['target'] || [] === $aims ) {
+				array_unshift( $aims, Fields\target_options()[ $flight['target'] ] ?? $flight['target'] );
+			}
+			echo implode( '<br />', array_map( 'esc_html', $aims ) );
 			break;
 
 		case 'flight_tier':

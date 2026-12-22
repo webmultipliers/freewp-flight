@@ -10,6 +10,8 @@ namespace Freewp\Flight\Abilities\Decisions;
 use Freewp\Flight\Abilities;
 use Freewp\Flight\Decisions;
 use Freewp\Flight\Inspector;
+use Freewp\Flight\Pages;
+use Freewp\Flight\Rules;
 use Freewp\Flight\Zones;
 use WP_Error;
 
@@ -20,12 +22,21 @@ function register_abilities(): void {
 	Abilities\register(
 		'explain-decision',
 		__( 'Explain a zone\'s decision', 'freewp-flight' ),
-		__( 'For a zone, a target (a term ID, or "any") and a time (Y-m-d or Y-m-d H:i in the site\'s time zone; empty for now): every flight considered and why it is in or out (zone, target, invalid, not-started, ended, goal, changed, lower-tier, any-target, in), the winning tier, the pool the draw is made from with each one\'s share in percent, and the flights the schedule leaves out at that time with why (draft, creative, order, target, tier, weight, dates, ended, later, kind, format, sponsor). Decided by the same code that decides for visitors. Nothing is counted.', 'freewp-flight' ),
+		__( 'For a zone, a target (a term ID, or "any"), a page, a device and a time (Y-m-d or Y-m-d H:i in the site\'s time zone; empty for now): every flight considered and why it is in or out (zone, target, invalid, not-started, ended, page, except, device, hours, goal, changed, lower-tier, any-target, in), the winning tier, the pool the draw is made from with each one\'s share in percent, and the flights the schedule leaves out at that time with why (draft, creative, order, target, tier, weight, rules, dates, ended, later, kind, format, sponsor). Decided by the same code that decides for visitors. Nothing is counted.', 'freewp-flight' ),
 		[
 			'type'       => 'object',
 			'properties' => [
 				'zone'   => [ 'type' => 'string' ],
 				'target' => [ 'type' => 'string' ],
+				'page'   => [
+					'type'        => 'string',
+					'description' => __( 'The page the zone is on: post:12, term:7, archive:post, home, search or other. Left out, a flight with rules about pages is out.', 'freewp-flight' ),
+				],
+				'device' => [
+					'type'        => 'string',
+					'enum'        => array_merge( Rules\DEVICES, [ '' ] ),
+					'description' => __( 'Left out, a flight limited to devices is out.', 'freewp-flight' ),
+				],
 				'at'     => [ 'type' => 'string' ],
 			],
 			'required'   => [ 'zone' ],
@@ -39,7 +50,7 @@ function register_abilities(): void {
 /**
  * Explain a zone's decision.
  *
- * @param mixed $input zone, target, at.
+ * @param mixed $input zone, target, page, device, at.
  * @return array<string, mixed>|WP_Error
  */
 function explain_decision( mixed $input ): array|WP_Error {
@@ -58,12 +69,16 @@ function explain_decision( mixed $input ): array|WP_Error {
 		return new WP_Error( 'freewp_flight_bad_time', __( 'The time must be Y-m-d or Y-m-d H:i.', 'freewp-flight' ), [ 'status' => 400 ] );
 	}
 
-	$as_is   = '' === $when;
-	$decided = Inspector\decide( Inspector\schedule( $at, $as_is ), $zone, $target, $at, $as_is );
+	$page   = Pages\name( $input['page'] ?? '' );
+	$device = in_array( $input['device'] ?? '', Rules\DEVICES, true ) ? $input['device'] : '';
+	$as_is  = '' === $when;
+	$decided = Inspector\decide( Inspector\schedule( $at, $as_is ), $zone, $target, $at, $as_is, $page, $device );
 
 	return [
 		'zone'       => $zone,
 		'target'     => $target,
+		'page'       => $page,
+		'device'     => $device,
 		'at'         => wp_date( 'Y-m-d H:i', $at ),
 		'tier'       => $decided['tier'],
 		'pool'       => $decided['pool'],

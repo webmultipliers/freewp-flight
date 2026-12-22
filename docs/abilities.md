@@ -20,10 +20,10 @@ All of them need an administrator.
 | `get-status` | The status line | Reads |
 | `get-report` | Delivery for a range of days, and order figures when asked | Reads |
 | `get-change-log` | Who changed a flight or an order, when and how | Reads |
-| `explain-decision` | Why a zone shows what it shows, at any time | Reads |
+| `explain-decision` | Why a zone shows what it shows, on any page and device, at any time | Reads |
 | `create-zone`, `update-zone` | Make a zone, change it, switch it on or off. A new one is off unless `on` is true | Writes |
 | `create-creative`, `update-creative`, `publish-creative` | Write a creative | Writes |
-| `create-flight`, `update-flight`, `publish-flight`, `end-flight` | Schedule, start and stop a flight | Writes |
+| `create-flight`, `update-flight`, `publish-flight`, `end-flight` | Schedule, aim, start and stop a flight | Writes |
 | `create-order`, `update-order`, `publish-order` | Record an order's terms | Writes |
 | `create-preview-link`, `revoke-preview-link` | A sponsor's preview link | Writes |
 | `deploy` | What `wp flight deploy` does | Writes |

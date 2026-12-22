@@ -24,7 +24,9 @@ namespace Freewp\Flight\Changes;
 
 use Freewp\Flight\Fields;
 use Freewp\Flight\Orders;
+use Freewp\Flight\Pages;
 use Freewp\Flight\Records;
+use Freewp\Flight\Rules;
 use Freewp\Flight\Schedule;
 use WP_Post;
 
@@ -239,6 +241,12 @@ function watched(): array {
 		Schedule\KEYS['cap']    => __( 'Cap', 'freewp-flight' ),
 		Schedule\KEYS['goal']   => __( 'Goal', 'freewp-flight' ),
 		Orders\LINK             => __( 'Order', 'freewp-flight' ),
+		Rules\KEYS['on']        => __( 'Pages', 'freewp-flight' ),
+		Rules\KEYS['except']    => __( 'Pages left out', 'freewp-flight' ),
+		Rules\KEYS['devices']   => __( 'Devices', 'freewp-flight' ),
+		Rules\KEYS['days']      => __( 'Days', 'freewp-flight' ),
+		Rules\KEYS['opens']     => __( 'Hours from', 'freewp-flight' ),
+		Rules\KEYS['closes']    => __( 'Hours to', 'freewp-flight' ),
 	];
 }
 
@@ -648,11 +656,21 @@ function print_flight_log( WP_Post $post ): void {
 			esc_html( when( $row ) ),
 			esc_html( who( $row ) ),
 			esc_html( field_label( (string) ( $row['field'] ?? '' ) ) ),
-			esc_html( (string) $row['from'] ),
-			esc_html( (string) $row['to'] )
+			esc_html( in_words( (string) ( $row['field'] ?? '' ), (string) $row['from'] ) ),
+			esc_html( in_words( (string) ( $row['field'] ?? '' ), (string) $row['to'] ) )
 		);
 	}
 	echo '</tbody></table>';
+}
+
+/**
+ * A logged value as the box shows it: the pages a rule names by their names.
+ *
+ * @param string $field The field.
+ * @param string $value The value.
+ */
+function in_words( string $field, string $value ): string {
+	return in_array( $field, [ Rules\KEYS['on'], Rules\KEYS['except'] ], true ) ? implode( ', ', Pages\labels( $value ) ) : $value;
 }
 
 /**

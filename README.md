@@ -89,8 +89,8 @@ Sponsor ──> Creative ──> Flight ──> Zone (a place on your site)
 - **Order:** the terms you agreed: kind (Paid, Comp or House), amount and
   dates. It never reaches a page.
 - **Flight:** one creative in one zone, between two dates, at a tier
-  (Exclusive, then Paid, then House) and a weight, optionally aimed at one
-  category.
+  (Exclusive, then Paid, then House) and a weight, optionally aimed at
+  pages, devices, days and hours.
 - **Zone:** a named place on your site, made in wp-admin or by your theme.
 
 ## What it does
