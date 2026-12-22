@@ -52,3 +52,16 @@ if ( ! function_exists( 'freewp_flight_zone' ) ) {
 		return Freewp\Flight\Delivery\zone( $slug, $target );
 	}
 }
+
+if ( ! function_exists( 'freewp_flight_print_zone' ) ) {
+	/**
+	 * Print a zone, in a PHP template or a hook. Nothing prints when there is
+	 * no such zone, it is switched off, or Flight can't run.
+	 *
+	 * @param string $slug   The zone's slug.
+	 * @param string $target A term's number or "any"; empty asks for the term the page is about.
+	 */
+	function freewp_flight_print_zone( string $slug, string $target = '' ): void {
+		echo Freewp\Flight\Spots\Insert\zone( $slug, $target ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped, HM.Security.EscapeOutput.OutputNotEscaped -- The zone block's own output, escaped where it is made.
+	}
+}

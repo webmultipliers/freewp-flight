@@ -569,6 +569,21 @@ function has_counted( int $id, string $column = 'brand_id' ): bool {
 }
 
 /**
+ * Whether anything was ever counted in a zone.
+ *
+ * @param string $zone The zone's slug.
+ */
+function zone_counted( string $zone ): bool {
+	if ( ! ready() ) {
+		return false;
+	}
+	$wpdb = db();
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Flight's own totals table, read only when a zone is shown or deleted in wp-admin; a stale answer could delete a zone with a history.
+	return null !== $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE zone = %s LIMIT 1', table( TABLE ), $zone ) );
+}
+
+/**
  * Add a showing to its day's row, in one statement, so parallel requests
  * can't lose a count. The row's sponsor, creative, flight target and order
  * are written with its first count of the day and never changed after.

@@ -1,18 +1,30 @@
-/* The plain zone Flight ships. A theme's override replaces it and reserves
-   the zone's real room at each width. */
+/* The plain zone Flight ships: the theme's own type and colours inside a thin
+   frame. A theme's override replaces it. The room is held before the message
+   comes, so little on the page moves. */
 .flight-zone {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.25em 1em;
+	gap: 0.375em 1em;
 	align-items: baseline;
-	min-height: 3em;
-	padding: 0.75em 1em;
+	box-sizing: border-box;
+	min-height: 7em;
+	padding: 1em 1.25em;
+	border: 1px solid;
+	border-color: color-mix(in srgb, currentcolor 25%, transparent);
+	border-radius: 0.5em;
+	line-height: 1.5;
+	text-align: start;
+	overflow-wrap: break-word;
+}
+
+/* A zone that only takes images holds an image's room. */
+.flight-zone:has(> template[data-flight-format="image"]):not(:has(> template[data-flight-format="text"])) {
+	min-height: 14em;
 }
 
 .flight-zone__label {
-	font-size: 0.75em;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
+	flex-basis: 100%;
+	font-size: 0.8125em;
 }
 
 .flight-zone > [data-flight="desc"] {
@@ -35,10 +47,6 @@
    Its width and height come with it, so nothing shifts when it loads. */
 .flight-zone:has(> .flight-zone__image) {
 	align-items: start;
-}
-
-.flight-zone:has(> .flight-zone__image) > .flight-zone__label {
-	flex-basis: 100%;
 }
 
 .flight-zone__image {

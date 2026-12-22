@@ -137,12 +137,12 @@ function window( string $starts, string $ends, DateTimeZone $zone ): ?array {
  *
  * @param flight_array $flight The flight.
  * @param creative_array|null $creative What its creative holds, and its sponsors.
- * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones Registered zones by slug.
+ * @param array<string, zone_array> $zones Registered zones by slug.
  * @param array<int, string> $targets Taxonomy of each term a flight may name, by term ID.
  * @param DateTimeZone       $zone    The site's time zone.
  * @param int                $now     Unix time.
  * @param array<int, true>   $reached The flights whose goal is reached, by ID (from reached()).
- * @return string draft, creative, order, zone, target, tier, weight, dates, ended, later, goal, kind, format, sponsor, or empty.
+ * @return string draft, creative, order, zone, off, target, tier, weight, dates, ended, later, goal, kind, format, sponsor, or empty.
  */
 function verdict( array $flight, ?array $creative, array $zones, array $targets, DateTimeZone $zone, int $now, array $reached = [] ): string {
 	if ( 'publish' !== $flight['status'] ) {
@@ -156,6 +156,9 @@ function verdict( array $flight, ?array $creative, array $zones, array $targets,
 	}
 	if ( ! isset( $zones[ $flight['zone'] ] ) ) {
 		return 'zone';
+	}
+	if ( Zones\is_off( $zones[ $flight['zone'] ] ) ) {
+		return 'off';
 	}
 	if ( 'any' !== $flight['target'] ) {
 		$term_id = ctype_digit( $flight['target'] ) ? (int) $flight['target'] : 0;
@@ -237,7 +240,7 @@ function unfit_problem( string $reason ): string {
  * @param flight_array $flight   The flight.
  * @param creative_array|null $creative What its creative holds, and its sponsors.
  * @param list<flight_array> $others Every flight.
- * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones Registered zones by slug.
+ * @param array<string, zone_array> $zones Registered zones by slug.
  * @param array<int, string> $targets  Taxonomy of each term a flight may name, by term ID.
  * @param DateTimeZone       $zone     The site's time zone.
  * @param int                $now      Unix time.
@@ -307,7 +310,7 @@ function review( array $flights, ?array $others = null ): array {
  *
  * @param list<flight_array> $flights Every flight.
  * @param array<int, creative_array> $creatives What each creative holds and its sponsors, by creative ID.
- * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones Registered zones by slug.
+ * @param array<string, zone_array> $zones Registered zones by slug.
  * @param array<int, string> $targets Taxonomy of each term a flight may name, by term ID.
  * @param DateTimeZone       $zone    The site's time zone.
  * @param int                $now     Unix time.

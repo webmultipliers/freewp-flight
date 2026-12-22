@@ -30,7 +30,7 @@ use Freewp\Flight\Zones;
 function facts(): array {
 	$found   = Dependencies\found();
 	$flights = Schedule\load();
-	$zones   = Zones\all();
+	$zones   = Zones\open();
 	$broken  = 0;
 	foreach ( Candidates\review( $flights ) as $review ) {
 		if ( [] !== $review['problems'] ) {
@@ -149,8 +149,8 @@ function items( array $facts ): array {
 		'state' => $facts['zones'] > 0 ? 'ok' : 'warning',
 		'text'  => $facts['zones'] > 0
 			/* translators: %d: number of zones. */
-			? sprintf( _n( '%d registered by the active theme', '%d registered by the active theme', $facts['zones'], 'freewp-flight' ), $facts['zones'] )
-			: __( 'None: the active theme registers no zones, so nothing can show.', 'freewp-flight' ),
+			? sprintf( _n( '%d switched on', '%d switched on', $facts['zones'], 'freewp-flight' ), $facts['zones'] )
+			: __( 'None, so nothing can show. Make one under Flight > Zones.', 'freewp-flight' ),
 	];
 
 	$items[] = [

@@ -1,7 +1,8 @@
 <?php
 /**
- * The zones registered this request. Zones live in the theme's code, so
- * they are registered again on every request and never stored.
+ * The zones registered this request: the theme's, from its code, then the
+ * ones made in wp-admin, from their records (Spots). Registered again on
+ * every request.
  *
  * @package freewp-flight
  */
@@ -16,7 +17,7 @@ final class Registry {
 	/**
 	 * Zones by slug.
 	 *
-	 * @var array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}>
+	 * @var array<string, zone_array>
 	 */
 	private static array $zones = [];
 
@@ -24,16 +25,24 @@ final class Registry {
 	 * Add a checked zone.
 	 *
 	 * @param string                                                                          $slug The zone's slug.
-	 * @param array{label: string, target: string, formats: list<string>, landmark: bool, size: string} $zone The zone.
+	 * @param zone_array $zone The zone.
 	 */
 	public static function add( string $slug, array $zone ): void {
 		self::$zones[ $slug ] = $zone;
 	}
 
 	/**
+	 * Forget the zones made in wp-admin, so they can be read again after one
+	 * changes. The theme's stay: it is asked only once a request.
+	 */
+	public static function forget_site(): void {
+		self::$zones = array_filter( self::$zones, static fn ( array $zone ): bool => 'site' !== ( $zone['source'] ?? '' ) );
+	}
+
+	/**
 	 * Every zone, by slug.
 	 *
-	 * @return array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}>
+	 * @return array<string, zone_array>
 	 */
 	public static function all(): array {
 		return self::$zones;

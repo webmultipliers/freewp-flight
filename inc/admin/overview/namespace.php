@@ -1,6 +1,7 @@
 <?php
 /**
- * Admin: the Overview screen, in four tabs, each its own page.
+ * Admin: the Overview screen, in four tabs, each its own page. A site with no
+ * zone or no flight yet has a fifth, first: Get started (Start).
  *
  * Status (the status line), Live now (what each zone can show today, and
  * whether it has House cover), Coming up (flights that start or end, and
@@ -24,6 +25,7 @@ use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use Freewp\Flight\Report;
 use Freewp\Flight\Schedule;
+use Freewp\Flight\Start;
 use Freewp\Flight\Status;
 use Freewp\Flight\Zones;
 
@@ -134,7 +136,9 @@ function ending( array $orders, string $today, int $days ): array {
  * @return array<string, string> Tab names by slug.
  */
 function tabs(): array {
-	return [
+	$start = Start\shown() ? [ 'start' => __( 'Get started', 'freewp-flight' ) ] : [];
+
+	return $start + [
 		'status'   => __( 'Status', 'freewp-flight' ),
 		'live'     => __( 'Live now', 'freewp-flight' ),
 		'coming'   => __( 'Coming up', 'freewp-flight' ),
@@ -222,7 +226,9 @@ function render(): void {
 	echo '<h1>' . esc_html__( 'Flight', 'freewp-flight' ) . '</h1>';
 	tab_bar( Admin\SLUG, tabs(), $tab );
 
-	if ( 'live' === $tab ) {
+	if ( 'start' === $tab ) {
+		Start\render();
+	} elseif ( 'live' === $tab ) {
 		render_live();
 	} elseif ( 'coming' === $tab ) {
 		render_coming();
@@ -259,13 +265,13 @@ function render_status(): void {
  */
 function render_live(): void {
 	$flights = Schedule\load();
-	$live    = live( $flights, array_keys( Zones\all() ), Candidates\review( $flights ) );
+	$live    = live( $flights, array_keys( Zones\open() ), Candidates\review( $flights ) );
 	$open = uncovered( $live );
 	$tier = Schedule\tier_labels();
 
 	echo '<h2 id="flight-live-heading">' . esc_html__( 'Live now', 'freewp-flight' ) . '</h2>';
 	if ( [] === $live ) {
-		echo '<p>' . esc_html__( 'The active theme registers no zones.', 'freewp-flight' ) . '</p>';
+		echo '<p>' . esc_html__( 'No zone is switched on. Make one under Flight > Zones.', 'freewp-flight' ) . '</p>';
 		return;
 	}
 	echo '<table class="widefat striped" id="flight-live" aria-labelledby="flight-live-heading"><thead><tr>';
@@ -369,7 +375,7 @@ function print_coming( array $coming ): void {
 function problems(): array {
 	$flights = Schedule\load();
 	$review  = Candidates\review( $flights );
-	$zones   = Zones\all();
+	$zones   = Zones\open();
 	$today   = Schedule\today();
 	$found   = [];
 

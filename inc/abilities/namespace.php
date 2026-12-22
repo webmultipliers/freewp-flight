@@ -15,7 +15,8 @@
  *
  * - this one: registration, the schemas and helpers every record shares
  *   (find, list, save as a draft, change, publish), and the site's own
- *   abilities (zones, status, deploy);
+ *   abilities (status, deploy);
+ * - Zones (`zones/`): the zones, read, and the ones made in wp-admin, written;
  * - Creatives (`creatives/`): sponsors, read, and creatives, read and written;
  * - Flights (`flights/`): the schedule, read and written;
  * - Orders (`orders/`): orders, read and written;
@@ -36,7 +37,6 @@ use Freewp\Flight\Counting;
 use Freewp\Flight\Records;
 use Freewp\Flight\Status;
 use Freewp\Flight\Upgrade;
-use Freewp\Flight\Zones;
 use WP_Error;
 use WP_Post;
 
@@ -92,6 +92,7 @@ function register_category(): void {
  */
 function register_abilities(): void {
 	register_site_abilities();
+	Zones\register_abilities();
 	Creatives\register_abilities();
 	Flights\register_abilities();
 	Orders\register_abilities();
@@ -180,19 +181,9 @@ function list_of( array $items = [ 'type' => 'object' ] ): array {
 }
 
 /**
- * The site's own abilities: zones, the status line and the deploy steps.
+ * The site's own abilities: the status line and the deploy steps.
  */
 function register_site_abilities(): void {
-	register(
-		'list-zones',
-		__( 'List zones', 'freewp-flight' ),
-		__( 'The zones the active theme registers: slug, label, what each aims at, its formats and size.', 'freewp-flight' ),
-		null,
-		list_of(),
-		__NAMESPACE__ . '\\list_zones',
-		true
-	);
-
 	register(
 		'get-status',
 		__( 'Get Flight\'s status', 'freewp-flight' ),
@@ -408,20 +399,6 @@ function saved( int $post_id, callable $reader ): array|WP_Error {
 	$data = $post instanceof WP_Post ? $reader( $post ) : null;
 
 	return is_array( $data ) ? $data : new WP_Error( 'freewp_flight_not_saved', __( 'The record could not be read back.', 'freewp-flight' ), [ 'status' => 500 ] );
-}
-
-/**
- * The zones the theme registers.
- *
- * @return list<array<string, mixed>>
- */
-function list_zones(): array {
-	$zones = [];
-	foreach ( Zones\all() as $slug => $zone ) {
-		$zones[] = [ 'slug' => $slug ] + $zone;
-	}
-
-	return $zones;
 }
 
 /**

@@ -31,6 +31,7 @@
 		creative: __( 'Its creative isn’t published', 'freewp-flight' ),
 		order: __( 'Its order doesn’t let it run', 'freewp-flight' ),
 		zone: __( 'Its zone isn’t registered', 'freewp-flight' ),
+		off: __( 'Its zone is switched off', 'freewp-flight' ),
 		target: __( 'Its target isn’t a page this zone has', 'freewp-flight' ),
 		tier: __( 'No valid tier', 'freewp-flight' ),
 		weight: __( 'No valid weight', 'freewp-flight' ),
@@ -229,6 +230,10 @@
 					__( 'Nothing is counted while the inspector is on.', 'freewp-flight' ),
 			  ]
 			: [ __( 'The server didn’t answer.', 'freewp-flight' ) ];
+		// "Show me where" names a zone this page doesn't have.
+		if ( window.location.hash.startsWith( '#flight-spot-' ) && ! document.getElementById( window.location.hash.slice( 1 ) ) ) {
+			lines.unshift( __( 'The zone you asked for isn’t on this page. If the site keeps cached pages, clear them.', 'freewp-flight' ) );
+		}
 		document.body.append(
 			el( 'aside', { class: 'flight-inspector-health', 'data-flight-health': '', 'aria-label': __( 'Flight inspector', 'freewp-flight' ) }, lines.map( ( text ) => el( 'p', { text } ) ) )
 		);
