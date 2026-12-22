@@ -132,7 +132,7 @@ function count_message( array $message, array $facts, string $day ): string {
 	$table  = Counting\table( TABLE );
 	$target = 'any' === $place['target'] ? 0 : (int) $place['target'];
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Flight's own table; read on the write path, where a cached number would let a flood past the ceiling.
-	$counted = $wpdb->get_var( $wpdb->prepare( 'SELECT empty FROM %i WHERE day = %s AND zone = %s AND target = %d', $table, $day, $place['zone'], $target ) );
+	$counted = $wpdb->get_var( $wpdb->prepare( 'SELECT empties FROM %i WHERE day = %s AND zone = %s AND target = %d', $table, $day, $place['zone'], $target ) );
 	if ( Counting\number( $counted ) >= Counting\ceiling() ) {
 		return 'ceiling';
 	}
@@ -142,7 +142,7 @@ function count_message( array $message, array $facts, string $day ): string {
 		return $why;
 	}
 
-	$sql = $wpdb->prepare( 'INSERT INTO %i (day, zone, target, empty) VALUES (%s, %s, %d, 1) ON DUPLICATE KEY UPDATE empty = empty + 1', $table, $day, $place['zone'], $target );
+	$sql = $wpdb->prepare( 'INSERT INTO %i (day, zone, target, empties) VALUES (%s, %s, %d, 1) ON DUPLICATE KEY UPDATE empties = empties + 1', $table, $day, $place['zone'], $target );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Flight's own table: one atomic add; $sql is prepared above.
 	return is_string( $sql ) && false !== $wpdb->query( $sql ) ? '' : 'failed';
 }
@@ -158,7 +158,7 @@ function since(): string {
 
 /**
  * The upgrade step that makes the table and marks the day. Safe to run
- * twice.
+ * twice. The column is `empties` because MySQL 8 reserves the word `empty`.
  *
  * @throws RuntimeException When the table could not be made.
  */
@@ -173,7 +173,7 @@ function install(): void {
 			day date NOT NULL,
 			zone varchar(40) NOT NULL,
 			target bigint(20) unsigned NOT NULL DEFAULT 0,
-			empty bigint(20) unsigned NOT NULL DEFAULT 0,
+			empties bigint(20) unsigned NOT NULL DEFAULT 0,
 			PRIMARY KEY  (id),
 			UNIQUE KEY slot (day,zone,target)
 		) {$collate};"

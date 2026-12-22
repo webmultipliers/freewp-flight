@@ -531,11 +531,11 @@ function read( string $zone, string $from, string $to ): array {
 	$found = [];
 	if ( Counting\ready() ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Flight's own totals table, for an administrator who asks.
-		$found[] = $wpdb->get_results( $wpdb->prepare( 'SELECT day, target, SUM(served) AS served, SUM(seen) AS seen, 0 AS empty FROM %i WHERE day >= %s AND day <= %s AND zone = %s GROUP BY day, target', Counting\table( Counting\TABLE ), $from, $to, $zone ), ARRAY_A );
+		$found[] = $wpdb->get_results( $wpdb->prepare( 'SELECT day, target, SUM(served) AS served, SUM(seen) AS seen, 0 AS empties FROM %i WHERE day >= %s AND day <= %s AND zone = %s GROUP BY day, target', Counting\table( Counting\TABLE ), $from, $to, $zone ), ARRAY_A );
 	}
 	if ( Empties\ready() ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Flight's own table of empty zones, as above.
-		$found[] = $wpdb->get_results( $wpdb->prepare( 'SELECT day, target, 0 AS served, 0 AS seen, empty FROM %i WHERE day >= %s AND day <= %s AND zone = %s', Counting\table( Empties\TABLE ), $from, $to, $zone ), ARRAY_A );
+		$found[] = $wpdb->get_results( $wpdb->prepare( 'SELECT day, target, 0 AS served, 0 AS seen, empties FROM %i WHERE day >= %s AND day <= %s AND zone = %s', Counting\table( Empties\TABLE ), $from, $to, $zone ), ARRAY_A );
 	}
 
 	$rows = [];
@@ -550,7 +550,7 @@ function read( string $zone, string $from, string $to ): array {
 				'target' => 0 === $target ? 'any' : (string) $target,
 				'served' => Report\int_of( $row, 'served' ),
 				'seen'   => Report\int_of( $row, 'seen' ),
-				'empty'  => Report\int_of( $row, 'empty' ),
+				'empty'  => Report\int_of( $row, 'empties' ),
 			];
 		}
 	}

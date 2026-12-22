@@ -50,7 +50,7 @@ function shift( days ) {
 /** What each of Flight's tables of numbers holds. */
 function numbers() {
 	const sum = ( column, table ) => `(int) $wpdb->get_var( "SELECT SUM(${ column }) FROM {$wpdb->prefix}${ table }" )`;
-	return php( `echo wp_json_encode( [ 'served' => ${ sum( 'served', 'flight_totals' ) }, 'refused' => ${ sum( 'refused', 'flight_filtered' ) }, 'empty' => ${ sum( 'empty', 'flight_empty' ) } ] );` );
+	return php( `echo wp_json_encode( [ 'served' => ${ sum( 'served', 'flight_totals' ) }, 'refused' => ${ sum( 'refused', 'flight_filtered' ) }, 'empty' => ${ sum( 'empties', 'flight_empty' ) } ] );` );
 }
 
 /**
