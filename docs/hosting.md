@@ -52,7 +52,9 @@ add_filter( 'freewp_flight_sender_address', 'mysite_sender_address' );
   server cron runs them on time.
 - **Object cache:** optional. Without a persistent one, the limit on messages
   from one sender is off, and the status line says so. Each showing still
-  counts only once.
+  counts only once, but a script that keeps asking gets a new showing each
+  time. It can fill the counts and use up a flight's goal, which ends that
+  flight. Add an object cache or a rate limit before you sell by goal.
 
 ## Production, staging and local copies
 

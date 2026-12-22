@@ -17,6 +17,7 @@
 namespace Freewp\Flight\Report\Screen;
 
 use Freewp\Flight\Admin;
+use Freewp\Flight\Fields;
 use Freewp\Flight\Records;
 use Freewp\Flight\Report;
 use Freewp\Flight\Schedule;
@@ -278,14 +279,6 @@ function render_delivery_tab( array $dates ): void {
 	$by       = isset( Report\GROUPS[ asked( 'by' ) ] ) ? asked( 'by' ) : 'sponsor';
 	$sponsor  = absint( asked( 'sponsor' ) );
 	$report   = Report\delivery( $by, $dates['from'], $dates['to'], $sponsor );
-	$sponsors = get_terms(
-		[
-			'taxonomy'   => Records\BRAND,
-			'hide_empty' => false,
-			'number'     => 200,
-		]
-	);
-	$sponsors = is_array( $sponsors ) ? array_filter( $sponsors, static fn ( $term ): bool => $term instanceof \WP_Term ) : [];
 
 	echo '<p>' . esc_html( $report['note'] ) . '</p>';
 	if ( ! wp_using_ext_object_cache() ) {
@@ -298,8 +291,8 @@ function render_delivery_tab( array $dates ): void {
 	}
 	echo '</select></label> ';
 	printf( '<label>%1$s <select name="sponsor"><option value="0">%2$s</option>', esc_html__( 'Sponsor', 'freewp-flight' ), esc_html__( 'Every sponsor', 'freewp-flight' ) );
-	foreach ( $sponsors as $term ) {
-		printf( '<option value="%1$d"%2$s>%3$s</option>', (int) $term->term_id, selected( $sponsor, $term->term_id, false ), esc_html( $term->name ) );
+	foreach ( Fields\sponsor_options() as $id => $name ) {
+		printf( '<option value="%1$d"%2$s>%3$s</option>', (int) $id, selected( $sponsor, $id, false ), esc_html( $name ) );
 	}
 	echo '</select></label> ';
 	close_filters();

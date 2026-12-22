@@ -33,6 +33,8 @@ const FLIGHT_FIELDS = [
 	'tier'     => Schedule\KEYS['tier'],
 	'weight'   => Schedule\KEYS['weight'],
 	'order'    => Orders\LINK,
+	'goal'     => Schedule\KEYS['goal'],
+	'cap'      => Schedule\KEYS['cap'],
 ];
 
 /**
@@ -131,7 +133,8 @@ function changes( array $input ): array {
 			$changes['post']['post_parent'] = max( 0, (int) $value );
 		} elseif ( 'post_title' === $stored ) {
 			$changes['post']['post_title'] = trim( (string) $value );
-		} elseif ( Orders\LINK === $stored ) {
+		} elseif ( in_array( $field, [ 'order', 'goal', 'cap' ], true ) ) {
+			// 0 stands for none, which is stored as empty.
 			$changes['meta'][ $stored ] = (int) $value > 0 ? (string) (int) $value : '';
 		} else {
 			$changes['meta'][ $stored ] = trim( (string) $value );
@@ -197,6 +200,8 @@ function flight_data( WP_Post $post, ?array $review = null ): array {
 		'tier'     => $flight['tier'],
 		'weight'   => $flight['weight'],
 		'order'    => $flight['order'],
+		'goal'     => absint( Schedule\meta( $flight['id'], Schedule\KEYS['goal'] ) ),
+		'cap'      => absint( Schedule\meta( $flight['id'], Schedule\KEYS['cap'] ) ),
 		'problems' => $review['problems'],
 	];
 }
@@ -342,6 +347,14 @@ function flight_schema(): array {
 			'tier'     => [ 'type' => 'string' ],
 			'weight'   => [ 'type' => 'string' ],
 			'order'    => [ 'type' => 'integer' ],
+			'goal'     => [
+				'type'        => 'integer',
+				'description' => __( 'Served impressions to deliver, or 0 for none.', 'freewp-flight' ),
+			],
+			'cap'      => [
+				'type'        => 'integer',
+				'description' => __( 'The frequency cap, or 0 for none. Stored, not enforced.', 'freewp-flight' ),
+			],
 			'problems' => [
 				'type'        => 'array',
 				'items'       => [ 'type' => 'string' ],
@@ -398,6 +411,16 @@ function flight_fields_schema(): array {
 			'type'        => 'integer',
 			'minimum'     => 0,
 			'description' => __( 'The ID of the order that authorizes it, or 0 for none.', 'freewp-flight' ),
+		],
+		'goal'     => [
+			'type'        => 'integer',
+			'minimum'     => 0,
+			'description' => __( 'Served impressions to deliver, or 0 for none. The flight stops showing at once when it has served this many. A script that loads the pages can use one up, so leave it out for a Paid flight unless the sponsor bought a number.', 'freewp-flight' ),
+		],
+		'cap'      => [
+			'type'        => 'integer',
+			'minimum'     => 0,
+			'description' => __( 'The frequency cap, or 0 for none. Stored, not enforced.', 'freewp-flight' ),
 		],
 	];
 }

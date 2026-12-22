@@ -439,4 +439,18 @@ final class CandidatesTest extends TestCase {
 			$this->assertStringContainsString( 'no style', implode( ' ', $standing['problems'] ), $state );
 		}
 	}
+
+	public function test_a_goal_mostly_served_in_one_day_is_worth_a_look(): void {
+		$month = [
+			'starts' => '2027-02-01',
+			'ends'   => '2027-02-28',
+		];
+		$this->assertTrue( Candidates\rushed( 200, 100, $month ) );
+		$this->assertTrue( Candidates\rushed( 200, 200, [ 'ends' => '' ] + $month ), 'No end date.' );
+		$this->assertTrue( Candidates\rushed( 200, 200, [ 'ends' => '2027-02-07' ] + $month ), 'A week.' );
+		$this->assertFalse( Candidates\rushed( 200, 200, [ 'ends' => '2027-02-06' ] + $month ), 'Under a week.' );
+		$this->assertFalse( Candidates\rushed( 50000, 2500, $month ), 'A usual day.' );
+		$this->assertFalse( Candidates\rushed( 50, 50, $month ), 'Too few to tell.' );
+		$this->assertFalse( Candidates\rushed( 0, 5000, $month ), 'No goal.' );
+	}
 }

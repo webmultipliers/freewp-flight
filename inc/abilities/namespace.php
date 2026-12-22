@@ -43,11 +43,6 @@ use WP_Post;
 const CATEGORY = 'flight';
 
 /**
- * The most records a list returns.
- */
-const LIMIT = 200;
-
-/**
  * The schema of a record's ID.
  */
 const ID = [

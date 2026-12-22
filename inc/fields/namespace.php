@@ -23,6 +23,7 @@ namespace Freewp\Flight\Fields;
 use Freewp\Flight;
 use Freewp\Flight\Abilities;
 use Freewp\Flight\Changes;
+use Freewp\Flight\Counting;
 use Freewp\Flight\Orders;
 use Freewp\Flight\Records;
 use Freewp\Flight\Schedule;
@@ -434,7 +435,7 @@ function flight_fields(): array {
 			'name' => __( 'Goal', 'freewp-flight' ),
 			'type' => 'number',
 			'min'  => 1,
-			'desc' => __( 'Served impressions to deliver. Once it has served this many, the flight stops showing, within the hour. Leave it empty to run to the end date.', 'freewp-flight' ),
+			'desc' => __( 'Served impressions to deliver. Once it has served this many, the flight stops showing at once. Leave it empty to run to the end date, which is safer for a Paid flight: a script that loads your pages can use up a goal.', 'freewp-flight' ),
 		],
 	];
 }
@@ -889,6 +890,14 @@ function website_add_field(): void {
  */
 function website_edit_field( \WP_Term $term ): void {
 	$value = get_term_meta( $term->term_id, WEBSITE, true );
+	if ( Counting\has_counted( $term->term_id ) ) {
+		?>
+		<tr class="form-field" data-flight-slug-locked>
+			<th scope="row"><?php esc_html_e( 'Slug locked', 'freewp-flight' ); ?></th>
+			<td><p class="description"><?php esc_html_e( 'Impressions are counted for this sponsor, so its slug stays as it is: the counts and your analytics events carry it. Change the name instead.', 'freewp-flight' ); ?></p></td>
+		</tr>
+		<?php
+	}
 	?>
 	<tr class="form-field">
 		<th scope="row"><label for="flight-website"><?php esc_html_e( 'Website', 'freewp-flight' ); ?></label></th>

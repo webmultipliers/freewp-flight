@@ -517,6 +517,57 @@ function served( array $flights ): array {
 }
 
 /**
+ * Each of some flights' busiest day: the day it served the most, and how
+ * many.
+ *
+ * @param array<int, int> $flights The flights.
+ * @return array<int, array{day: string, served: int}> By flight ID; a flight never served is left out.
+ */
+function busiest( array $flights ): array {
+	if ( [] === $flights || ! ready() ) {
+		return [];
+	}
+
+	$wpdb = db();
+	$ids  = implode( ', ', array_fill( 0, count( $flights ), '%d' ) );
+	$sql  = $wpdb->prepare( "SELECT flight_id, day, SUM(served) AS served FROM %i WHERE flight_id IN ({$ids}) GROUP BY flight_id, day", array_merge( [ table( TABLE ) ], $flights ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $ids is only %d placeholders; every value is passed to prepare().
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- Flight's own totals table, through its flight_day index, on wp-admin screens only. $sql is prepared above.
+	$rows    = is_string( $sql ) ? $wpdb->get_results( $sql, ARRAY_A ) : [];
+	$busiest = [];
+	foreach ( is_array( $rows ) ? $rows : [] as $row ) {
+		if ( ! is_array( $row ) || ! is_string( $row['day'] ?? null ) ) {
+			continue;
+		}
+		$flight = number( $row['flight_id'] ?? 0 );
+		$served = number( $row['served'] ?? 0 );
+		if ( $served > ( $busiest[ $flight ]['served'] ?? 0 ) ) {
+			$busiest[ $flight ] = [
+				'day'    => $row['day'],
+				'served' => $served,
+			];
+		}
+	}
+
+	return $busiest;
+}
+
+/**
+ * Whether anything was ever counted for a sponsor.
+ *
+ * @param int $sponsor The sponsor's term ID.
+ */
+function has_counted( int $sponsor ): bool {
+	if ( ! ready() ) {
+		return false;
+	}
+	$wpdb = db();
+
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Flight's own totals table, read only when a sponsor is edited; the first count must lock the slug at once.
+	return null !== $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE brand_id = %d LIMIT 1', table( TABLE ), $sponsor ) );
+}
+
+/**
  * Add a showing to its day's row, in one statement, so parallel requests
  * can't lose a count. The row's sponsor, creative, flight target and order
  * are written with its first count of the day and never changed after.
