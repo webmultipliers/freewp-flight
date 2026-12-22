@@ -155,6 +155,8 @@ test( 'the check answers on the Zones screen and as an ability, and booking it g
 	// Five days at 3 of 4, five alone: 375 and 500.
 	await expect( page.locator( '[data-flight-views]' ) ).toHaveAttribute( 'data-flight-views', '875' );
 	await expect( page.locator( '[data-flight-share]' ) ).toHaveText( '87.5%' );
+	await expect( page.locator( '#flight-estimate tr' ).first().locator( 'td' ), 'The share comes first.' ).toHaveAttribute( 'data-flight-share', '87.5' );
+	await expect( page.locator( '[data-flight-beside]' ) ).toHaveText( 'Availability test sponsor' );
 	await expect( page.locator( '[data-flight-typical]' ) ).toContainText( '100 viewable (lowest 100, highest 9,000)' );
 	const row = page.locator( `#flight-check-booked [data-flight-booked="${ booked }"]` );
 	await expect( row ).toContainText( 'Availability test sponsor' );
@@ -200,6 +202,15 @@ test( 'an Exclusive already booked is a conflict, and a half-filled form says wh
 	await expect( page.locator( '[data-flight-conflict]' ).first() ).toContainText( 'Availability test exclusive' );
 	await expect( page.locator( '[data-flight-conflict]' ).last() ).toContainText( 'never show' );
 	await expect( page.locator( '[data-flight-views]' ) ).toHaveText( '0' );
+
+	// A zone nobody has read yet still has a share to sell, and no views to show.
+	php( `$wpdb->query( "DELETE FROM {$wpdb->prefix}flight_totals WHERE flight_id = 987654" ); echo 1;` );
+	await page.goto( `/wp-admin/admin.php?page=flight-zones&tab=availability&zone=test-footer&target=any&starts=${ shift( 30 ) }&ends=${ shift( 40 ) }&weight=1&tier=paid` );
+	await expect( page.locator( '[data-flight-share]' ) ).toHaveText( '100%' );
+	await expect( page.locator( '[data-flight-beside]' ) ).toHaveText( 'No other booked sponsor' );
+	await expect( page.locator( '[data-flight-views]' ) ).toHaveCount( 0 );
+	await expect( page.locator( '[data-flight-note]' ) ).toHaveCount( 1 );
+	await expect( page.locator( '[data-flight-conflict]' ) ).toHaveCount( 0 );
 
 	await page.goto( `${ address }&tier=` );
 	await expect( page.locator( '[data-flight-refused]' ) ).toHaveText( 'Choose a tier.' );

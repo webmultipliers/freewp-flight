@@ -2,7 +2,7 @@
 What Flight does and why, in full. It was written to build Flight for
 freewp.com, so it names FreeWP's own zones, theme and plans; the guides in
 this folder are the way in for any other site. To change what it says, open an
-issue first. (Maintainer: this is a copy of a Claude Doc, rev 464,
+issue first. (Maintainer: this is a copy of a Claude Doc, rev 470,
 https://claude.ai/artifact/CNyTyaZXSMms4Tr5h9Hn9m; change both together.)
 -->
 
@@ -303,13 +303,13 @@ Flights and zones report delivery; orders report money. Every figure is worked o
 
 ### Checking availability
 
-Before promising a sponsor anything, you enter a zone, a page, dates, a tier and a weight, and Flight says what such a flight could expect. Nothing is saved or booked.
+Before promising a sponsor anything, you enter a zone, a page, dates, a tier and a weight, and Flight says what share such a flight would get. A sponsorship is a share of what a zone shows for a term, not a number of views, so the share leads and needs no traffic. Nothing is saved or booked.
 
-- **What it answers:** the estimated viewable impressions and the flight’s share; a typical day there, with the lowest and highest; every Paid or Exclusive flight booked on those days, with its sponsor and its share before and after; conflicts (an Exclusive already booked, a flight that could never show); and drafts, apart, as not booked.
+- **What it answers:** the flight’s share and the sponsors it would share with; every Paid or Exclusive flight booked on those days, with its sponsor and its share before and after; conflicts (an Exclusive already booked, a flight that could never show); and drafts, apart, as not booked. When there is enough history, a supporting estimate of viewable impressions, with a typical day.
 - **A typical day** is the median of the last 28 full days, whoever was showing, so one busy day can’t raise it. Readers who found the zone empty count too, at the zone’s usual viewable rate. Days when counting was off are left out.
 - **Every day is walked** with the flights booked on it, and the share comes from the same code that decides for visitors. A flight with a goal gives its share back once the goal would be used up.
 - **Booked** means published, with an order that allows it. A creative that isn’t ready yet doesn’t free the days.
-- **It is an estimate from past traffic, not a promise,** and says so. With fewer than 7 counted days it gives no number and says why.
+- **The views are an estimate from past traffic, not a promise,** and says so. With fewer than 7 counted days there is no estimate of views, and the share still stands.
 - **Where:** the Check availability tab on the Zones screen, and `freewp-flight/check-availability`. Both print the same answer, and both are internal, because they name other sponsors.
 
 ## Sponsor previews
@@ -375,7 +375,7 @@ Flight registers its actions with WordPress’s [Abilities API](https://develope
 | `freewp-flight/explain-decision` | For a zone, target and time: the same explanation the inspector shows | Read | Yes |
 | `freewp-flight/get-status` | The candidate list’s health and every open problem; `freewp-flight/deploy` runs what `wp flight deploy` runs (upgrade, candidate list rebuild) and returns the same | Read | Yes |
 | `freewp-flight/get-report` | Totals by sponsor, creative, zone, page or day for a range of days, with the filtered counts and when counting was off; with `orders`, the internal order report too (each order’s figures, the three totals, category sell-through); freewp-flight/get-change-log returns a flight’s change log, or an order’s status log and change log, newest first | Read | Yes |
-| `freewp-flight/check-availability` | What a flight could expect before it is booked: the estimate, its share, who is booked and what stands in the way | Read | Yes |
+| `freewp-flight/check-availability` | What a flight would get before it is booked: its share, who is booked, what stands in the way and an estimate of views | Read | Yes |
 | `freewp-flight/create-creative`, `freewp-flight/update-creative` | Write a creative as block content, saved as a draft; freewp-flight/publish-creative publishes it so its flights can show | Write | Yes, and can be switched off |
 | `freewp-flight/create-flight`, `freewp-flight/update-flight` | Schedule a flight, saved as a draft | Write | Yes, and can be switched off |
 | `freewp-flight/create-preview-link`, `freewp-flight/revoke-preview-link` | Preview links | Write | Yes, and can be switched off |

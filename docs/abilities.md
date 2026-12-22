@@ -20,7 +20,7 @@ All of them need an administrator.
 | `get-status` | The status line | Reads |
 | `get-report` | Delivery for a range of days, and order figures when asked | Reads |
 | `get-change-log` | Who changed a flight or an order, when and how | Reads |
-| `check-availability` | What a flight could expect before it is booked. Names other sponsors, so never send it to one | Reads |
+| `check-availability` | The share a flight would get before it is booked, and beside whom. Names other sponsors, so never send it to one | Reads |
 | `explain-decision` | Why a zone shows what it shows, at any time | Reads |
 | `create-creative`, `update-creative`, `publish-creative` | Write a creative | Writes |
 | `create-flight`, `update-flight`, `publish-flight`, `end-flight` | Schedule, start and stop a flight | Writes |

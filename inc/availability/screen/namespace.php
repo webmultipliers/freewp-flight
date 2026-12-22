@@ -30,7 +30,7 @@ function render( string $page, string $tab ): void {
 		$input[ $key ] = Report\Screen\asked( $key );
 	}
 
-	echo '<p>' . esc_html__( 'See what a flight could expect before you promise it to anyone. Nothing is saved or booked.', 'freewp-flight' ) . '</p>';
+	echo '<p>' . esc_html__( 'See what share of a zone a flight would get, and beside whom, before you promise it to anyone. Nothing is saved or booked.', 'freewp-flight' ) . '</p>';
 	render_form( $input, $page, $tab );
 	if ( '' === implode( '', $input ) ) {
 		return;
@@ -119,26 +119,42 @@ function percent( ?float $share ): string {
 }
 
 /**
- * Print the answer.
+ * The sponsors a flight would share the place with, each once: those whose
+ * booked flights would still show. Pure.
+ *
+ * @param list<array{sponsor: string, share_after: float|null}> $booked The booked flights.
+ * @return list<string>
+ */
+function beside( array $booked ): array {
+	return array_values( array_unique( array_column( array_filter( $booked, static fn ( array $flight ): bool => $flight['share_after'] > 0 ), 'sponsor' ) ) );
+}
+
+/**
+ * Print the answer: the share first, which is what a sponsor pays for, and
+ * views only when past traffic can say.
  *
  * @param array{views: int|null, share: float|null, typical: array{median: int, low: int, high: int}|null, days: int, days_counted: int, notes: list<string>, conflicts: list<string>, booked: list<array{id: int, title: string, sponsor: string, tier: string, target: string, starts: string, ends: string, weight: int, share_before: float|null, share_after: float|null}>, drafts: list<array{id: int, title: string, sponsor: string, tier: string, target: string, starts: string, ends: string}>} $answer From Availability\check().
  */
 function render_answer( array $answer ): void {
 	echo '<div id="flight-availability">';
-	echo '<h2>' . esc_html__( 'What it could expect', 'freewp-flight' ) . '</h2>';
+	echo '<h2>' . esc_html__( 'What it would get', 'freewp-flight' ) . '</h2>';
 	foreach ( $answer['conflicts'] as $conflict ) {
 		printf( '<div class="notice notice-warning inline" data-flight-conflict><p>%s</p></div>', esc_html( $conflict ) );
 	}
 
 	echo '<table class="widefat striped" id="flight-estimate"><tbody>';
 	printf(
-		'<tr><th scope="row">%1$s</th><td data-flight-views="%2$s"><strong>%3$s</strong></td></tr>',
+		'<tr><th scope="row">%1$s</th><td data-flight-share="%2$s"><strong>%3$s</strong></td></tr>',
 		/* translators: %d: number of days. */
-		esc_html( sprintf( _n( 'Estimated viewable impressions, %d day', 'Estimated viewable impressions, %d days', $answer['days'], 'freewp-flight' ), $answer['days'] ) ),
-		esc_attr( null === $answer['views'] ? '' : (string) $answer['views'] ),
-		esc_html( null === $answer['views'] ? __( 'No estimate', 'freewp-flight' ) : number_format_i18n( $answer['views'] ) )
+		esc_html( sprintf( _n( 'Its share of what shows here, %d day', 'Its share of what shows here, %d days', $answer['days'], 'freewp-flight' ), $answer['days'] ) ),
+		esc_attr( (string) $answer['share'] ),
+		esc_html( percent( $answer['share'] ) )
 	);
-	printf( '<tr><th scope="row">%1$s</th><td data-flight-share="%2$s">%3$s</td></tr>', esc_html__( 'Its share', 'freewp-flight' ), esc_attr( (string) $answer['share'] ), esc_html( percent( $answer['share'] ) ) );
+	$beside = beside( $answer['booked'] );
+	printf( '<tr><th scope="row">%1$s</th><td data-flight-beside>%2$s</td></tr>', esc_html__( 'Shared with', 'freewp-flight' ), esc_html( [] === $beside ? __( 'No other booked sponsor', 'freewp-flight' ) : implode( ', ', $beside ) ) );
+	if ( null !== $answer['views'] ) {
+		printf( '<tr><th scope="row">%1$s</th><td data-flight-views="%2$s">%3$s</td></tr>', esc_html__( 'Estimated viewable impressions', 'freewp-flight' ), esc_attr( (string) $answer['views'] ), esc_html( number_format_i18n( $answer['views'] ) ) );
+	}
 	if ( null !== $answer['typical'] ) {
 		printf(
 			'<tr><th scope="row">%1$s</th><td data-flight-typical>%2$s</td></tr>',

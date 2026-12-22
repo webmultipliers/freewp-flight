@@ -570,27 +570,28 @@ function sponsor( array $flight ): string {
 }
 
 /**
- * Notes on how good the numbers are.
+ * Notes on how good the numbers are. The share needs no traffic, so too
+ * little of it is said as a fact about the views, not as a problem.
  *
  * @param array{missing: string, days_counted: int} $estimate From estimate().
  * @param string                                     $today    Today, Y-m-d.
  * @return list<string>
  */
 function notes( array $estimate, string $today ): array {
-	$notes = [];
 	$first = Report\shift( $today, -DAYS );
 	$since = Empties\since();
 	$shown = Counting\showings_since();
 	if ( 'few-days' === $estimate['missing'] ) {
 		/* translators: 1: days counted, 2: days looked at, 3: the fewest needed. */
-		$notes[] = sprintf( __( 'No estimate: only %1$d of the last %2$d days have counts for this zone and page, and it takes %3$d.', 'freewp-flight' ), $estimate['days_counted'], DAYS, LEAST_DAYS );
-	} elseif ( 'no-rate' === $estimate['missing'] ) {
-		/* translators: %d: days looked at. */
-		$notes[] = sprintf( __( 'No estimate: nothing has shown in this zone in the last %d days, so there is no viewable rate to go by. A House flight there gives one.', 'freewp-flight' ), DAYS );
-	} else {
-		/* translators: 1: days counted, 2: days looked at. */
-		$notes[] = sprintf( __( 'An estimate from past traffic, not a promise. It is read from %1$d of the last %2$d days.', 'freewp-flight' ), $estimate['days_counted'], DAYS );
+		return [ sprintf( __( 'The share holds however many readers come. Views are not estimated yet: %1$d of the last %2$d days have counts for this zone and page, and it takes %3$d.', 'freewp-flight' ), $estimate['days_counted'], DAYS, LEAST_DAYS ) ];
 	}
+	if ( 'no-rate' === $estimate['missing'] ) {
+		/* translators: %d: days looked at. */
+		return [ sprintf( __( 'The share holds however many readers come. Views are not estimated yet: nothing has shown in this zone in the last %d days, so there is no viewable rate to go by. A House flight there gives one.', 'freewp-flight' ), DAYS ) ];
+	}
+
+	/* translators: 1: days counted, 2: days looked at. */
+	$notes = [ sprintf( __( 'The share holds however many readers come. The views are an estimate from past traffic, not a promise, read from %1$d of the last %2$d days.', 'freewp-flight' ), $estimate['days_counted'], DAYS ) ];
 	if ( '' !== $since && $since >= $first ) {
 		/* translators: %s: a date. */
 		$notes[] = sprintf( __( 'Readers who find a zone empty are counted since %s. Earlier days when nothing showed here are left out.', 'freewp-flight' ), $since );

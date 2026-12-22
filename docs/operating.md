@@ -23,16 +23,20 @@ Flight, Zones, Check availability: enter the zone, the page (Any, or one
 category), the dates, the tier and the weight you have in mind. Nothing is
 saved or booked. You get:
 
-- **An estimate** of the viewable impressions the flight would get over those
-  dates, and its share of the page. It comes from a typical day: the middle
-  one of the last 28, so a single busy day doesn't raise it.
+- **Its share** of what shows there over those dates, and which sponsors it
+  shares with. A sponsorship is a share of a place for a term, so this is the
+  answer, and it needs no traffic: a new site can sell half a zone.
 - **What stands in the way,** such as an Exclusive already booked there.
 - **Who is booked** on those days, with each one's share now and with the new
   flight, so you know whose falls. Drafts, and flights their order holds
   back, are listed apart: they are not booked.
 
-It is an estimate from past traffic, not a promise, so don't write it into an
-agreement as a guarantee. With fewer than 7 counted days it gives no number.
+Under the share, a zone with enough history also shows an estimate of the
+viewable impressions. It comes from a typical day, the middle one of the last
+28, so a single busy day doesn't raise it. It is not a promise, so don't write
+it into an agreement as a guarantee. With fewer than 7 counted days there is
+no estimate, and the rest of the answer stands.
+
 Readers who find a zone empty are counted from 0.31.0 on; before that, a day
 when nothing showed is left out. The page names other sponsors, so keep it to
 yourself.
