@@ -17,7 +17,7 @@
  * gives each flight's state and problems, so a flight that can't be a
  * candidate is never called Live.
  *
- * entries(), verdict(), unfit(), standing(), reached() and window() are pure: they take values
+ * entries(), verdict(), unfit(), standing(), rushed(), reached() and window() are pure: they take values
  * and return values, and the tests fix the time.
  *
  * @package freewp-flight
@@ -69,6 +69,12 @@ const STALE = 5400;
  * How long a rebuild may hold the lock, in seconds.
  */
 const LOCK_FOR = 60;
+
+/**
+ * Fewer served impressions than this on one day never make a flight
+ * rushed().
+ */
+const RUSH = 100;
 
 /**
  * Hook in.
@@ -237,9 +243,10 @@ function unfit_problem( string $reason ): string {
  * @param int                $now      Unix time.
  * @param int                $goal     Its goal, or 0.
  * @param bool               $reached  Whether its goal is reached.
+ * @param array{day: string, served: int}|null $busiest The day it served the most, when it has a goal.
  * @return array{state: string, problems: list<string>}
  */
-function standing( array $flight, ?array $creative, array $others, array $zones, array $targets, DateTimeZone $zone, int $now, int $goal = 0, bool $reached = false ): array {
+function standing( array $flight, ?array $creative, array $others, array $zones, array $targets, DateTimeZone $zone, int $now, int $goal = 0, bool $reached = false, ?array $busiest = null ): array {
 	$today    = ( new DateTimeImmutable( '@' . $now ) )->setTimezone( $zone )->format( 'Y-m-d' );
 	$state    = Schedule\state( $flight, $today );
 	$problems = Schedule\problems( $flight, $others, $zones, $targets );
@@ -252,6 +259,9 @@ function standing( array $flight, ?array $creative, array $others, array $zones,
 	}
 	if ( $reached ) {
 		$problems[] = goal_problem( $goal );
+	}
+	if ( null !== $busiest && rushed( $goal, $busiest['served'], Schedule\running( $flight ) ) ) {
+		$problems[] = rushed_problem( $goal, $busiest['day'], $busiest['served'] );
 	}
 
 	if ( 'live' === $state && '' !== verdict( $flight, $creative, $zones, $targets, $zone, $now, $reached ? [ $flight['id'] => true ] : [] ) ) {
@@ -276,6 +286,7 @@ function review( array $flights, ?array $others = null ): array {
 	$creatives = creatives( $flights );
 	$goals     = goals( $flights );
 	$reached   = goals_reached( $goals );
+	$busiest   = Counting\busiest( array_keys( $goals ) );
 	$zones     = Zones\all();
 	$targets   = Schedule\targets();
 	$zone      = wp_timezone();
@@ -283,7 +294,7 @@ function review( array $flights, ?array $others = null ): array {
 
 	$review = [];
 	foreach ( $flights as $flight ) {
-		$review[ $flight['id'] ] = standing( $flight, $creatives[ $flight['parent'] ] ?? null, $others ?? $flights, $zones, $targets, $zone, $now, $goals[ $flight['id'] ] ?? 0, isset( $reached[ $flight['id'] ] ) );
+		$review[ $flight['id'] ] = standing( $flight, $creatives[ $flight['parent'] ] ?? null, $others ?? $flights, $zones, $targets, $zone, $now, $goals[ $flight['id'] ] ?? 0, isset( $reached[ $flight['id'] ] ), $busiest[ $flight['id'] ] ?? null );
 	}
 
 	return $review;
@@ -420,6 +431,43 @@ function goal_problem( int $goal ): string {
 		/* translators: %s: the goal, a number of impressions. */
 		__( 'Its goal of %s served impressions is reached, so it no longer shows. Raise the goal to run it on, or end it.', 'freewp-flight' ),
 		number_format_i18n( $goal )
+	);
+}
+
+/**
+ * Whether one day delivered so much of a flight's goal that it is worth a
+ * look: half of it or more, and at least RUSH impressions, on a flight
+ * booked for a week or longer. A script can load a zone over and over, and
+ * each time is a real showing to Flight. Pure.
+ *
+ * @param int                                $goal    Its goal.
+ * @param int                                $served  Served on its busiest day.
+ * @param array{starts: string, ends: string} $running The days it can show (Schedule\running()).
+ */
+function rushed( int $goal, int $served, array $running ): bool {
+	if ( $goal < 1 || $served < RUSH || $served * 2 < $goal ) {
+		return false;
+	}
+	$starts = DateTimeImmutable::createFromFormat( '!Y-m-d', $running['starts'] );
+	$ends   = DateTimeImmutable::createFromFormat( '!Y-m-d', $running['ends'] );
+
+	return false === $starts || false === $ends || $starts->diff( $ends )->days >= 6;
+}
+
+/**
+ * The problem a rushed flight is listed with.
+ *
+ * @param int    $goal   Its goal.
+ * @param string $day    Its busiest day, Y-m-d.
+ * @param int    $served Served that day.
+ */
+function rushed_problem( int $goal, string $day, int $served ): string {
+	return sprintf(
+		/* translators: 1: impressions served that day, 2: the goal, 3: the day. */
+		__( '%1$s of its goal of %2$s were served on one day, %3$s. If that isn\'t your usual traffic, a script may have loaded the page over and over: clear the goal, or raise it, to run the flight on.', 'freewp-flight' ),
+		number_format_i18n( $served ),
+		number_format_i18n( $goal ),
+		$day
 	);
 }
 

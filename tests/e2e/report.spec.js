@@ -114,6 +114,38 @@ test( 'the CSV for a sponsor holds plain names and no money, flight or tier', as
 	}
 } );
 
+test( 'a goal mostly served in one day is listed as a problem', async ( { browser } ) => {
+	const page = await logIn( browser );
+	wp( `post meta update ${ flight } flight_starts ${ shift( -10 ) }` );
+	wp( `post meta update ${ flight } flight_goal 7000` );
+	await page.goto( '/wp-admin/edit.php?post_type=flight_placement' );
+	await expect( page.locator( `#post-${ flight } td.column-flight_problems` ) ).toContainText( `4,000 of its goal of 7,000 were served on one day, ${ today }` );
+	wp( `post meta delete ${ flight } flight_goal` );
+	await page.reload();
+	await expect( page.locator( `#post-${ flight } td.column-flight_problems` ) ).not.toContainText( 'on one day' );
+	wp( `post meta delete ${ flight } flight_starts` );
+} );
+
+test( 'a sponsor with counts keeps its slug, and its form says so', async ( { browser } ) => {
+	const page = await logIn( browser );
+	const slug = () => wp( `term get flight_brand ${ sponsor } --field=slug` ).trim();
+	const before = slug();
+	await page.goto( `/wp-admin/term.php?taxonomy=flight_brand&tag_ID=${ sponsor }&post_type=flight_creative` );
+	await expect( page.locator( '[data-flight-slug-locked]' ) ).toBeVisible();
+	await page.fill( '#slug', 'another-slug' );
+	await page.click( 'input[type="submit"].button-primary' );
+	await expect( page.locator( '#message' ) ).toBeVisible();
+	expect( slug() ).toBe( before );
+
+	// One that never counted may still change.
+	const fresh = Number( wp( 'term create flight_brand "Report test uncounted" --porcelain' ).trim() );
+	made.terms.push( [ 'flight_brand', fresh ] );
+	wp( `term update flight_brand ${ fresh } --slug=renamed-uncounted` );
+	expect( wp( `term get flight_brand ${ fresh } --field=slug` ).trim() ).toBe( 'renamed-uncounted' );
+	await page.goto( `/wp-admin/term.php?taxonomy=flight_brand&tag_ID=${ fresh }&post_type=flight_creative` );
+	await expect( page.locator( '[data-flight-slug-locked]' ) ).toHaveCount( 0 );
+} );
+
 test( 'the CSV needs a nonce', async ( { browser } ) => {
 	const page = await logIn( browser );
 	const response = await page.request.post( '/wp-admin/admin-post.php', { form: { action: 'freewp_flight_csv', sponsor: String( sponsor ) } } );

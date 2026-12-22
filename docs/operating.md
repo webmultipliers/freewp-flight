@@ -15,6 +15,7 @@ Problems tab after any booking.
 ## Book a sponsor
 
 1. **Sponsor.** Flight, Sponsors: add the sponsor once, with its website.
+   Its slug locks at the first counted impression; its name can always change.
 2. **Order.** Flight, Orders: one order per agreement, filed under that
    sponsor. Choose the kind (Paid, or Comp for barter), the amount in the
    currency's smallest unit (75000 is 750.00), the term (first and last day,
@@ -104,7 +105,7 @@ nothing.
 | Weight | The flight's share among live flights of the same tier, zone and target |
 | Dates | First and last day the flight may show, in the site's time zone. Inside its order's term only |
 | Frequency cap | Stored, not enforced. A reader sees the same creative at most once per page when another can fill the zone; limits across pages would need storage on the reader's device, which Flight never uses |
-| Goal | Served impressions to deliver. Once the flight has served that many, it stops showing at once, and is listed as a problem until you raise the goal or end it. Progress shows on the Report's Orders tab. Empty means it runs to its end date |
+| Goal | Served impressions to deliver. Once the flight has served that many, it stops showing at once, and is listed as a problem until you raise the goal or end it. Progress shows on the Report's Orders tab. Empty means it runs to its end date, which is the safer choice for a Paid flight unless the sponsor bought a number: a script that loads your pages can use up a goal. A flight that serves half its goal in one day is listed as a problem |
 | Payment state | A record for you. Never changes what shows |
 
 ## Counting

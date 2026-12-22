@@ -25,6 +25,7 @@
 
 namespace Freewp\Flight\Records;
 
+use Freewp\Flight\Counting;
 use Freewp\Flight\Orders;
 use WP_Error;
 use WP_Post;
@@ -80,6 +81,8 @@ function bootstrap(): void {
 	add_filter( 'rest_pre_dispatch', __NAMESPACE__ . '\\guard_rest', 10, 3 );
 	add_filter( 'pre_delete_post', __NAMESPACE__ . '\\guard_delete_post', 10, 2 );
 	add_filter( 'map_meta_cap', __NAMESPACE__ . '\\guard_delete_term', 10, 4 );
+	add_filter( 'wp_update_term_data', __NAMESPACE__ . '\\keep_slug', 10, 3 );
+	add_filter( 'rest_pre_insert_' . BRAND, __NAMESPACE__ . '\\refuse_slug', 10, 2 );
 }
 
 /**
@@ -347,6 +350,54 @@ function guard_delete_term( array $caps, string $cap, int $user_id, array $args 
 	$used = get_objects_in_term( $term->term_id, BRAND );
 
 	return is_array( $used ) && [] === $used ? $caps : [ 'do_not_allow' ];
+}
+
+/**
+ * Whether a new slug would split a sponsor's history: totals, reports and
+ * analytics events already carry the one it has.
+ *
+ * @param int    $term_id The sponsor.
+ * @param string $slug    The slug it would get.
+ */
+function slug_locked( int $term_id, string $slug ): bool {
+	$term = get_term( $term_id, BRAND );
+
+	return $term instanceof \WP_Term && $slug !== $term->slug && Counting\has_counted( $term_id );
+}
+
+/**
+ * Keep a sponsor's slug once something is counted for it. The edit form
+ * says so.
+ *
+ * @param array<string, mixed> $data     The term's row, about to be saved.
+ * @param int                  $term_id  The term.
+ * @param string               $taxonomy Its taxonomy.
+ * @return array<string, mixed>
+ */
+function keep_slug( array $data, int $term_id, string $taxonomy ): array {
+	if ( BRAND === $taxonomy && is_string( $data['slug'] ?? null ) && slug_locked( $term_id, $data['slug'] ) ) {
+		unset( $data['slug'] );
+	}
+
+	return $data;
+}
+
+/**
+ * Refuse a new slug over the REST API, where a program can be told, once
+ * something is counted for the sponsor.
+ *
+ * @param mixed            $prepared The term, as prepared for saving.
+ * @param WP_REST_Request $request  The request.
+ * @return mixed
+ */
+function refuse_slug( mixed $prepared, WP_REST_Request $request ): mixed {
+	$id   = $request['id'];
+	$slug = $request['slug'];
+	if ( ! is_numeric( $id ) || ! is_string( $slug ) || ! slug_locked( (int) $id, $slug ) ) {
+		return $prepared;
+	}
+
+	return new WP_Error( 'freewp_flight_slug_locked', __( 'Impressions are counted for this sponsor, so its slug can\'t change. Change the name instead.', 'freewp-flight' ), [ 'status' => 400 ] );
 }
 
 /**

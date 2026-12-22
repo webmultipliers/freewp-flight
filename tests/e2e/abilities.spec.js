@@ -107,8 +107,9 @@ test( 'a flight made, changed and published through the abilities fills its zone
 	made.flights.push( created.data.id );
 	expect( created.data ).toMatchObject( { status: 'draft', state: 'draft', creative, zone: 'test-header', target: 'any', starts: today, ends: '', tier: 'house', weight: '1', order: 0, problems: [] } );
 
-	const changed = await run( 'update-flight', { id: created.data.id, weight: 3 } );
-	expect( changed.data ).toMatchObject( { weight: '3', zone: 'test-header', status: 'draft' } );
+	const changed = await run( 'update-flight', { id: created.data.id, weight: 3, goal: 5000, cap: 2 } );
+	expect( changed.data ).toMatchObject( { weight: '3', goal: 5000, cap: 2, zone: 'test-header', status: 'draft' } );
+	expect( ( await run( 'update-flight', { id: created.data.id, goal: 0, cap: 0 } ) ).data ).toMatchObject( { weight: '3', goal: 0, cap: 0 } );
 
 	const live = await run( 'publish-flight', { id: created.data.id } );
 	expect( live.data ).toMatchObject( { status: 'publish', state: 'live' } );

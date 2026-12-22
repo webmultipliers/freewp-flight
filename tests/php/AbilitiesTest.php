@@ -36,6 +36,8 @@ final class AbilitiesTest extends TestCase {
 				'tier'     => 'house',
 				'weight'   => 1,
 				'order'    => 0,
+				'goal'     => 50000,
+				'cap'      => 0,
 			]
 		);
 
@@ -55,6 +57,8 @@ final class AbilitiesTest extends TestCase {
 				'flight_tier'   => 'house',
 				'flight_weight' => '1',
 				'flight_order'  => '',
+				'flight_goal'   => '50000',
+				'flight_cap'    => '',
 			],
 			$changes['meta']
 		);
@@ -65,7 +69,7 @@ final class AbilitiesTest extends TestCase {
 			[
 				'status' => 'publish',
 				'zone'   => [ 'category-header' ],
-				'cap'    => 5,
+				'pacing' => 5,
 			]
 		);
 

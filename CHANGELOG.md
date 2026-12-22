@@ -3,6 +3,19 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.27.0
+
+Goals and sponsors, made safer.
+
+- **A goal used up suspiciously fast is a problem you can see.** A script that loads your pages over and over can use up a flight's goal, and the flight then stops. When one day serves half of a goal or more, on a flight booked for a week or longer, the flight lists that day and the number as a problem. The Goal field and the guides now say to leave the goal empty on a Paid flight unless the sponsor bought a number.
+- **Programs can set a goal and a frequency cap.** `create-flight` and `update-flight` take `goal` and `cap`, and every flight answer includes them. Before, `update-flight` ignored a goal and reported success.
+- **A sponsor's slug is locked once anything is counted for it,** as the spec always said. Its edit form says so, and the REST API refuses the change. The name can still change.
+- **`list-sponsors` and the Report's sponsor list are complete.** Both stopped at 200 without a word.
+
+Checked: `composer check`, `npm run test:unit` and the browser checks, with new ones for the goal, the cap, the warning and the slug.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.26.0
 
 Flight says when a flight can't show. A flight could be listed as Live, with no problems and counted as its zone's House cover, while the server never picked it. The screens worked out a flight's state from its own fields; the decision also looks at its creative and its goal. Now both use the same rules.

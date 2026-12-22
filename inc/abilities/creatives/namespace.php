@@ -367,7 +367,7 @@ function list_sponsors(): array {
 		[
 			'taxonomy'   => Records\BRAND,
 			'hide_empty' => false,
-			'number'     => Abilities\LIMIT,
+			'number'     => Records\MOST,
 		]
 	);
 
