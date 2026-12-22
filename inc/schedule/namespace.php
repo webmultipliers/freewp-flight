@@ -208,6 +208,20 @@ function rules( array $flight ): array {
 }
 
 /**
+ * What is wrong with a flight's creative, or ''. Pure.
+ *
+ * @param flight_array $flight The flight.
+ */
+function creative_problem( array $flight ): string {
+	return match ( true ) {
+		0 === $flight['parent']                => __( 'No creative is chosen.', 'freewp-flight' ),
+		'trash' === $flight['parent_status']   => __( 'Its creative is in the trash, so it never shows.', 'freewp-flight' ),
+		'publish' !== $flight['parent_status'] => __( 'Its creative is not published, so it doesn\'t show yet.', 'freewp-flight' ),
+		default                                => '',
+	};
+}
+
+/**
  * What is wrong with a flight's rules: one sentence per problem. Pure.
  *
  * @param flight_array $flight The flight.
@@ -252,12 +266,9 @@ function rule_problems( array $flight ): array {
 function problems( array $flight, array $others, array $zones, array $targets ): array {
 	$problems = [];
 
-	if ( 0 === $flight['parent'] ) {
-		$problems[] = __( 'No creative is chosen.', 'freewp-flight' );
-	} elseif ( 'trash' === $flight['parent_status'] ) {
-		$problems[] = __( 'Its creative is in the trash, so it never shows.', 'freewp-flight' );
-	} elseif ( 'publish' !== $flight['parent_status'] ) {
-		$problems[] = __( 'Its creative is not published, so it doesn\'t show yet.', 'freewp-flight' );
+	$creative = creative_problem( $flight );
+	if ( '' !== $creative ) {
+		$problems[] = $creative;
 	}
 
 	$zone = null;

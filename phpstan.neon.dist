@@ -20,16 +20,22 @@ parameters:
 		spot_array: 'array{id: int, slug: string, name: string, on: bool, formats: list<string>, where: string, number: int, pages: list<string>, rule: string, terms: list<int>, min: int}'
 		# A flight as Schedule\from_post() reads it. `order` is the linked order's ID, or 0;
 		# `gate` is why its order stops it showing (Orders\gate()), or ''.
-		flight_array: 'array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string, order: int, gate: string, order_starts: string, order_ends: string, rules?: array<string, string>, gone?: list<string>}'
-		# `rules` is each rule's stored text by its name in Rules\KEYS; `gone` is the pages they name that no longer exist.
+		flight_array: 'array{id: int, title: string, status: string, parent: int, parent_status: string, zone: string, target: string, starts: string, ends: string, tier: string, weight: string, order: int, gate: string, order_starts: string, order_ends: string, rules?: array<string, string>, gone?: list<string>, package?: int}'
+		# `rules` is each rule's stored text by its name in Rules\KEYS; `gone` is the pages they name that no longer exist; `package` is its order's.
 		# A flight's rules as Rules\read() reads them.
 		rules_array: 'array{on: list<string>, except: list<string>, devices: list<string>, days: list<int>, opens: string, closes: string}'
 		# What a decision knows of a visit: the page's keys, the device and the minute of the week (Rules\UNKNOWN when nothing).
 		visit_array: 'array{pages: list<string>, device: string, minute: int}'
-		# A flight as the candidate list keeps it (Candidates\entries()): what deciding needs, no content.
-		candidate_array: 'array{id: int, zone: string, target: string, from: int, to: int, tier: string, weight: int, goal: int, creative: int, sponsor: string, name: string, rules?: rules_array}'
+		# A flight as the candidate list keeps it (Candidates\entries()): what deciding needs, no content. `booking` is its order, when that was booked from a package: its flights share one weight.
+		candidate_array: 'array{id: int, zone: string, target: string, from: int, to: int, tier: string, weight: int, goal: int, creative: int, sponsor: string, name: string, booking?: int, rules?: rules_array}'
 		# What a creative holds, and its sponsors (Candidates\creative()).
 		creative_array: 'array{kind: string, format: string, fields: array<string, string>, images?: array<string, array{src: string, width: int, height: int, alt: string}>, html?: string, sponsors: list<array{slug: string, name: string}>}'
-		# An order as Orders\from_post() reads it. `status` is the post's; `state` is the order's own.
+		# What the status line is built from (Status\facts()).
 		status_array: 'array{version: string, data_version: string, upgrade_error: string, blockstudio: string, environment: string, object_cache: bool, zones: int, flights: int, flight_problems: int, orders: int, order_problems: int, candidates_built: int, candidates_flights: int, now: int, counting_switch: bool, today: array{served: int, seen: int, clicks: int, refused: int}}'
-		order_array: 'array{id: int, title: string, status: string, state: string, kind: string, amount: string, currency: string, payment: string, due: string, starts: string, ends: string, reference: string, sponsors: list<int>}'
+		# An order as Orders\from_post() reads it. `status` is the post's; `state` is the order's own. `package`, `places` and `hold` are set on one booked from a package.
+		order_array: 'array{id: int, title: string, status: string, state: string, kind: string, amount: string, currency: string, payment: string, due: string, starts: string, ends: string, reference: string, package: int, places: int, hold: string, sponsors: list<int>}'
+		# A month as Bookings\months() gives it, and a package in it as Bookings\cell() does.
+		month_array: 'array{month: string, from: string, to: string}'
+		cell_array: 'array{state: string, taken: int, bookings: list<array{id: int, holds: string, places: int, sponsor: int}>}'
+		# A package as Packages\from_post() reads it. `on` is the pages, as a flight's rule stores them.
+		package_array: 'array{id: int, name: string, offered: bool, about: string, zones: list<string>, on: string, length: int, unit: string, first: bool, places: int, amount: string, currency: string, tier: string}'

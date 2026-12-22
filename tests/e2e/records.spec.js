@@ -63,11 +63,11 @@ test.afterAll( () => {
 	}
 } );
 
-test( 'the Flight menu lists Overview, Sponsors, Orders, Creatives, Flights, Zones, Report and Settings', async ( { browser } ) => {
+test( 'the Flight menu lists its screens, with orders and flights behind Bookings', async ( { browser } ) => {
 	const page = await logIn( browser );
 	await page.goto( '/wp-admin/admin.php?page=flight&tab=status' );
 	const items = page.locator( '#toplevel_page_flight .wp-submenu a' );
-	await expect( items ).toHaveText( [ 'Overview', 'Sponsors', 'Orders', 'Creatives', 'Flights', 'Zones', 'Report', 'Settings' ] );
+	await expect( items ).toHaveText( [ 'Overview', 'Calendar', 'Bookings', 'Sponsors', 'Creatives', 'Zones', 'Packages', 'Report', 'Settings' ] );
 	await expect( page.locator( '[data-flight-status="zones"]' ) ).toContainText( '2 switched on' );
 } );
 

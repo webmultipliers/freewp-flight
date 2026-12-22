@@ -18,10 +18,11 @@
 namespace Freewp\Flight\Admin\Overview;
 
 use Freewp\Flight\Admin;
+use Freewp\Flight\Bookings;
 use Freewp\Flight\Candidates;
-use Freewp\Flight\Changes;
 use Freewp\Flight\Creative;
 use Freewp\Flight\Orders;
+use Freewp\Flight\Packages;
 use Freewp\Flight\Records;
 use Freewp\Flight\Report;
 use Freewp\Flight\Rules;
@@ -324,9 +325,9 @@ function render_ending(): void {
 		echo '<p>' . esc_html__( 'No Authorized order\'s term ends in the next 14 days.', 'freewp-flight' ) . '</p>';
 		return;
 	}
-	echo '<p class="description">' . esc_html__( 'Their flights stop showing after the last day. Renew, mark the order Completed, or extend its term for a make-good.', 'freewp-flight' ) . '</p>';
+	echo '<p class="description">' . esc_html__( 'Their flights stop showing after the last day. Open one to renew it, end it or extend it.', 'freewp-flight' ) . '</p>';
 	echo '<table class="widefat striped" id="flight-ending" aria-labelledby="flight-ending-heading"><thead><tr>';
-	foreach ( [ __( 'Last day', 'freewp-flight' ), __( 'Order', 'freewp-flight' ), __( 'Kind', 'freewp-flight' ) ] as $heading ) {
+	foreach ( [ __( 'Last day', 'freewp-flight' ), __( 'Booking', 'freewp-flight' ), __( 'Kind', 'freewp-flight' ) ] as $heading ) {
 		printf( '<th scope="col">%s</th>', esc_html( $heading ) );
 	}
 	echo '</tr></thead><tbody>';
@@ -336,7 +337,7 @@ function render_ending(): void {
 			'<tr data-flight-ending="%1$d"><td>%2$s</td><td>%3$s</td><td>%4$s</td></tr>',
 			(int) $order['id'],
 			esc_html( $order['ends'] ),
-			wp_kses_post( record_link( $order['id'], $order['title'] ) ),
+			sprintf( '<a href="%1$s">%2$s</a>', esc_url( Bookings\Screen\address( $order['id'], [ 'tab' => 'renew' ] ) ), esc_html( '' !== $order['title'] ? $order['title'] : __( '(no title)', 'freewp-flight' ) ) ),
 			esc_html( $kinds[ $order['kind'] ] ?? $order['kind'] )
 		);
 	}
@@ -377,7 +378,6 @@ function problems(): array {
 	$flights = Schedule\load();
 	$review  = Candidates\review( $flights );
 	$zones   = Zones\open();
-	$today   = Schedule\today();
 	$found   = [];
 
 	foreach ( uncovered( live( $flights, array_keys( $zones ), $review ) ) as $zone ) {
@@ -398,8 +398,10 @@ function problems(): array {
 			];
 		}
 	}
-	foreach ( Orders\load() as $order ) {
-		foreach ( array_merge( Orders\problems( $order, $flights, $today ), Changes\status_problems( $order['id'] ) ) as $problem ) {
+	$orders   = Orders\load();
+	$packages = Packages\load();
+	foreach ( $orders as $order ) {
+		foreach ( Bookings\order_problems( $order, $flights, $orders, $packages ) as $problem ) {
 			$found[] = [
 				'kind'    => 'order',
 				'id'      => $order['id'],

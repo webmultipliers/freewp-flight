@@ -20,6 +20,9 @@
  * - Creatives (`creatives/`): sponsors, read, and creatives, read and written;
  * - Flights (`flights/`): the schedule, read and written;
  * - Orders (`orders/`): orders, read and written;
+ * - Packages (`packages/`): what sponsors can book, read and written;
+ * - Bookings (`bookings/`): the calendar, read, and bookings made, published,
+ *   held, moved and renewed as one;
  * - Report (`report/`): the report, read;
  * - Previews (`previews/`): a sponsor's preview link, made and turned off;
  * - Decisions (`decisions/`): why a zone shows what it shows, read;
@@ -104,6 +107,8 @@ function register_abilities(): void {
 	Creatives\register_abilities();
 	Flights\register_abilities();
 	Orders\register_abilities();
+	Packages\register_abilities();
+	Bookings\register_abilities();
 	Report\register_abilities();
 	Previews\register_abilities();
 	Decisions\register_abilities();

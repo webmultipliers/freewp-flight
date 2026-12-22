@@ -43,7 +43,7 @@ if ( $freewp_flight_db instanceof wpdb ) {
 	}
 }
 
-foreach ( [ 'flight_placement', 'flight_order', 'flight_creative', 'flight_spot' ] as $freewp_flight_type ) {
+foreach ( [ 'flight_placement', 'flight_order', 'flight_creative', 'flight_spot', 'flight_package' ] as $freewp_flight_type ) {
 	$freewp_flight_tried = [];
 	do {
 		$freewp_flight_posts = get_posts(

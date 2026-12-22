@@ -3,7 +3,7 @@
  * Plugin Name:       FreeWP Flight
  * Plugin URI:        https://github.com/webmultipliers/freewp-flight
  * Description:       First-party sponsorships for WordPress: sponsors, orders, creatives, zones and flights, decided on the server while pages stay cached, counted without cookies.
- * Version:           0.32.0
+ * Version:           0.33.0
  * Requires at least: 7.1
  * Requires PHP:      8.2
  * Author:            Web Multipliers
@@ -36,6 +36,9 @@ require_once __DIR__ . '/inc/spots/html/namespace.php';
 require_once __DIR__ . '/inc/spots/insert/namespace.php';
 require_once __DIR__ . '/inc/spots/editor/namespace.php';
 require_once __DIR__ . '/inc/orders/namespace.php';
+require_once __DIR__ . '/inc/packages/namespace.php';
+require_once __DIR__ . '/inc/bookings/namespace.php';
+require_once __DIR__ . '/inc/bookings/actions/namespace.php';
 require_once __DIR__ . '/inc/rules/namespace.php';
 require_once __DIR__ . '/inc/pages/namespace.php';
 require_once __DIR__ . '/inc/schedule/namespace.php';
@@ -65,6 +68,8 @@ require_once __DIR__ . '/inc/abilities/zones/namespace.php';
 require_once __DIR__ . '/inc/abilities/creatives/namespace.php';
 require_once __DIR__ . '/inc/abilities/flights/namespace.php';
 require_once __DIR__ . '/inc/abilities/orders/namespace.php';
+require_once __DIR__ . '/inc/abilities/packages/namespace.php';
+require_once __DIR__ . '/inc/abilities/bookings/namespace.php';
 require_once __DIR__ . '/inc/abilities/report/namespace.php';
 require_once __DIR__ . '/inc/abilities/previews/namespace.php';
 require_once __DIR__ . '/inc/abilities/decisions/namespace.php';
@@ -76,6 +81,10 @@ require_once __DIR__ . '/inc/admin/overview/namespace.php';
 require_once __DIR__ . '/inc/settings/namespace.php';
 require_once __DIR__ . '/inc/zones/screen/namespace.php';
 require_once __DIR__ . '/inc/zones/screen/form/namespace.php';
+require_once __DIR__ . '/inc/packages/screen/namespace.php';
+require_once __DIR__ . '/inc/bookings/calendar/namespace.php';
+require_once __DIR__ . '/inc/bookings/screen/namespace.php';
+require_once __DIR__ . '/inc/bookings/screen/form/namespace.php';
 require_once __DIR__ . '/inc/start/namespace.php';
 require_once __DIR__ . '/inc/cli/namespace.php';
 require_once __DIR__ . '/inc/cli/class-command.php';

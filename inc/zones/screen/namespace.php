@@ -196,6 +196,13 @@ function assets( string $hook ): void {
 	if ( ! str_ends_with( $hook, '_' . SLUG ) && ! str_ends_with( $hook, '_page_' . Admin\SLUG ) ) {
 		return;
 	}
+	enqueue();
+}
+
+/**
+ * The style and script of Flight's screens with panes.
+ */
+function enqueue(): void {
 	$file = dirname( __DIR__, 3 ) . '/freewp-flight.php';
 	wp_enqueue_style( 'flight-zones', plugins_url( 'assets/zones.css', $file ), [], Flight\VERSION );
 	wp_enqueue_script( 'flight-zones', plugins_url( 'assets/zones.js', $file ), [], Flight\VERSION, true );

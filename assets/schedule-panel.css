@@ -89,3 +89,8 @@
 .flight-form select {
 	text-overflow: ellipsis;
 }
+
+/* Where the field sits among a screen's own (the Packages screen). */
+.flight-field.flight-form__field {
+	margin-bottom: 1rem;
+}

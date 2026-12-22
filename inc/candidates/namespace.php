@@ -346,7 +346,7 @@ function entries( array $flights, array $creatives, array $zones, array $targets
 			'creative' => $flight['parent'],
 			'sponsor'  => $creative['sponsors'][0]['slug'],
 			'name'     => $creative['sponsors'][0]['name'],
-		] + ( Rules\NONE === $rules ? [] : [ 'rules' => $rules ] );
+		] + ( ( $flight['package'] ?? 0 ) > 0 ? [ 'booking' => $flight['order'] ] : [] ) + ( Rules\NONE === $rules ? [] : [ 'rules' => $rules ] );
 	}
 
 	return $entries;
@@ -662,6 +662,8 @@ function entry( array $flight ): ?array {
 		return null;
 	}
 
+	$booking = is_int( $flight['booking'] ?? null ) ? [ 'booking' => $flight['booking'] ] : [];
+
 	return [
 		'id'       => $flight['id'],
 		'zone'     => $flight['zone'],
@@ -674,7 +676,7 @@ function entry( array $flight ): ?array {
 		'creative' => $flight['creative'],
 		'sponsor'  => $flight['sponsor'],
 		'name'     => $flight['name'],
-	] + ( Rules\NONE === $rules ? [] : [ 'rules' => $rules ] );
+	] + $booking + ( Rules\NONE === $rules ? [] : [ 'rules' => $rules ] );
 }
 
 /**

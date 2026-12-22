@@ -18,11 +18,81 @@ wrong as a warning: on the record's own edit screen after saving, in the
 Problems column of its list, and on the Overview's Problems tab. Check the
 Problems tab after any booking.
 
+## Package what you sell
+
+Flight, Packages: write down each thing you sell once, and book it as often
+as you like.
+
+- **Runs for** is the usual term, such as one month. "Starts on the 1st" lets
+  the calendar and the booking screen offer the 1st of the month. You can
+  always book other days.
+- **Zones** and **Only on these pages** say where a sponsor's message goes.
+- **Places** is how many sponsors share the package at once. One is the only
+  sponsor. Four is a quarter each when all four are sold, and more while they
+  aren't.
+- **Price** may be empty, which reads "Ask".
+- **Tier** is Exclusive or Paid. An Exclusive package with more than one place
+  is listed as a problem, because its sponsors would share it.
+
+Changing a package never changes a booking already made from it. A package
+that has been booked can't be deleted; switch it off instead, and it takes no
+new bookings.
+
+## See what is open
+
+Flight, Calendar shows your packages down the side and months across. Each
+cell says how many places are taken and by whom.
+
+- **Booked** is a published order that is Authorized, Paused or Completed.
+- **Held** is a booking that is still a draft. Give it a "Hold until" day and
+  its places open again by themselves after that day. Without one it is held
+  until you publish or cancel it.
+- **Overbooked** means more places are taken than the package has. It is a
+  warning, never a block, and every booking it touches says so. It is counted
+  on the days that really overlap, so two half months in one place are fine.
+
+Only bookings made from a package are on the calendar.
+
 ## Book a sponsor
+
+Flight, Bookings, New booking, or Book in an open cell of the calendar:
+
+1. Choose the sponsor, or type a new one's name.
+2. Choose the package and the first day. The last day follows from the
+   package unless you enter one. The screen says at once how many places are
+   taken on those days.
+3. Leave the price empty to use the package's, or enter what you agreed.
+4. Write a text ad, choose a creative the sponsor has, or leave the message
+   for later.
+5. **Book it.** This makes a draft order and a draft flight for each zone.
+   Nothing shows yet.
+6. **Publish everything** on the booking authorizes its order and publishes
+   its flights and messages. Flight lists what is still missing first.
+
+A booking isn't a record of its own. It is an order with its flights and
+messages on one screen, and All orders and All flights beside the title open
+the full lists.
+
+On the booking you can also:
+
+- **Add a message.** Beside the one there, the two take turns and share the
+  sponsor's place: a sponsor with two messages shows no more often than a
+  sponsor with one. In place of another, the new message takes over its
+  flight and dates.
+- **Change the dates.** The order and its flights move together.
+- **Pause, resume, end or cancel** it. Ending and cancelling ask for a
+  reason, which is kept in the order's status log.
+- **Renew.** Enter the first day of the new term. Flight copies the sponsor,
+  the places, the messages and the price into a new draft booking. Messages
+  that were never published are left out.
+
+### Without a package
+
+You can still build an order and its flights by hand:
 
 1. **Sponsor.** Flight, Sponsors: add the sponsor once, with its website.
    Its slug locks at the first counted impression; its name can always change.
-2. **Order.** Flight, Orders: one order per agreement, filed under that
+2. **Order.** Flight, Bookings, All orders: one order per agreement, filed under that
    sponsor. Choose the kind (Paid, or Comp for barter), the amount in the
    currency's smallest unit (75000 is 750.00), the term (first and last day,
    both included) and the status Authorized. Give a reason for the status
@@ -30,7 +100,7 @@ Problems tab after any booking.
 3. **Creative.** Flight, Creatives: the message, in the format the zone
    takes (text, image or custom). Send the sponsor its preview link from the
    editor's panel before it goes live.
-4. **Flight.** Flight, Flights: choose the creative, the order, the zone, the
+4. **Flight.** Flight, Bookings, All flights: choose the creative, the order, the zone, the
    dates, the tier and the weight, and where it runs if that isn't everywhere
    ([Aim a flight](#aim-a-flight)). A zone that asks for a category also has a
    target: Any, or that category. Publish it.
@@ -90,7 +160,8 @@ other category or zone.
 
 Paid flights for the same zone and target share it by weight: two flights at
 weight 1 take turns evenly, and a flight at weight 3 next to one at weight 1
-shows three times as often. The Zones screen counts how many Paid and
+shows three times as often. The flights of one package booking count as one
+in that draw, with the weight of the heaviest, and then take turns inside it. The Zones screen counts how many Paid and
 Exclusive flights are booked per zone each month, and per page under
 "Booked by page".
 
@@ -121,7 +192,8 @@ nothing.
   takes them down within five minutes. Authorize it again to restart them.
 - **The term ends** by itself: the order's flights stop after its last day.
   The Overview's Coming up tab lists Authorized orders whose term ends in the
-  next 14 days, so you can renew, extend or close them in time. After the
+  next 14 days, each with a Renew button, so you can renew, extend or close
+  them in time. After the
   end, mark the order Completed.
 - **Payment never stops delivery.** Unpaid and Overdue are records for you.
   An Authorized order marked Overdue is listed as a problem so it isn't
@@ -132,7 +204,8 @@ nothing.
 | Field | What it does today |
 | --- | --- |
 | Tier | Exclusive wins over Paid, Paid over House |
-| Weight | The flight's share among live flights of the same tier, zone and target |
+| Weight | The flight's share among live flights of the same tier, zone and target. Flights of one package booking share one |
+| Package, Places and Held until (on an order) | What the booking takes on the calendar, and until when a draft keeps it |
 | Dates | First and last day the flight may show, in the site's time zone. Inside its order's term only |
 | Show it on, But not on, Devices, Days, From and To | Where and when it runs within its zone and dates. See [Aim a flight](#aim-a-flight) |
 | Frequency cap | Stored, not enforced. A reader sees the same creative at most once per page when another can fill the zone; limits across pages would need storage on the reader's device, which Flight never uses |

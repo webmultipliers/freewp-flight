@@ -13,7 +13,7 @@ namespace Freewp\Flight;
 /**
  * The code's version. Stored data is brought up to it by the upgrade routine.
  */
-const VERSION = '0.32.0';
+const VERSION = '0.33.0';
 
 /**
  * Start every feature. Called once, from the main plugin file.
@@ -29,6 +29,7 @@ function bootstrap(): void {
 	Spots\bootstrap();
 	Spots\Insert\bootstrap();
 	Spots\Editor\bootstrap();
+	Packages\bootstrap();
 	Creative\bootstrap();
 	Creative\Custom\bootstrap();
 	Candidates\bootstrap();
@@ -47,6 +48,10 @@ function bootstrap(): void {
 	Admin\bootstrap();
 	Zones\Screen\bootstrap();
 	Zones\Screen\Form\bootstrap();
+	Packages\Screen\bootstrap();
+	Bookings\Calendar\bootstrap();
+	Bookings\Screen\bootstrap();
+	Bookings\Screen\Form\bootstrap();
 	Start\bootstrap();
 	Report\Screen\bootstrap();
 	Settings\bootstrap();

@@ -25,6 +25,7 @@ use Freewp\Flight\Abilities;
 use Freewp\Flight\Changes;
 use Freewp\Flight\Counting;
 use Freewp\Flight\Orders;
+use Freewp\Flight\Packages;
 use Freewp\Flight\Pages;
 use Freewp\Flight\Records;
 use Freewp\Flight\Rules;
@@ -262,6 +263,15 @@ function sponsor_options(): array {
 	}
 
 	return $options;
+}
+
+/**
+ * The choices for an order's Package field.
+ *
+ * @return array<int, string> Post IDs => names.
+ */
+function package_options(): array {
+	return array_map( static fn ( array $package ): string => $package['name'], Packages\load() );
 }
 
 /**
@@ -610,6 +620,29 @@ function order_fields( array $sponsors ): array {
 			'desc' => __( 'A plain ID, such as a payment or invoice number. A web address is never kept.', 'freewp-flight' ),
 		],
 		[
+			'id'          => Orders\KEYS['package'],
+			'name'        => __( 'Package', 'freewp-flight' ),
+			'type'        => 'select',
+			'options'     => package_options(),
+			'placeholder' => __( 'None', 'freewp-flight' ),
+			/* translators: %s: post ID. */
+			'missing'     => __( '#%s (gone)', 'freewp-flight' ),
+			'desc'        => __( 'Optional. An order with a package takes its places on the calendar.', 'freewp-flight' ),
+		],
+		[
+			'id'   => Orders\KEYS['places'],
+			'name' => __( 'Places it takes', 'freewp-flight' ),
+			'type' => 'number',
+			'min'  => 1,
+			'desc' => __( 'How many of the package\'s places. Empty counts as one.', 'freewp-flight' ),
+		],
+		[
+			'id'   => Orders\KEYS['hold'],
+			'name' => __( 'Held until', 'freewp-flight' ),
+			'type' => 'date',
+			'desc' => __( 'Until it is Authorized, its places are held through this day, then open again. Empty holds them until you publish or cancel it.', 'freewp-flight' ),
+		],
+		[
 			'id'        => Changes\REASON_FIELD,
 			'name'      => __( 'Reason for a status change', 'freewp-flight' ),
 			'type'      => 'text',
@@ -760,14 +793,21 @@ function print_booking_check( int $post_id ): void {
 }
 
 /**
- * The Schedule panel's script, on a flight's edit screen only.
+ * The Schedule panel's script, on a flight's edit screen.
  */
 function panel_assets(): void {
 	$screen = get_current_screen();
 	if ( null === $screen || 'post' !== $screen->base || Records\PLACEMENT !== $screen->post_type ) {
 		return;
 	}
+	enqueue_pages();
+}
 
+/**
+ * The search field that chooses pages, over any plain field marked
+ * data-flight-pages, with its style.
+ */
+function enqueue_pages(): void {
 	wp_enqueue_script(
 		'flight-schedule-panel',
 		plugins_url( 'assets/schedule-panel.js', dirname( __DIR__, 2 ) . '/freewp-flight.php' ),

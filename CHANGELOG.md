@@ -3,6 +3,28 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.33.0
+
+Packages and bookings. Until now a sponsorship was an order, a creative and a flight for each zone, made one by one, with nothing to say what was still open. This is Release 3 of the spec.
+
+- **Packages.** Write down what you sell once: its zones and pages, how long it runs, how many sponsors share it, and the price. Leave the price empty for "Ask".
+- **The calendar.** Packages down the side, months across. Each cell says how many places are taken and by whom, and an open one books it.
+- **Book it on one screen.** Choose the sponsor, the package and the first day, and add the message now or later. Flight makes the draft order and a draft flight for each zone. "Publish everything" puts it live.
+- **Hold a place** until a day you choose. It opens again by itself.
+- **Renew** copies a booking to a new term as a draft. You enter the first day.
+- **Change the dates, pause, resume, end, cancel, or add or swap a message** on the same screen.
+- **Overbooking is a warning, never a block.** Every booking it touches says so.
+- **A sponsor with two messages in a package keeps one share.** The two take turns inside it, so they don't show more often than a sponsor with one.
+- **For programs:** `list-packages`, `create-package`, `update-package`, `get-calendar`, `create-booking`, `publish-booking`, `hold-booking`, `extend-booking` and `renew-booking`. `create-order` and `update-order` take `package`, `places` and `hold`. Each that writes has a switch in Settings.
+
+**The Flight menu changes.** It gains Calendar, Bookings and Packages. Orders and Flights leave it: "All orders" and "All flights" on the Bookings screen open the same lists.
+
+Orders and flights that exist now are untouched, run as before, and are listed under Bookings. They aren't on the calendar, because no package was chosen for them. An order's Package field puts one there.
+
+Checked: `composer check` with new tests for terms, places, holds and overbooking, `npm run test:unit`, and the browser checks. A new set books a four-place monthly package, publishes it and renews it in under two minutes, has two people book the last place at the same moment and finds both warned, and fails if a new screen scrolls on a 1366 by 768 laptop.
+
+After it deploys: `wp flight deploy`.
+
 ## 0.32.0
 
 Aim a flight. Until now a flight ran in a whole zone or for one category. It can now say exactly where and when it runs. This is Release 2 of the spec.

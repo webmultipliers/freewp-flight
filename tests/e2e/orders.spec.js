@@ -107,7 +107,7 @@ test.afterAll( () => {
 test( 'an order entered in its fields is saved exactly as chosen', async ( { browser } ) => {
 	const page = await logIn( browser );
 	await page.goto( '/wp-admin/post-new.php?post_type=flight_order' );
-	await expect( page.locator( '#toplevel_page_flight .wp-submenu li.current a' ) ).toHaveText( 'Orders' );
+	await expect( page.locator( '#toplevel_page_flight .wp-submenu li.current a' ) ).toHaveText( 'Bookings' );
 
 	// Every field starts empty: nothing is filled in.
 	for ( const field of [ 'sponsor', 'kind', 'amount', 'currency', 'status', 'payment', 'due', 'starts', 'ends', 'reference' ] ) {
@@ -156,7 +156,7 @@ test( 'an order entered in its fields is saved exactly as chosen', async ( { bro
 
 	// The list shows every key field.
 	await page.goto( '/wp-admin/edit.php?post_type=flight_order' );
-	await expect( page.locator( '#toplevel_page_flight .wp-submenu li.current a' ) ).toHaveText( 'Orders' );
+	await expect( page.locator( '#toplevel_page_flight .wp-submenu li.current a' ) ).toHaveText( 'Bookings' );
 	const line = page.locator( `#post-${ order }` );
 	await expect( line.locator( '.column-flight_sponsor' ) ).toHaveText( 'Rocket e2e' );
 	await expect( line.locator( '.column-flight_kind' ) ).toHaveText( 'Paid (cash)' );
