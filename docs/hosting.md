@@ -86,6 +86,20 @@ nothing about visitors is sent. The server must be able to reach `github.com`.
 A site that deploys Flight from the repository, or keeps it as a Git checkout,
 is never offered an update: its deploys bring it.
 
+**Updating several sites with WP-CLI.** `wp plugin update` keeps each download
+and uses it again for the same plugin and version, and both Flight downloads
+count as the same plugin. If one account updates a site that has
+`freewp-flight.zip` and then one that has `freewp-flight-bundled.zip`, the
+second gets the plain copy and loses its Blockstudio. Clear the kept downloads
+in between:
+
+```sh
+wp cli cache clear
+```
+
+If it has already happened, upload `freewp-flight-bundled.zip` again. The
+Update button in wp-admin isn't affected.
+
 ## Which Blockstudio runs
 
 Flight needs one copy of [Blockstudio](https://blockstudio.dev), and the
