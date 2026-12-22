@@ -1,7 +1,9 @@
 # Abilities
 
-Every job in Flight's screens can also be done by a program, through
+A program can write creatives, book and stop flights, record orders and read
+reports, through
 WordPress's [Abilities API](https://developer.wordpress.org/apis/abilities-api/).
+Adding or editing a sponsor and changing Settings are done in wp-admin only.
 An ability runs the same code as wp-admin: the same checks, the same warnings,
 the same change log. An MCP plugin that turns abilities into tools can offer
 them to an AI assistant.
@@ -58,5 +60,8 @@ curl --user "admin:xxxx xxxx xxxx xxxx" \
   out.
 - **New records are drafts.** Nothing shows until its `publish-` ability runs.
 - **Problems come back as data** and never stop a save.
+- **A `goal` or `cap` of 0 means none.** Leave a goal out on a Paid flight
+  unless the sponsor bought a number
+  ([why](hosting.md#cron-and-object-cache)).
 - **An order's status change needs a `reason`,** kept in its log.
 - **Order figures are internal.** Never send them to a sponsor.

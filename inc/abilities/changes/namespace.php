@@ -53,7 +53,7 @@ function get_change_log( mixed $input ): array|WP_Error {
 	}
 
 	return new WP_Error(
-		'flight_not_found',
+		'freewp_flight_not_found',
 		/* translators: %d: post ID. */
 		sprintf( __( 'There is no flight or order #%d.', 'freewp-flight' ), $id ),
 		[ 'status' => 404 ]

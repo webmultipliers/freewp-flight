@@ -349,7 +349,7 @@ function check_reason( string $from, ?string $to, string $reason ): ?WP_Error {
 		return null;
 	}
 	return new WP_Error(
-		'flight_reason_needed',
+		'freewp_flight_reason_needed',
 		/* translators: 1: status now, 2: status asked for. */
 		sprintf( __( 'Changing the status from %1$s to %2$s needs a reason: give `reason`, such as "Paused: creative update".', 'freewp-flight' ), $from, $to ),
 		[ 'status' => 400 ]

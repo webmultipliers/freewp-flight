@@ -1,7 +1,7 @@
 {
 	"name": "freewp-flight-tests",
 	"private": true,
-	"description": "Flight's browser checks, against a running WordPress with the test theme (SITE_URL). See README.md, Checks.",
+	"description": "Flight's browser checks, against a running WordPress with the test theme (SITE_URL). See CONTRIBUTING.md.",
 	"license": "GPL-2.0-or-later",
 	"scripts": {
 		"test": "playwright test",

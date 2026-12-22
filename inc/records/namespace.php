@@ -144,7 +144,6 @@ function register(): void {
 		]
 	);
 
-	// Orders have no REST route at all: they are edited on the classic screen.
 	register_post_type(
 		PLACEMENT,
 		$private + [
@@ -168,6 +167,7 @@ function register(): void {
 		]
 	);
 
+	// Orders have no REST route at all: they are edited on the classic screen.
 	register_post_type(
 		ORDER,
 		$private + [

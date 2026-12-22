@@ -200,6 +200,7 @@
 			PluginDocumentSettingPanel,
 			{ name: 'flight-creative', title: __( 'Format', 'freewp-flight' ), className: 'flight-creative-panel' },
 			el( 'p', { 'data-flight-kind': creative.kind }, kind ),
+			settings.inUse ? el( 'p', { 'data-flight-in-use': '' }, settings.inUse ) : null,
 			found.length
 				? el( 'ul', { 'data-flight-panel-problems': '' }, found.map( ( problem ) => el( 'li', { key: problem }, problem ) ) )
 				: el( 'p', { 'data-flight-panel-problems': '' }, __( 'No problems.', 'freewp-flight' ) )

@@ -101,7 +101,7 @@ Sponsor ──> Creative ──> Flight ──> Zone (placed by your theme)
 - **Says what is wrong in plain words** and never blocks a save.
 - **Explains itself:** an inspector in the admin bar shows administrators why
   each zone shows what it shows.
-- **Works with programs:** every job is also a WordPress
+- **Works with programs:** nearly every job is also a WordPress
   [ability](docs/abilities.md), for the REST API and MCP clients.
 
 Not yet: spreading a flight evenly toward its goal (it stops when the goal is

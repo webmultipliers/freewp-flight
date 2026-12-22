@@ -95,7 +95,7 @@ test( 'an order status change over an ability needs a reason, which the status l
 
 	const refused = await run( 'update-order', { id: created.data.id, status: 'authorized' } );
 	expect( refused.status ).toBe( 400 );
-	expect( refused.data.code ).toBe( 'flight_reason_needed' );
+	expect( refused.data.code ).toBe( 'freewp_flight_reason_needed' );
 
 	const changed = await run( 'update-order', { id: created.data.id, status: 'authorized', reason: '  Signed\n by the sponsor ' } );
 	expect( changed.data.status ).toBe( 'authorized' );
