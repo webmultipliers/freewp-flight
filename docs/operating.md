@@ -29,8 +29,11 @@ Problems tab after any booking.
 
 A Paid or Exclusive flight shows only while its order is published,
 Authorized, of kind Paid or Comp, for the same sponsor, and today is inside
-both the flight's dates and the order's term. When one of those fails, the
-flight's edit screen says which.
+both the flight's dates and the order's term. Its creative must be complete,
+filed under exactly one sponsor and in a format the zone has a style for.
+When one of those fails the flight is never called Live: its state is "Can't
+run", or stays Draft or Scheduled before its first day, and its problems say
+which one failed.
 
 ## Book Exclusive
 
@@ -47,6 +50,10 @@ other category or zone.
 - Two Exclusive flights for the same zone, target and days are a warning,
   not a block. While both are live they take turns by weight, so neither
   sponsor gets what Exclusive promised. Move one's dates or target.
+- An Exclusive flight also keeps every Paid flight for its zone and target
+  from showing on the days they share, and one on Any does so for every page
+  of the zone. Both flights list that as a problem, so you can tell the Paid
+  sponsor or move one.
 
 ## Paid flights sharing a zone
 
@@ -61,7 +68,7 @@ Exclusive flights are booked per zone each month, and per page under
 A House flight is your site's own message, such as an invitation to sponsor. Give every zone one House flight on
 target Any with no end date: it shows whenever nothing Paid or Exclusive is
 live, so the zone never closes empty. The Overview lists every zone without
-one. A House flight needs no order; link it to a House order only to put a
+one; a House flight that can't show doesn't count. A House flight needs no order; link it to a House order only to put a
 value on that inventory for the sell-through report.
 
 ## Make-goods

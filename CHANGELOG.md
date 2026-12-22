@@ -3,6 +3,20 @@
 Each version says what changed for the site, why, how it was checked, and
 the commands to run after it deploys.
 
+## 0.26.0
+
+Flight says when a flight can't show. A flight could be listed as Live, with no problems and counted as its zone's House cover, while the server never picked it. The screens worked out a flight's state from its own fields; the decision also looks at its creative and its goal. Now both use the same rules.
+
+- **A flight that can't show is never Live.** When its zone has no style for its creative's format, its creative is missing something or isn't filed under exactly one sponsor, or its goal is reached, its state is "Can't run" and its problem says why. That holds in the lists, on the Overview and the Zones screen, in the status line and in the abilities.
+- **House cover is real cover.** A House flight that can't show no longer counts as cover, so the Overview lists that zone.
+- **The warning comes early.** A draft or scheduled flight with an unfit creative is listed before its first day.
+- **An Exclusive flight that shuts out a Paid one is a warning on both.** An Exclusive flight on Any, or on the same target, takes every showing the Paid flight was booked for on the days they share. Until now nothing said so.
+- **What visitors see doesn't change:** the server already refused these flights.
+
+Checked: `composer check`, `npm run test:unit` and the browser checks, with new ones for each reason.
+
+After it deploys: `wp flight deploy`. Then look at Flight, Overview, Problems: a flight listed there for the first time was not showing before either.
+
 ## 0.25.0
 
 Two downloads, and guides for any site. Flight is open source, but installing it meant finding Blockstudio first, and its docs were written for freewp.com.

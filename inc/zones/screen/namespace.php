@@ -19,6 +19,7 @@ namespace Freewp\Flight\Zones\Screen;
 
 use Freewp\Flight\Admin;
 use Freewp\Flight\Admin\Overview;
+use Freewp\Flight\Candidates;
 use Freewp\Flight\Report;
 use Freewp\Flight\Schedule;
 use Freewp\Flight\Zones;
@@ -177,7 +178,7 @@ function render(): void {
 	$zones     = Zones\all();
 	$flights   = Schedule\load();
 	$today     = Schedule\today();
-	$live      = Overview\live( $flights, array_keys( $zones ), $today );
+	$live      = Overview\live( $flights, array_keys( $zones ), Candidates\review( $flights ) );
 	$open      = Overview\uncovered( $live );
 	$inventory = inventory();
 

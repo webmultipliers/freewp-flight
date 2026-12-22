@@ -13,7 +13,11 @@
  * records (fresh()) before it is answered, so a list a moment behind a
  * change can't put up something that may no longer show.
  *
- * entries(), verdict(), reached() and window() are pure: they take values
+ * What the screens say about a flight comes from the same rules: review()
+ * gives each flight's state and problems, so a flight that can't be a
+ * candidate is never called Live.
+ *
+ * entries(), verdict(), unfit(), standing(), reached() and window() are pure: they take values
  * and return values, and the tests fix the time.
  *
  * @package freewp-flight
@@ -175,10 +179,23 @@ function verdict( array $flight, ?array $creative, array $zones, array $targets,
 		return 'goal';
 	}
 
+	return unfit( $creative, $zones[ $flight['zone'] ]['formats'] );
+}
+
+/**
+ * Why a creative can't fill a zone that takes some formats, or an empty
+ * string when it can. Pure.
+ *
+ * @param creative_array|null $creative What it holds, and its sponsors.
+ * @param string[]            $formats  The formats the zone has a style for.
+ * @return string kind, format, sponsor, or empty.
+ */
+function unfit( ?array $creative, array $formats ): string {
 	if ( null === $creative ) {
 		return 'kind';
 	}
-	if ( ! in_array( $creative['format'], $zones[ $flight['zone'] ]['formats'], true ) ) {
+	// An empty creative has no format yet, so what is wrong is its content.
+	if ( '' !== $creative['format'] && ! in_array( $creative['format'], $formats, true ) ) {
 		return 'format';
 	}
 	// A standard creative with every field its format needs, or a custom one
@@ -191,6 +208,85 @@ function verdict( array $flight, ?array $creative, array $zones, array $targets,
 	}
 
 	return '';
+}
+
+/**
+ * The problem a flight is listed with for a reason unfit() gives.
+ *
+ * @param string $reason kind, format or sponsor.
+ */
+function unfit_problem( string $reason ): string {
+	return match ( $reason ) {
+		'format'  => __( 'Its zone has no style for its creative\'s format, so it never shows. Choose another zone or creative.', 'freewp-flight' ),
+		'sponsor' => __( 'Its creative is not filed under exactly one sponsor, so it never shows.', 'freewp-flight' ),
+		default   => __( 'Its creative is missing something it needs, so it never shows. The creative\'s own problems say what.', 'freewp-flight' ),
+	};
+}
+
+/**
+ * A flight's state today and its problems, from its own record, its
+ * creative and its goal. A flight whose dates include today but that can't
+ * be a candidate is paused ("Can't run"), never live. Pure.
+ *
+ * @param flight_array $flight   The flight.
+ * @param creative_array|null $creative What its creative holds, and its sponsors.
+ * @param list<flight_array> $others Every flight.
+ * @param array<string, array{label: string, target: string, formats: list<string>, landmark: bool, size: string}> $zones Registered zones by slug.
+ * @param array<int, string> $targets  Taxonomy of each term a flight may name, by term ID.
+ * @param DateTimeZone       $zone     The site's time zone.
+ * @param int                $now      Unix time.
+ * @param int                $goal     Its goal, or 0.
+ * @param bool               $reached  Whether its goal is reached.
+ * @return array{state: string, problems: list<string>}
+ */
+function standing( array $flight, ?array $creative, array $others, array $zones, array $targets, DateTimeZone $zone, int $now, int $goal = 0, bool $reached = false ): array {
+	$today    = ( new DateTimeImmutable( '@' . $now ) )->setTimezone( $zone )->format( 'Y-m-d' );
+	$state    = Schedule\state( $flight, $today );
+	$problems = Schedule\problems( $flight, $others, $zones, $targets );
+
+	if ( null !== $creative && isset( $zones[ $flight['zone'] ] ) ) {
+		$reason = unfit( $creative, $zones[ $flight['zone'] ]['formats'] );
+		if ( '' !== $reason ) {
+			$problems[] = unfit_problem( $reason );
+		}
+	}
+	if ( $reached ) {
+		$problems[] = goal_problem( $goal );
+	}
+
+	if ( 'live' === $state && '' !== verdict( $flight, $creative, $zones, $targets, $zone, $now, $reached ? [ $flight['id'] => true ] : [] ) ) {
+		$state = 'paused';
+	}
+
+	return [
+		'state'    => $state,
+		'problems' => $problems,
+	];
+}
+
+/**
+ * The state and problems of some flights, by flight ID: what the lists, the
+ * Overview, the status line and the abilities all say.
+ *
+ * @param list<flight_array>      $flights The flights.
+ * @param list<flight_array>|null $others  Every flight, to find conflicts; the same ones when left out.
+ * @return array<int, array{state: string, problems: list<string>}>
+ */
+function review( array $flights, ?array $others = null ): array {
+	$creatives = creatives( $flights );
+	$goals     = goals( $flights );
+	$reached   = goals_reached( $goals );
+	$zones     = Zones\all();
+	$targets   = Schedule\targets();
+	$zone      = wp_timezone();
+	$now       = time();
+
+	$review = [];
+	foreach ( $flights as $flight ) {
+		$review[ $flight['id'] ] = standing( $flight, $creatives[ $flight['parent'] ] ?? null, $others ?? $flights, $zones, $targets, $zone, $now, $goals[ $flight['id'] ] ?? 0, isset( $reached[ $flight['id'] ] ) );
+	}
+
+	return $review;
 }
 
 /**
@@ -391,6 +487,8 @@ function fresh( int $flight_id, int $now ): ?array {
  * @return array<int, creative_array>
  */
 function creatives( array $flights ): array {
+	_prime_post_caches( array_values( array_unique( array_filter( array_column( $flights, 'parent' ) ) ) ) );
+
 	$creatives = [];
 	foreach ( $flights as $flight ) {
 		if ( $flight['parent'] > 0 && ! isset( $creatives[ $flight['parent'] ] ) ) {

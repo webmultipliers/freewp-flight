@@ -1,7 +1,7 @@
 <?php
 /**
- * The flights, targets and goals one request's list checks run against, read once
- * however many rows ask.
+ * The flights, and each one's state and problems, that one request's list
+ * checks run against, read once however many rows ask.
  *
  * @package freewp-flight
  */
@@ -19,24 +19,21 @@ final class Context {
 	/**
 	 * What was read, or null before the first read.
 	 *
-	 * @var array{flights: list<flight_array>, targets: array<int, string>, reached: array<int, true>, goals: array<int, int>}|null
+	 * @var array{flights: list<flight_array>, review: array<int, array{state: string, problems: list<string>}>}|null
 	 */
 	private static ?array $context = null;
 
 	/**
-	 * The flights, targets, goals and the goals reached, read on first use.
+	 * The flights and what is said about each, read on first use.
 	 *
-	 * @return array{flights: list<flight_array>, targets: array<int, string>, reached: array<int, true>, goals: array<int, int>}
+	 * @return array{flights: list<flight_array>, review: array<int, array{state: string, problems: list<string>}>}
 	 */
 	public static function get(): array {
 		if ( null === self::$context ) {
 			$flights       = Schedule\load();
-			$goals         = Candidates\goals( $flights );
 			self::$context = [
 				'flights' => $flights,
-				'targets' => Schedule\targets(),
-				'reached' => Candidates\goals_reached( $goals ),
-				'goals'   => $goals,
+				'review'  => Candidates\review( $flights ),
 			];
 		}
 

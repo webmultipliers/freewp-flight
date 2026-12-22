@@ -183,7 +183,14 @@ test( 'an image ad written through the abilities fills a zone with its images an
 	// The test header has no style for the image ad, so it never gets this flight.
 	const header = await run( 'create-flight', { title: 'Image ad in the header e2e', creative: created.data.id, zone: 'test-header', target: 'any', starts: today, tier: 'house', weight: 1 } );
 	made.posts.push( header.data.id );
-	await run( 'publish-flight', { id: header.data.id } );
+	const unfit = await run( 'publish-flight', { id: header.data.id } );
+	expect( unfit.data.state ).toBe( 'paused' );
+	expect( unfit.data.problems.join( ' ' ) ).toContain( 'no style for its creative' );
+	const overview = await logIn( browser );
+	await overview.goto( '/wp-admin/admin.php?page=flight&tab=problems' );
+	await expect( overview.locator( `[data-flight-problem^="flight-${ header.data.id }"]` ).first() ).toContainText( 'no style for its creative' );
+	await overview.goto( '/wp-admin/admin.php?page=flight&tab=live' );
+	await expect( overview.locator( '[data-flight-zone-row="test-header"]' ) ).not.toContainText( 'Image ad in the header e2e' );
 	const after = candidates();
 	expect( after.flights.map( ( item ) => item.id ) ).toContain( flight.data.id );
 	expect( after.flights.map( ( item ) => item.id ) ).not.toContain( header.data.id );

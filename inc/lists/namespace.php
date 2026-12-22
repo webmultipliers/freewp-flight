@@ -4,7 +4,7 @@
  * edit screens.
  *
  * Every key field has a column, so the schedule can be audited without
- * opening a record. Problems (Schedule\problems()) show in the Flights list
+ * opening a record. Problems (Candidates\review()) show in the Flights list
  * and above the flight's edit screen; they never stop a save.
  *
  * @package freewp-flight
@@ -46,13 +46,26 @@ function bootstrap(): void {
 }
 
 /**
- * The flights, targets and goals this request's checks run against, read
- * once.
+ * The flights, and each one's state and problems, that this request's
+ * checks run against, read once.
  *
- * @return array{flights: list<flight_array>, targets: array<int, string>, reached: array<int, true>, goals: array<int, int>}
+ * @return array{flights: list<flight_array>, review: array<int, array{state: string, problems: list<string>}>}
  */
 function context(): array {
 	return Context::get();
+}
+
+/**
+ * One flight's state and problems. A flight in the trash isn't among those
+ * read, so it is reviewed on its own.
+ *
+ * @param flight_array $flight The flight.
+ * @return array{state: string, problems: list<string>}
+ */
+function reviewed( array $flight ): array {
+	$context = context();
+
+	return $context['review'][ $flight['id'] ] ?? Candidates\review( [ $flight ], $context['flights'] )[ $flight['id'] ];
 }
 
 /**
@@ -66,13 +79,8 @@ function flight_problems( int $post_id ): array {
 	if ( ! $post instanceof \WP_Post ) {
 		return [];
 	}
-	$context  = context();
-	$problems = Schedule\problems( Schedule\from_post( $post ), $context['flights'], Zones\all(), $context['targets'] );
-	if ( isset( $context['reached'][ $post->ID ] ) ) {
-		$problems[] = Candidates\goal_problem( $context['goals'][ $post->ID ] ?? 0 );
-	}
 
-	return $problems;
+	return reviewed( Schedule\from_post( $post ) )['problems'];
 }
 
 /**
@@ -183,7 +191,7 @@ function flight_cell( string $column, int $post_id ): void {
 			break;
 
 		case 'flight_state':
-			$state = Schedule\state( $flight, Schedule\today() );
+			$state = reviewed( $flight )['state'];
 			printf( '<span data-flight-state="%1$s">%2$s</span>', esc_attr( $state ), esc_html( Schedule\state_labels()[ $state ] ?? $state ) );
 			break;
 
@@ -398,10 +406,9 @@ function creative_cell( string $column, int $post_id ): void {
 	}
 
 	$counts = [];
-	$today  = Schedule\today();
 	foreach ( context()['flights'] as $flight ) {
 		if ( $flight['parent'] === $post_id ) {
-			$state            = Schedule\state( $flight, $today );
+			$state            = reviewed( $flight )['state'];
 			$counts[ $state ] = ( $counts[ $state ] ?? 0 ) + 1;
 		}
 	}

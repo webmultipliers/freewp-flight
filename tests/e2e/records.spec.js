@@ -35,7 +35,8 @@ test.beforeAll( () => {
 	sponsor = id( wp( 'term create flight_brand "Northwind e2e" --porcelain' ) );
 	spare = id( wp( 'term create flight_brand "Unused e2e" --porcelain' ) );
 	made.terms.push( [ 'category', category ], [ 'flight_brand', sponsor ], [ 'flight_brand', spare ] );
-	message = id( wp( 'post create --post_type=flight_creative --post_status=publish --post_title="Northwind band e2e" --porcelain' ) );
+	// A complete text ad: a flight whose creative can't fill a zone is never live.
+	message = id( wp( `post create --post_type=flight_creative --post_status=publish --post_title="Northwind band e2e" --post_content='<!-- wp:freewp-flight/text {"blockstudio":{"attributes":{"sponsored":"Northwind","desc":"Managed WordPress hosting.","ctatext":"See Northwind","url":"https://northwind.example/"}}} /-->' --porcelain` ) );
 	made.messages.push( message );
 	wp( `post term set ${ message } flight_brand ${ sponsor } --by=id` );
 	// Paid and Exclusive flights show only under an Authorized order of their sponsor.

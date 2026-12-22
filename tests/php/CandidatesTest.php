@@ -8,6 +8,7 @@
 
 namespace Freewp\Flight\Tests;
 
+use Brain\Monkey\Functions;
 use DateTimeImmutable;
 use DateTimeZone;
 use Freewp\Flight\Creative;
@@ -387,5 +388,55 @@ final class CandidatesTest extends TestCase {
 		$this->assertSame( '77', Delivery\target( $aims, '77', 'freewp_category', 142 ), 'A target the theme names wins.' );
 		$this->assertSame( 'any', Delivery\target( $aims, 'any', 'freewp_category', 142 ) );
 		$this->assertSame( '142', Delivery\target( $aims, 'nonsense', 'freewp_category', 142 ) );
+	}
+
+	/**
+	 * What the screens say about a flight on 10 February 2027.
+	 *
+	 * @param array<string, mixed>      $flight   Changes to the flight.
+	 * @param array<string, mixed>|null $creative Changes to the creative, or null for none.
+	 * @param bool                      $reached  Whether its goal of 200 is reached.
+	 * @return array{state: string, problems: list<string>}
+	 */
+	private function standing( array $flight = [], ?array $creative = [], bool $reached = false ): array {
+		Functions\when( 'number_format_i18n' )->alias( 'number_format' );
+		$flight = $this->flight( $flight );
+
+		return Candidates\standing( $flight, null === $creative ? null : $this->creative( $creative ), [ $flight ], self::ZONES, self::TARGETS, $this->new_york(), $this->at( '2027-02-10 12:00:00' ), 200, $reached );
+	}
+
+	public function test_a_flight_is_live_only_when_it_can_show(): void {
+		$this->assertSame(
+			[
+				'state'    => 'live',
+				'problems' => [],
+			],
+			$this->standing()
+		);
+
+		$cannot = [
+			'a format its zone has no style for' => [ [ 'format' => 'image' ], 'no style' ],
+			'nothing in it'                      => [ [ 'format' => '' ], 'missing something' ],
+			'a missing field'                    => [ [ 'fields' => [] ], 'missing something' ],
+			'no sponsor'                         => [ [ 'sponsors' => [] ], 'exactly one sponsor' ],
+		];
+		foreach ( $cannot as $why => [ $creative, $words ] ) {
+			$standing = $this->standing( [], $creative );
+			$this->assertSame( 'paused', $standing['state'], $why );
+			$this->assertCount( 1, $standing['problems'], $why );
+			$this->assertStringContainsString( $words, $standing['problems'][0], $why );
+		}
+
+		$reached = $this->standing( [], [], true );
+		$this->assertSame( 'paused', $reached['state'] );
+		$this->assertStringContainsString( '200', $reached['problems'][0] );
+	}
+
+	public function test_a_flight_not_running_yet_keeps_its_state_and_still_warns(): void {
+		foreach ( [ 'draft' => [ 'status' => 'draft' ], 'scheduled' => [ 'starts' => '2027-02-20' ], 'ended' => [ 'ends' => '2027-02-05' ] ] as $state => $changes ) {
+			$standing = $this->standing( $changes, [ 'format' => 'image' ] );
+			$this->assertSame( $state, $standing['state'] );
+			$this->assertStringContainsString( 'no style', implode( ' ', $standing['problems'] ), $state );
+		}
 	}
 }
